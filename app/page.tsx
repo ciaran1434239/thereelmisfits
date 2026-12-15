@@ -25,11 +25,11 @@ export default async function HomePage({
   const exclude = lead ? [lead.movieId] : [];
 
   const [latest, filtered] = await Promise.all([
-    getVerdictsFeed('all', 27, exclude),
+    getVerdictsFeed('all', 28, exclude),
     safeFilter === 'all' ? Promise.resolve(null) : getVerdictsFeed(safeFilter, 24, exclude),
   ]);
-  const justIn = latest.slice(0, 3);
-  const wall   = filtered ?? latest.slice(3);
+  const justIn = latest.slice(0, 4);
+  const wall   = filtered ?? latest.slice(4);
 
   return (
     <div className="w-full pb-28">

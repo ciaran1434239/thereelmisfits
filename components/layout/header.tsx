@@ -3,8 +3,7 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import { Search, Menu, X, LogIn, LogOut, User, ChevronDown, Film, Tv } from 'lucide-react';
-import { useRouter, usePathname } from 'next/navigation';
-import { Masthead } from './masthead';
+import { useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/context/auth-context';
 
 interface SearchResult {
@@ -193,7 +192,6 @@ export function Header() {
   const searchRef  = useRef<HTMLDivElement>(null);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const router = useRouter();
-  const isHome = usePathname() === '/';
   const { user, loading, signInWithGoogle, signOut } = useAuth();
 
   useEffect(() => {
@@ -245,33 +243,18 @@ export function Header() {
 
   return (
     <>
-    {isHome && <Masthead />}
-    <header className={`sticky top-0 w-full z-50 bg-[var(--shell-bg)] ${isHome ? 'border-y border-[#111]' : ''}`}>
+    <header className="sticky top-0 w-full z-50 header-dark bg-[#111]">
       <div className="max-w-[1140px] mx-auto px-4 sm:px-6 flex items-center justify-between gap-4 xl:gap-8 py-3">
 
         {/* ── LOGO ─────────────────────────────────────────────── */}
-        {!isHome && (
-        <Link href="/" className="shrink-0 group flex items-center gap-3">
-          {/* YouTube-style play button */}
-          <div className="w-9 h-7 bg-[#C8201F] rounded-md flex items-center justify-center shrink-0 group-hover:bg-[#A01818] transition-colors">
-            <svg width="11" height="13" viewBox="0 0 11 13" fill="none" aria-hidden>
-              <polygon points="1,1 10,6.5 1,12" fill="white" />
-            </svg>
-          </div>
-          {/* Text block */}
-          <div className="flex flex-col leading-none">
-            <span className="text-[8px] font-[400] uppercase tracking-[0.45em] text-white/30 leading-none mb-[2px] select-none">
-              THE
-            </span>
-            <span className="text-[30px] sm:text-[34px] leading-none tracking-tight text-white" style={{ fontFamily: "Impact, 'Arial Black', sans-serif" }}>
-              REEL <span className="text-[#C8201F]">MISFITS</span>
-            </span>
-            <span className="hidden sm:block text-[7px] font-[500] uppercase tracking-[0.14em] text-white/55 mt-[3px] select-none">
-              The Tomatometer is broken. Trust the tube.
-            </span>
-          </div>
+        <Link href="/" className="shrink-0 flex flex-col leading-none" aria-label="The Reel Misfits, home">
+          <span className="font-display text-[32px] sm:text-[40px] leading-[0.9] text-white whitespace-nowrap">
+            The Reel <span className="text-[#C8201F]">Misfits</span>
+          </span>
+          <span className="hidden sm:block mt-1 text-[10px] text-white/60 whitespace-nowrap">
+            The Tomatometer is broken. Trust the Tube.
+          </span>
         </Link>
-        )}
 
         {/* ── DESKTOP NAV ──────────────────────────────────────── */}
         <nav className="hidden lg:flex items-center gap-7 xl:gap-10">
@@ -417,7 +400,7 @@ export function Header() {
 
       {/* ── MOBILE MENU ──────────────────────────────────────────── */}
       {mobileOpen && (
-        <div className="lg:hidden absolute top-full left-0 w-full bg-[var(--shell-bg)] shadow-xl py-6 px-6 flex flex-col gap-5 z-50 max-h-[80vh] overflow-y-auto">
+        <div className={`lg:hidden absolute top-full left-0 w-full bg-[#111] shadow-xl py-6 px-6 flex flex-col gap-5 z-50 max-h-[80vh] overflow-y-auto`}>
           {NAV.map(item => (
             <MobileNavItem key={item.label} item={item} onClose={() => setMobileOpen(false)} />
           ))}

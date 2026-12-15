@@ -2,7 +2,7 @@
 import type { Metadata } from 'next';
 import { GeistSans } from 'geist/font/sans';
 import { GeistMono } from 'geist/font/mono';
-import { Bebas_Neue, Bitter, Playfair_Display } from 'next/font/google';
+import { Bebas_Neue, Bitter, Source_Serif_4 } from 'next/font/google';
 import { Providers } from '@/components/layout/providers';
 import { AppShell } from '@/components/layout/app-shell';
 import './globals.css';
@@ -21,7 +21,7 @@ const bitter = Bitter({
   display: 'swap',
 });
 
-const playfair = Playfair_Display({
+const headline = Source_Serif_4({
   style: ['normal', 'italic'],
   subsets: ['latin'],
   variable: '--font-headline',
@@ -45,7 +45,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${GeistSans.variable} ${GeistMono.variable} ${bebasNeue.variable} ${bitter.variable} ${playfair.variable}`}
+      className={`${GeistSans.variable} ${GeistMono.variable} ${bebasNeue.variable} ${bitter.variable} ${headline.variable}`}
       suppressHydrationWarning
     >
       <body className="antialiased bg-bg text-ink">

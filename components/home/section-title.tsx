@@ -15,7 +15,8 @@ export function SectionTitle({ title, href, hrefLabel, below, align = 'center' }
       <h2
         style={{
           fontFamily: 'var(--font-headline), Georgia, serif',
-          fontWeight: 600,
+          fontWeight: 900,
+          letterSpacing: '-0.02em',
           fontSize: 'clamp(2rem, 3.6vw, 3rem)',
           lineHeight: 1.1,
           color: '#111',

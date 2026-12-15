@@ -22,21 +22,17 @@ const COMPANY_LINKS = [
 
 export function Footer() {
   return (
-    <footer
-      className="bg-[var(--shell-bg)] text-white"
-    >
+    <footer className="bg-[#111] text-white">
       <div className="max-w-[1200px] mx-auto px-4 sm:px-6 pt-16 pb-10">
 
         {/* Top: logo + tagline + submit CTA */}
         <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-8 mb-8">
           <div className="flex flex-col leading-none">
-            <span className="text-[9px] font-[400] uppercase tracking-[0.4em] text-white/40 leading-none mb-0.5">THE</span>
-            <div className="font-stencil text-[24px] leading-none tracking-wide">
-              <span className="text-white">REEL&nbsp;</span>
-              <span className="text-[#C8201F]">MISFITS</span>
-            </div>
-            <p className="text-[10px] font-bold text-white/30 mt-1.5 uppercase tracking-[0.15em]">
-              YouTube film criticism, aggregated
+            <span className="font-display text-[40px] leading-[0.9] text-white whitespace-nowrap">
+              The Reel <span className="text-[#C8201F]">Misfits</span>
+            </span>
+            <p className="mt-1.5 text-[11px] text-white/60">
+              The Tomatometer is broken. Trust the Tube.
             </p>
           </div>
 
@@ -146,9 +142,6 @@ export function Footer() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <p className="text-[10px] font-bold text-white/20 uppercase tracking-widest">
             © 2026 THE REEL MISFITS · ALL RIGHTS RESERVED
-          </p>
-          <p className="text-[10px] text-white/15 italic">
-            The Tomatometer is broken. Trust the Tube.
           </p>
         </div>
 
