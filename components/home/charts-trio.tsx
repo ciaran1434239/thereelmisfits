@@ -3,7 +3,6 @@ import { supabase } from '@/lib/supabase';
 import { SectionTitle } from '@/components/home/section-title';
 
 const TMDB_KEY = process.env.TMDB_API_KEY;
-const HEADLINE = 'var(--font-headline), Georgia, serif';
 const DISPLAY  = 'var(--font-display), Impact, sans-serif';
 
 interface ChartRow {
@@ -78,19 +77,19 @@ async function getComingSoon(): Promise<ChartRow[]> {
 function Chart({ title, caption, rows, more }: { title: string; caption: string; rows: ChartRow[]; more?: { href: any; label: string } }) {
   return (
     <div>
-      <div className="pb-3" style={{ borderBottom: '1px solid #111' }}>
-        <h3 style={{ fontFamily: HEADLINE, fontWeight: 700, fontSize: '1.6rem', lineHeight: 1.1, color: '#111' }}>{title}</h3>
-        <p className="uppercase mt-1" style={{ fontFamily: DISPLAY, fontSize: '1.05rem', letterSpacing: '0.06em', color: '#555' }}>{caption}</p>
+      <div className="px-4 py-3 text-white" style={{ background: '#111' }}>
+        <h3 className="font-display uppercase" style={{ fontSize: '2.2rem', lineHeight: 1 }}>{title}</h3>
+        <p className="uppercase mt-1 text-[12px] font-bold tracking-[0.1em] text-white/60">{caption}</p>
       </div>
 
       <ol>
         {rows.map(r => (
-          <li key={`${r.rank}-${r.title}`} style={{ borderBottom: '1px solid #E4E4E4' }}>
+          <li key={`${r.rank}-${r.title}`} style={{ borderBottom: '2px solid #111' }}>
             <Link href={r.href} className="group flex items-center gap-4 h-[68px]">
-              <span style={{ fontFamily: DISPLAY, fontSize: '2.1rem', lineHeight: 1, width: '1.6rem', color: r.rank === 1 ? '#C8201F' : '#111' }}>{r.rank}</span>
+              <span style={{ fontFamily: DISPLAY, fontSize: '2.6rem', lineHeight: 1, width: '1.8rem', color: r.rank === 1 ? '#C8201F' : '#111' }}>{r.rank}</span>
               <span className="flex-1 min-w-0">
-                <span className="block truncate group-hover:underline underline-offset-2" style={{ fontFamily: HEADLINE, fontWeight: 700, fontSize: '1.05rem', lineHeight: 1.25, color: '#111' }}>{r.title}</span>
-                {r.note && <span className="block uppercase" style={{ fontFamily: DISPLAY, fontSize: '0.95rem', letterSpacing: '0.06em', color: '#555' }}>{r.note}</span>}
+                <span className="block truncate group-hover:underline underline-offset-2 text-[16px] font-bold leading-tight" style={{ color: '#111' }}>{r.title}</span>
+                {r.note && <span className="block uppercase text-[12px] font-bold tracking-[0.08em]" style={{ color: '#666' }}>{r.note}</span>}
               </span>
               {r.value && <span className="shrink-0 uppercase" style={{ fontFamily: DISPLAY, fontSize: '1.3rem', letterSpacing: '0.04em', color: '#111' }}>{r.value}</span>}
             </Link>
@@ -100,7 +99,7 @@ function Chart({ title, caption, rows, more }: { title: string; caption: string;
 
       <div className="mt-4 h-5">
         {more && (
-          <Link href={more.href} className="text-[13px] font-bold uppercase tracking-[0.1em] hover:underline underline-offset-4" style={{ color: '#C8201F' }}>
+          <Link href={more.href} className="font-display text-[1.4rem] uppercase leading-none hover:underline decoration-4 underline-offset-4" style={{ color: '#C8201F' }}>
             {more.label} &rarr;
           </Link>
         )}
@@ -114,7 +113,7 @@ export async function ChartsTrio() {
   if (!box.rows.length && !streaming.length && !coming.length) return null;
 
   return (
-    <section className="max-w-[1200px] mx-auto px-4 sm:px-6 pt-24 sm:pt-32">
+    <section className="max-w-[1200px] mx-auto px-4 sm:px-6 pt-20 sm:pt-28">
       <SectionTitle title="The charts" />
       <div className="grid grid-cols-1 md:grid-cols-3 gap-x-10 gap-y-14 mt-10">
         {box.rows.length > 0 && <Chart title="Top box office" caption={box.caption} rows={box.rows} more={{ href: '/box-office', label: 'Full chart' }} />}

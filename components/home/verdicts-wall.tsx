@@ -16,19 +16,18 @@ export function quoteOf(item: VerdictItem, max = 160): string | null {
   return t.length > max ? t.slice(0, max).trimEnd() + '…' : t;
 }
 
-export function VerdictCard({ item, image, size = 'md' }: { item: VerdictItem; image: string | null; size?: 'lg' | 'md' }) {
+export function VerdictCard({ item, image }: { item: VerdictItem; image: string | null }) {
   // One rule for every card: the label is the consensus verdict, the grey line is who + how many.
   const good = item.scoredCount ? item.recCount / item.scoredCount >= 0.5 : item.recommend;
   return (
     <StoryCard
-      size={size}
       href={`/movie/${item.movieId}`}
       image={image}
       title={item.movieTitle}
-      quote={quoteOf(item, size === 'lg' ? 200 : 140)}
-      label={good ? 'Recommends' : 'Skips it'}
-      meta={`${item.creatorName} · ${item.criticCount} ${item.criticCount === 1 ? 'review' : 'reviews'}`}
+      quote={quoteOf(item, 120)}
       verdict={good}
+      creator={{ name: item.creatorName, avatarUrl: item.creatorAvatarUrl }}
+      reviewCount={item.criticCount}
     />
   );
 }
@@ -37,7 +36,7 @@ export async function VerdictsWall({ items }: { items: VerdictItem[] }) {
   if (items.length === 0) {
     return (
       <div className="py-20 text-center">
-        <p style={{ fontFamily: 'var(--font-headline), Georgia, serif', fontSize: '2rem', fontWeight: 600, color: '#111' }}>Nothing here yet.</p>
+        <p className="font-display uppercase" style={{ fontSize: '3rem', color: '#111' }}>Nothing here yet.</p>
         <p className="text-[15px] mt-2" style={{ color: '#555' }}>The critics haven&apos;t weighed in. Check back soon.</p>
       </div>
     );

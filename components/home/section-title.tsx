@@ -7,29 +7,24 @@ interface SectionTitleProps {
   hrefLabel?: string;
   below?: ReactNode;
   align?: 'center' | 'left';
+  dark?: boolean;
 }
 
-export function SectionTitle({ title, href, hrefLabel, below, align = 'center' }: SectionTitleProps) {
+export function SectionTitle({ title, href, hrefLabel, below, align = 'center', dark = false }: SectionTitleProps) {
+  const ink = dark ? '#fff' : '#111';
   return (
-    <div className={`flex flex-col gap-4 ${align === 'center' ? 'items-center text-center' : 'items-start text-left'}`}>
-      <h2
-        style={{
-          fontFamily: 'var(--font-headline), Georgia, serif',
-          fontWeight: 900,
-          letterSpacing: '-0.02em',
-          fontSize: 'clamp(2rem, 3.6vw, 3rem)',
-          lineHeight: 1.1,
-          color: '#111',
-        }}
-      >
-        {title}
-      </h2>
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2 pb-1" style={{ borderBottom: `8px solid ${ink}` }}>
+        <h2 className="font-display uppercase" style={{ fontSize: 'clamp(2.75rem, 5vw, 4.25rem)', lineHeight: 1, color: ink }}>
+          {title}
+        </h2>
+        {href && hrefLabel && (
+          <Link href={href} className="font-display text-[1.5rem] uppercase leading-none px-3 py-1.5 mb-1.5 text-white hover:bg-[#8E1414] transition-colors" style={{ background: '#C8201F' }}>
+            {hrefLabel} &rarr;
+          </Link>
+        )}
+      </div>
       {below}
-      {href && hrefLabel && (
-        <Link href={href} className="text-[13px] font-bold uppercase tracking-[0.1em] hover:underline underline-offset-4" style={{ color: '#C8201F' }}>
-          {hrefLabel} &rarr;
-        </Link>
-      )}
     </div>
   );
 }

@@ -44,7 +44,7 @@ export default async function HomePage({
         <ChartsTrio />
       </Suspense>
 
-      <section className="max-w-[1200px] mx-auto px-4 sm:px-6 pt-24 sm:pt-32">
+      <section className="max-w-[1200px] mx-auto px-4 sm:px-6 pt-20 sm:pt-28">
         <SectionTitle
           title="Latest verdicts"
           below={

@@ -4,9 +4,9 @@ import type { ReviewDigest } from '@/lib/data/lead-story';
 import { getPosterRailFilms } from '@/lib/data/verdicts-feed';
 import type { PosterFilm, VerdictItem } from '@/lib/data/verdicts-feed';
 import { fetchBackdrop } from '@/lib/data/tmdb-poster';
-import { formatDate, quoteOf } from '@/components/home/verdicts-wall';
+import { VerdictCard } from '@/components/home/verdicts-wall';
+import { Avatar } from '@/components/home/avatar';
 
-const HEADLINE = 'var(--font-headline), Georgia, serif';
 const GREEN = '#16803A';
 const RED = '#C8201F';
 
@@ -17,29 +17,20 @@ const KICKER: Record<string, string> = {
   consensus: 'Everyone is talking about',
 };
 
-const LABEL = 'text-[11px] font-bold uppercase tracking-[0.14em]';
-
-function ColumnHead({ children }: { children: string }) {
-  return <h2 className={`${LABEL} pb-2`} style={{ borderBottom: '3px solid #111', color: '#111' }}>{children}</h2>;
-}
-
-function Still({ src, ratio }: { src: string | null; ratio: string }) {
-  return (
-    <div className="relative overflow-hidden" style={{ aspectRatio: ratio, background: '#E8E8E8' }}>
-      {src && <img src={src} alt="" className="absolute inset-0 w-full h-full object-cover" />}
-    </div>
-  );
-}
-
 function Quote({ review, side }: { review: ReviewDigest; side: 'pro' | 'con' }) {
+  const colour = side === 'pro' ? GREEN : RED;
   return (
-    <div className="pt-3" style={{ borderTop: `3px solid ${side === 'pro' ? GREEN : RED}` }}>
-      <p className="italic text-[17px] leading-snug line-clamp-4" style={{ fontFamily: HEADLINE, color: '#222' }}>
+    <div className="p-5 sm:p-6 flex flex-col justify-between gap-5" style={{ background: '#F2F2F2', borderLeft: `12px solid ${colour}` }}>
+      <p className="text-[19px] sm:text-[21px] font-semibold leading-snug line-clamp-4" style={{ color: '#111' }}>
         &ldquo;{review.snippet}&rdquo;
       </p>
-      <p className={`mt-2 ${LABEL}`} style={{ color: '#111' }}>
-        <span style={{ color: side === 'pro' ? GREEN : RED }}>{side === 'pro' ? 'Recommends' : 'Skips it'}</span> · {review.creatorName}
-      </p>
+      <div className="flex items-center gap-3">
+        <Avatar name={review.creatorName} src={review.avatarUrl} size={36} />
+        <span className="font-display text-[1.5rem] leading-none uppercase" style={{ color: '#111' }}>{review.creatorName}</span>
+        <span className="ml-auto font-display text-[1.25rem] leading-none uppercase px-2 py-1 text-white" style={{ background: colour }}>
+          {side === 'pro' ? 'Recommends' : 'Skips it'}
+        </span>
+      </div>
     </div>
   );
 }
@@ -49,7 +40,7 @@ function mostArgued(films: PosterFilm[], excludeId: number | undefined) {
   return films
     .filter(f => f.movieId !== excludeId && f.reviewCount >= 4 && f.pctPositive >= 30 && f.pctPositive <= 70)
     .sort((a, b) => Math.abs(a.pctPositive - 50) - Math.abs(b.pctPositive - 50) || b.reviewCount - a.reviewCount)
-    .slice(0, 6);
+    .slice(0, 5);
 }
 
 export async function LeadStoryBlock({ justIn }: { justIn: VerdictItem[] }) {
@@ -61,83 +52,71 @@ export async function LeadStoryBlock({ justIn }: { justIn: VerdictItem[] }) {
   const pro = story?.proReviews.find(r => r.snippet);
   const con = story?.conReviews.find(r => r.snippet);
   const href = story ? (`/movie/${story.movieId}` as any) : '#';
+  const good = (story?.pctPositive ?? 0) >= 50;
 
   return (
-    <section className="max-w-[1200px] mx-auto px-4 sm:px-6 pt-8">
-      {/* Lead comes first on mobile, sits in the middle on desktop. */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-[1fr_2.2fr_1fr] gap-y-12">
-        {story && (
-          <article className="md:col-span-2 lg:col-span-1 lg:order-2 lg:px-6 lg:border-x lg:border-[#111]">
-            <Link href={href} className="block"><Still src={leadImage ?? null} ratio="16/10" /></Link>
+    <section className="max-w-[1200px] mx-auto px-4 sm:px-6 pt-6">
+      {story && (
+        <article>
+          <Link href={href} className="group relative block overflow-hidden" style={{ background: '#222' }}>
+            <div className="relative aspect-[4/3] sm:aspect-[21/9]">
+              {leadImage && <img src={leadImage} alt="" className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.02]" />}
+            </div>
+            <span className="absolute top-0 left-0 font-display text-[1.5rem] sm:text-[1.9rem] leading-none uppercase text-white px-4 py-2" style={{ background: RED }}>
+              {KICKER[story.mode] ?? ''}
+            </span>
+          </Link>
 
-            <p className={`mt-5 ${LABEL}`} style={{ color: RED }}>{KICKER[story.mode] ?? ''}</p>
-            <Link href={href}>
-              <h1
-                className="mt-2 hover:underline decoration-2 underline-offset-4"
-                style={{ fontFamily: HEADLINE, fontWeight: 900, fontSize: 'clamp(2.5rem, 4.4vw, 3.75rem)', lineHeight: 0.98, letterSpacing: '-0.025em', color: '#111' }}
-              >
+          <div className="grid grid-cols-1 md:grid-cols-[1fr_auto]" style={{ background: '#111' }}>
+            <Link href={href} className="p-5 sm:p-8 flex items-center">
+              <h1 className="font-display uppercase text-white hover:underline decoration-[6px] underline-offset-[6px]" style={{ fontSize: 'clamp(3.5rem, 9vw, 8rem)', lineHeight: 0.88 }}>
                 {story.headline ?? story.movieTitle}
               </h1>
             </Link>
-
-            <Link href={href} className="group mt-5 flex items-center gap-4 py-4" style={{ borderTop: '1px solid #111', borderBottom: '1px solid #111' }}>
-              <span style={{ fontFamily: HEADLINE, fontWeight: 900, fontSize: '3.75rem', lineHeight: 1, letterSpacing: '-0.03em', color: story.pctPositive >= 50 ? GREEN : RED }}>
-                {story.pctPositive}%
-              </span>
-              <span className="text-[14px] leading-snug" style={{ color: '#111' }}>
-                of {story.reviewCount} YouTube critics recommend it
-                <span className={`block mt-1 ${LABEL} group-hover:underline underline-offset-4`} style={{ color: RED }}>Read the verdicts &rarr;</span>
+            <Link href={href} className="flex md:flex-col items-center justify-center gap-4 md:gap-1 px-8 py-5 md:py-6 md:min-w-[280px] text-white" style={{ background: good ? GREEN : RED }}>
+              <span className="font-display leading-[0.85]" style={{ fontSize: 'clamp(4.5rem, 9vw, 8rem)' }}>{story.pctPositive}%</span>
+              <span className="font-display text-[1.4rem] sm:text-[1.7rem] leading-[1] uppercase md:text-center">
+                of {story.reviewCount} YouTubers<br />recommend it
               </span>
             </Link>
+          </div>
 
-            {(pro || con) && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 mt-5">
-                {pro && <Quote review={pro} side="pro" />}
-                {con && <Quote review={con} side="con" />}
-              </div>
-            )}
-          </article>
-        )}
+          {(pro || con) && (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
+              {pro && <Quote review={pro} side="pro" />}
+              {con && <Quote review={con} side="con" />}
+            </div>
+          )}
+        </article>
+      )}
 
-        <div className="md:pr-6 lg:order-1">
-          <ColumnHead>Fresh verdicts</ColumnHead>
-          {justIn.map((v, i) => {
-            const quote = quoteOf(v, 90);
-            return (
-              <Link key={v.reviewId} href={`/movie/${v.movieId}` as any} className="group block py-4" style={{ borderBottom: '1px solid #D8D8D8' }}>
-                {i === 0 && <div className="mb-3"><Still src={images[i] ?? null} ratio="16/9" /></div>}
-                <p className={LABEL} style={{ color: v.recommend ? GREEN : RED }}>{v.recommend ? 'Recommends' : 'Skips it'}</p>
-                <h3 className="mt-1 group-hover:underline underline-offset-2" style={{ fontFamily: HEADLINE, fontWeight: 900, fontSize: '1.35rem', lineHeight: 1.08, letterSpacing: '-0.015em', color: '#111' }}>
-                  {v.movieTitle}
-                </h3>
-                {quote && <p className="mt-1 italic text-[14px] leading-snug line-clamp-2" style={{ fontFamily: HEADLINE, color: '#333' }}>&ldquo;{quote}&rdquo;</p>}
-                <p className="mt-1.5 text-[12px]" style={{ color: '#666' }}>{v.creatorName} · {formatDate(v.postedAt)}</p>
-              </Link>
-            );
-          })}
+      <div className="grid grid-cols-1 lg:grid-cols-[1fr_340px] gap-10 mt-16">
+        <div>
+          <h2 className="font-display uppercase pb-1" style={{ fontSize: '3rem', lineHeight: 1, color: '#111', borderBottom: '8px solid #111' }}>Fresh verdicts</h2>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-10 mt-6">
+            {justIn.map((v, i) => <VerdictCard key={v.reviewId} item={v} image={images[i] ?? null} />)}
+          </div>
         </div>
 
         {argued.length > 0 && (
-          <div className="md:pl-6 lg:order-3">
-            <ColumnHead>Nobody agrees</ColumnHead>
-            <ol>
+          <aside className="self-start p-6 text-white" style={{ background: '#111' }}>
+            <h2 className="font-display uppercase pb-1" style={{ fontSize: '3rem', lineHeight: 1, borderBottom: `8px solid ${RED}` }}>Nobody agrees</h2>
+            <ol className="mt-3">
               {argued.map(f => (
-                <li key={f.movieId} style={{ borderBottom: '1px solid #D8D8D8' }}>
+                <li key={f.movieId} style={{ borderBottom: '2px solid #333' }} className="last:border-b-0">
                   <Link href={`/movie/${f.movieId}` as any} className="group block py-4">
-                    <h3 className="group-hover:underline underline-offset-2" style={{ fontFamily: HEADLINE, fontWeight: 900, fontSize: '1.2rem', lineHeight: 1.1, letterSpacing: '-0.015em', color: '#111' }}>
-                      {f.movieTitle}
-                    </h3>
-                    <div className="mt-2 flex h-[6px]" style={{ background: RED }} aria-hidden="true">
-                      <div style={{ width: `${f.pctPositive}%`, background: GREEN }} />
+                    <h3 className="font-display uppercase group-hover:underline decoration-4 underline-offset-4" style={{ fontSize: '2rem', lineHeight: 0.95 }}>{f.movieTitle}</h3>
+                    <div className="mt-2 flex h-[12px]" style={{ background: RED }} aria-hidden="true">
+                      <div style={{ width: `${f.pctPositive}%`, background: '#2FBF5A' }} />
                     </div>
-                    <p className="mt-1.5 text-[12px]" style={{ color: '#555' }}>
-                      <span className="font-bold" style={{ color: '#111' }}>{f.pctPositive}%</span> recommend · {f.reviewCount} reviews
+                    <p className="mt-2 text-[13px] font-semibold text-white/70">
+                      <span className="text-white">{f.pctPositive}%</span> recommend · {f.reviewCount} reviews
                     </p>
                   </Link>
                 </li>
               ))}
             </ol>
-          </div>
+          </aside>
         )}
       </div>
     </section>

@@ -2,7 +2,7 @@ const DISPLAY = 'var(--font-display), Impact, sans-serif';
 
 const NOTCH = 'radial-gradient(circle at 0 50%, transparent 4px, #000 4.5px) left / 51% 100% no-repeat, radial-gradient(circle at 100% 50%, transparent 4px, #000 4.5px) right / 51% 100% no-repeat';
 
-export function TicketStub({ admit, className = '' }: { admit: boolean; className?: string }) {
+export function TicketStub({ admit, className = '', size = 'md' }: { admit: boolean; className?: string; size?: 'md' | 'lg' }) {
   return (
     <span
       role="img"
@@ -11,7 +11,7 @@ export function TicketStub({ admit, className = '' }: { admit: boolean; classNam
       style={{ filter: 'drop-shadow(0 2px 3px rgba(0,0,0,0.4))' }}
     >
       <span
-        className="flex items-center h-[24px] px-3 text-white"
+        className={`flex items-center px-3 text-white ${size === 'lg' ? 'h-[40px] px-5' : 'h-[24px]'}`}
         style={
           admit
             ? { background: '#1E8E3E', WebkitMask: NOTCH, mask: NOTCH }
@@ -22,7 +22,7 @@ export function TicketStub({ admit, className = '' }: { admit: boolean; classNam
               }
         }
       >
-        <span style={{ fontFamily: DISPLAY, fontSize: '0.95rem', lineHeight: 1, letterSpacing: '0.08em', textTransform: 'uppercase' }}>
+        <span style={{ fontFamily: DISPLAY, fontSize: size === 'lg' ? '1.7rem' : '0.95rem', lineHeight: 1, letterSpacing: '0.08em', textTransform: 'uppercase' }}>
           {admit ? 'Admit one' : 'Refund'}
         </span>
       </span>
