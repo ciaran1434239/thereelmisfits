@@ -26,7 +26,7 @@ function ReviewTake({ review, side }: { review: ReviewDigest; side: 'pro' | 'con
           <span className="text-sm font-bold text-[#111]">{review.creatorName}</span>
           <span className="text-xs font-bold" style={{ color: side === 'pro' ? GREEN : RED }}>{side === 'pro' ? 'Recommends' : 'Skips it'}</span>
         </div>
-        <p className="mt-1 line-clamp-3 text-sm leading-relaxed text-[#444]">{review.snippet}</p>
+        {review.snippet && <p className="mt-1 line-clamp-2 text-sm leading-relaxed text-[#444]">{review.snippet}</p>}
       </div>
     </div>
   );
@@ -46,14 +46,28 @@ export async function LeadStoryBlock({ story, justIn }: { story: LeadStoryFilm |
     Promise.all(justIn.map(v => v.youtubeVideoId && /^[A-Za-z0-9_-]{11}$/.test(v.youtubeVideoId) ? Promise.resolve(null) : fetchBackdrop(v.movieId))),
   ]);
   const argued = mostArgued(films, story?.movieId);
-  const pro = story?.proReviews.find(r => r.snippet);
-  const con = story?.conReviews.find(r => r.snippet);
+  // Give both sides space when they exist; if the film is unanimous, show two different creators.
+  const pro = story?.proReviews ?? [];
+  const con = story?.conReviews ?? [];
+  const candidates = [
+    ...(pro[0] ? [{ review: pro[0], side: 'pro' as const }] : []),
+    ...(con[0] ? [{ review: con[0], side: 'con' as const }] : []),
+    ...pro.slice(1).map(review => ({ review, side: 'pro' as const })),
+    ...con.slice(1).map(review => ({ review, side: 'con' as const })),
+  ];
+  const seen = new Set<string>();
+  const takes = candidates.filter(({ review }) => {
+    const key = review.creatorHandle || review.creatorName;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  }).slice(0, 2);
 
   return (
     <div className="mx-auto max-w-[1200px] px-4 sm:px-6">
       {story && (
-        <section className="border-t border-[#e0e0e0] pt-5 sm:pt-7" aria-label="Featured film">
-          <article className="grid items-start gap-5 md:grid-cols-[1.05fr_1fr] lg:gap-9">
+        <section className="pt-6 sm:pt-8" aria-label="Featured film">
+          <article className="grid items-start gap-5 md:grid-cols-[0.92fr_1.08fr] lg:gap-8">
             <Link href={`/movie/${story.movieId}`} className="group relative block overflow-hidden rounded-sm bg-[#eee]" aria-label={`Read reviews of ${story.movieTitle}`}>
               <div className="relative aspect-video">
                 {leadImage ? <img src={leadImage} alt="" className="absolute inset-0 h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]" /> : <span className="absolute inset-0 grid place-items-center text-[#555]">{story.movieTitle}</span>}
@@ -62,9 +76,9 @@ export async function LeadStoryBlock({ story, justIn }: { story: LeadStoryFilm |
             </Link>
             <div className="min-w-0">
               <Link href={`/movie/${story.movieId}`} className="block hover:underline underline-offset-4">
-                <h2 className="text-3xl font-black leading-[1.05] tracking-tight text-[#111] lg:text-[2.4rem]">{story.headline ?? story.movieTitle}</h2>
+                <h2 className="text-2xl font-black leading-[1.05] tracking-tight text-[#111] lg:text-[2.1rem]">{story.headline ?? story.movieTitle}</h2>
               </Link>
-              <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
+              <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
                 {story.reviewCount > 0 ? (
                   <span className="-rotate-3 text-[3.55rem] font-black italic leading-none tracking-[-0.09em] tabular-nums sm:text-[4.25rem]" style={{ color: story.pctPositive >= 50 ? GREEN : RED }}>{story.pctPositive}%</span>
                 ) : <span className="text-2xl font-bold text-[#555]">Unscored</span>}
@@ -74,10 +88,9 @@ export async function LeadStoryBlock({ story, justIn }: { story: LeadStoryFilm |
                   <Link href={`/movie/${story.movieId}`} className="mt-1 inline-flex items-center gap-1 font-bold text-[#b91c22] hover:underline">All verdicts <ArrowUpRight size={14} aria-hidden="true" /></Link>
                 </div>
               </div>
-              {(pro || con) && (
-                <div className="mt-5 space-y-4 border-t border-[#e5e5e5] pt-4">
-                  {pro && <ReviewTake review={pro} side="pro" />}
-                  {con && <ReviewTake review={con} side="con" />}
+              {takes.length > 0 && (
+                <div className="mt-4 space-y-3 border-t border-[#e5e5e5] pt-3">
+                  {takes.map(({ review, side }) => <ReviewTake key={review.creatorHandle || review.creatorName} review={review} side={side} />)}
                 </div>
               )}
             </div>
@@ -86,7 +99,7 @@ export async function LeadStoryBlock({ story, justIn }: { story: LeadStoryFilm |
       )}
 
       {justIn.length > 0 && (
-        <section className="mt-10 sm:mt-12">
+        <section className="mt-8 sm:mt-10">
           <SectionTitle title="Fresh verdicts" />
           <div className="mt-5 grid items-start gap-6 md:grid-cols-[1fr_1.1fr] lg:gap-10">
             <VerdictCard item={justIn[0]!} image={images[0] ?? null} />

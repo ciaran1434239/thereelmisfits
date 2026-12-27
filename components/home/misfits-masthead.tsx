@@ -2,7 +2,7 @@ import Image from 'next/image';
 
 export function MisfitsMasthead() {
   return (
-    <section className="mx-auto max-w-[1120px] px-3 pt-5 pb-4 sm:px-6 sm:pt-7 sm:pb-6" aria-labelledby="misfits-title">
+    <section className="mx-auto max-w-[1120px] px-3 pt-3 pb-3 sm:px-6 sm:pt-5 sm:pb-4" aria-labelledby="misfits-title">
       <h1 id="misfits-title" className="sr-only">The Reel Misfits</h1>
       {/* Experimental illustration; creator likenesses are not endorsements. */}
       <Image

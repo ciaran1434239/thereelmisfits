@@ -3,6 +3,7 @@
 import { usePathname } from 'next/navigation';
 import { Header } from './header';
 import { Footer } from './footer';
+import { MisfitsMasthead } from '@/components/home/misfits-masthead';
 import type { ReactNode, CSSProperties } from 'react';
 
 const isLight = (path: string) => path === '/' || path.startsWith('/movie/');
@@ -17,6 +18,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       className={`min-h-screen ${light ? 'shell-light' : ''}`}
       style={{ '--shell-bg': bg, backgroundColor: bg } as CSSProperties}
     >
+      {pathname === '/' && <MisfitsMasthead />}
       <Header />
       <main role="main">{children}</main>
       <Footer />

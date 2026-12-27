@@ -18,6 +18,13 @@ interface SearchResult {
 
 // ── Nav structure ─────────────────────────────────────────────────────────────
 
+const HOME_LINKS = [
+  { label: 'TV', href: '/reviews?type=tv' },
+  { label: 'The critics', href: '/channels' },
+  { label: 'Deep dives', href: '/deep-dives' },
+  { label: 'Rants', href: '/rants' },
+] as const;
+
 const NAV = [
   {
     label: 'Movies',
@@ -99,7 +106,7 @@ function DropdownPanel({
 
 // ── Desktop nav item ──────────────────────────────────────────────────────────
 
-function DesktopNavItem({ item }: { item: (typeof NAV)[number] }) {
+function DesktopNavItem({ item, home = false }: { item: (typeof NAV)[number]; home?: boolean }) {
   const [open, setOpen] = useState(false);
   const timeout = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -115,9 +122,7 @@ function DesktopNavItem({ item }: { item: (typeof NAV)[number] }) {
     <div className="relative" onMouseEnter={show} onMouseLeave={hide}>
       <Link
         href={item.href as any}
-        className={`flex items-center gap-1 whitespace-nowrap text-[12px] font-[500] uppercase tracking-[0.1em] transition-colors duration-150 py-1 ${
-          open ? 'text-white' : 'text-white/55 hover:text-white'
-        }`}
+        className={home ? 'flex items-center gap-1 whitespace-nowrap py-2 text-sm font-bold text-[#222] hover:text-[#C8201F]' : `flex items-center gap-1 whitespace-nowrap text-[12px] font-[500] uppercase tracking-[0.1em] transition-colors duration-150 py-1 ${open ? 'text-white' : 'text-white/55 hover:text-white'}`}
       >
         {item.label}
         <ChevronDown
@@ -232,6 +237,7 @@ export function Header() {
     const q = searchQuery.trim();
     if (!q) return;
     setSuggOpen(false);
+    setMobileOpen(false);
     setSearchQuery('');
     router.push(`/reviews?search=${encodeURIComponent(q)}`);
   }
@@ -244,29 +250,25 @@ export function Header() {
 
   return (
     <>
-    <header className={`sticky top-0 z-50 w-full ${home ? 'border-b border-[#e6e6e6] bg-white' : 'header-dark bg-[#111]'} `}>
-      <div className="max-w-[1140px] mx-auto px-4 sm:px-6 flex items-center justify-between gap-4 xl:gap-8 py-3">
+    <header className={`sticky top-0 z-50 w-full ${home ? 'border-y border-[#e6e6e6] bg-white' : 'header-dark bg-[#111]'}`}>
+      <div className={`mx-auto flex items-center justify-between px-4 sm:px-6 ${home ? 'max-w-[1200px] gap-3 py-2.5' : 'max-w-[1140px] gap-4 py-3 xl:gap-8'}`}>
 
-        {/* ── LOGO ─────────────────────────────────────────────── */}
-        <Link href="/" className="shrink-0 flex flex-col leading-none" aria-label="The Reel Misfits, home">
-          {home ? (
-            <span className="whitespace-nowrap text-[20px] font-black italic leading-none tracking-tighter text-[#111] sm:text-[23px]">THE REEL <span className="text-[#D91420]">MISFITS</span></span>
-          ) : (
-            <>
-              <span className="font-display text-[32px] sm:text-[40px] leading-[0.9] text-white whitespace-nowrap">
-                The Reel <span className="text-[#C8201F]">Misfits</span>
-              </span>
-              <span className="hidden sm:block mt-1 text-[10px] text-white/60 whitespace-nowrap">
-                The Tomatometer is broken. Trust the Tube.
-              </span>
-            </>
-          )}
-        </Link>
+        {/* Homepage identity lives in the illustrated masthead above this navigation. */}
+        {home ? (
+          <Link href="/" aria-current="page" className="shrink-0 text-sm font-bold text-[#C8201F] lg:hidden">Home</Link>
+        ) : (
+          <Link href="/" className="shrink-0 flex flex-col leading-none" aria-label="The Reel Misfits, home">
+            <span className="whitespace-nowrap text-[20px] font-black italic leading-none tracking-tighter text-white sm:text-[23px]">THE REEL <span className="text-[#D91420]">MISFITS</span></span>
+          </Link>
+        )}
 
-        {/* ── DESKTOP NAV ──────────────────────────────────────── */}
-        <nav className="hidden lg:flex items-center gap-7 xl:gap-10">
-          {NAV.map(item => (
-            <DesktopNavItem key={item.label} item={item} />
+        <nav aria-label="Main navigation" className={`hidden items-center lg:flex ${home ? 'gap-5 xl:gap-7' : 'gap-7 xl:gap-10'}`}>
+          {home && <Link href="/" aria-current="page" className="whitespace-nowrap border-b-2 border-[#C8201F] py-2 text-sm font-bold text-[#C8201F]">Home</Link>}
+          <DesktopNavItem item={NAV[0]} home={home} />
+          {home && <Link href={HOME_LINKS[0].href} className="whitespace-nowrap py-2 text-sm font-bold text-[#222] hover:text-[#C8201F]">TV</Link>}
+          <DesktopNavItem item={NAV[1]} home={home} />
+          {home && HOME_LINKS.slice(1).map(item => (
+            <Link key={item.href} href={item.href} className="whitespace-nowrap py-2 text-sm font-bold text-[#222] hover:text-[#C8201F]">{item.label}</Link>
           ))}
         </nav>
 
@@ -286,7 +288,8 @@ export function Header() {
                 onChange={handleSearchChange}
                 onFocus={() => suggestions.length > 0 && setSuggOpen(true)}
                 placeholder="Search films & shows…"
-                className="bg-white/[0.07] border border-white/[0.10] rounded-full pl-9 pr-4 py-2 text-[13px] w-44 xl:w-56 text-white placeholder:text-white/30 focus:bg-white/[0.10] focus:border-white/20 transition-all outline-none"
+                aria-label="Search films and shows"
+                className={`rounded-md pl-9 pr-3 py-2 text-[13px] transition-all ${home ? 'w-36 xl:w-52 border border-[#ddd] bg-[#f7f7f7] text-[#111]' : 'w-44 xl:w-56 rounded-full border border-white/[0.10] bg-white/[0.07] text-white placeholder:text-white/30 focus:bg-white/[0.10] focus:border-white/20'}`}
               />
             </form>
 
@@ -397,6 +400,7 @@ export function Header() {
           {/* Mobile toggle */}
           <button
             className="lg:hidden text-white/60 hover:text-white p-1 transition-colors"
+            aria-expanded={mobileOpen}
             onClick={() => setMobileOpen(!mobileOpen)}
             aria-label={mobileOpen ? 'Close menu' : 'Open menu'}
           >
@@ -408,9 +412,14 @@ export function Header() {
       {/* ── MOBILE MENU ──────────────────────────────────────────── */}
       {mobileOpen && (
         <div data-keep-dark className="lg:hidden absolute top-full left-0 w-full bg-[#111] shadow-xl py-6 px-6 flex flex-col gap-5 z-50 max-h-[80vh] overflow-y-auto">
+          <form onSubmit={handleSearch} className="flex items-center gap-2 md:hidden">
+            <input aria-label="Search films and shows" placeholder="Search films & shows…" value={searchQuery} onChange={e => setSearchQuery(e.target.value)} className="min-w-0 flex-1 rounded-md border border-white/20 bg-white/10 px-3 py-2 text-sm text-white" />
+            <button type="submit" className="rounded-md bg-white/10 p-2 text-white" aria-label="Search"><Search size={20} /></button>
+          </form>
           {NAV.map(item => (
             <MobileNavItem key={item.label} item={item} onClose={() => setMobileOpen(false)} />
           ))}
+          {HOME_LINKS.map(item => <Link key={item.href} href={item.href} onClick={() => setMobileOpen(false)} className="text-lg font-bold text-white">{item.label}</Link>)}
 
           <div className="border-t border-white/[0.08] pt-5 mt-1">
             {user ? (
