@@ -6,6 +6,9 @@ node_modules/
 
 # Testing
 coverage/
+playwright-report/
+test-results/
+playwright/.cache/
 
 # Next.js
 .next/
@@ -19,6 +22,8 @@ dist/
 # Environment
 .env
 .env*.local
+.env.*
+!.env.example
 
 # Logs
 npm-debug.log*
@@ -40,3 +45,6 @@ next-env.d.ts
 
 # Vercel
 .vercel
+
+# Accidental duplicate npm lockfiles
+package-lock (*).json

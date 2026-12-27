@@ -32,9 +32,9 @@ export default async function HomePage({
   const wall   = filtered ?? latest.slice(4);
 
   return (
-    <div className="w-full pb-28">
+    <div className="w-full pb-20">
 
-      <LeadStoryBlock justIn={justIn} />
+      <LeadStoryBlock story={lead} justIn={justIn} />
 
       <Suspense fallback={null}>
         <PosterRail />
@@ -44,7 +44,7 @@ export default async function HomePage({
         <ChartsTrio />
       </Suspense>
 
-      <section className="max-w-[1200px] mx-auto px-4 sm:px-6 pt-20 sm:pt-28">
+      <section className="max-w-[1200px] mx-auto px-4 sm:px-6 pt-12 sm:pt-16">
         <SectionTitle
           title="Latest verdicts"
           below={
@@ -53,7 +53,7 @@ export default async function HomePage({
             </Suspense>
           }
         />
-        <div className="mt-10">
+        <div className="mt-6">
           <VerdictsWall items={wall} />
         </div>
       </section>

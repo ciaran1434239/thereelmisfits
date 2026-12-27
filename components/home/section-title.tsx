@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
+import { ArrowRight } from 'lucide-react';
 
 interface SectionTitleProps {
   title: string;
@@ -10,17 +11,14 @@ interface SectionTitleProps {
   dark?: boolean;
 }
 
-export function SectionTitle({ title, href, hrefLabel, below, align = 'center', dark = false }: SectionTitleProps) {
-  const ink = dark ? '#fff' : '#111';
+export function SectionTitle({ title, href, hrefLabel, below, dark = false }: SectionTitleProps) {
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2 pb-1" style={{ borderBottom: `8px solid ${ink}` }}>
-        <h2 className="font-display uppercase" style={{ fontSize: 'clamp(2.75rem, 5vw, 4.25rem)', lineHeight: 1, color: ink }}>
-          {title}
-        </h2>
+      <div className={`flex flex-wrap items-baseline justify-between gap-3 border-b pb-3 ${dark ? 'border-white/20' : 'border-[#dedede]'}`}>
+        <h2 className={`text-2xl font-extrabold tracking-tight sm:text-3xl ${dark ? 'text-white' : 'text-[#111]'}`}>{title}</h2>
         {href && hrefLabel && (
-          <Link href={href} className="font-display text-[1.5rem] uppercase leading-none px-3 py-1.5 mb-1.5 text-white hover:bg-[#8E1414] transition-colors" style={{ background: '#C8201F' }}>
-            {hrefLabel} &rarr;
+          <Link href={href} className={`inline-flex items-center gap-1.5 text-sm font-semibold hover:underline ${dark ? 'text-white' : 'text-[#b91c22]'}`}>
+            {hrefLabel} <ArrowRight size={15} aria-hidden="true" />
           </Link>
         )}
       </div>

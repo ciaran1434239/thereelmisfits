@@ -23,20 +23,20 @@ export function VerdictFilterBar({ currentFilter }: { currentFilter: string }) {
   }, [router, pathname, searchParams]);
 
   return (
-    <div className="flex items-center gap-3" role="tablist">
+    <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filter verdicts">
       {FILTERS.map(f => {
         const active = f.value === 'all' ? (!currentFilter || currentFilter === 'all') : currentFilter === f.value;
         return (
           <button
             key={f.value}
-            role="tab"
-            aria-selected={active}
+            type="button"
+            aria-pressed={active}
             onClick={() => setFilter(f.value)}
-            className="font-display text-[1.5rem] uppercase leading-none px-4 py-2 transition-colors"
+            className="rounded-md px-4 py-2 text-sm font-semibold transition-colors"
             style={{
-              background: active ? '#111' : 'transparent',
+              background: active ? '#111' : '#f1f1f1',
               color: active ? '#fff' : '#111',
-              border: '3px solid #111',
+              border: '1px solid transparent',
             }}
           >
             {f.label}

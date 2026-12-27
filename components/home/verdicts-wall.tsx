@@ -17,15 +17,17 @@ export function quoteOf(item: VerdictItem, max = 160): string | null {
 }
 
 export function VerdictCard({ item, image }: { item: VerdictItem; image: string | null }) {
-  // One rule for every card: the label is the consensus verdict, the grey line is who + how many.
-  const good = item.scoredCount ? item.recCount / item.scoredCount >= 0.5 : item.recommend;
+  // The creator's verdict and the aggregate recommendation rate are distinct.
+  const recommendationRate = item.scoredCount > 0 ? Math.round(100 * item.recCount / item.scoredCount) : null;
   return (
     <StoryCard
       href={`/movie/${item.movieId}`}
       image={image}
       title={item.movieTitle}
       quote={quoteOf(item, 120)}
-      verdict={good}
+      verdict={item.recommend}
+      youtubeVideoId={item.youtubeVideoId}
+      recommendationRate={recommendationRate}
       creator={{ name: item.creatorName, avatarUrl: item.creatorAvatarUrl }}
       reviewCount={item.criticCount}
     />
@@ -36,20 +38,17 @@ export async function VerdictsWall({ items }: { items: VerdictItem[] }) {
   if (items.length === 0) {
     return (
       <div className="py-20 text-center">
-        <p className="font-display uppercase" style={{ fontSize: '3rem', color: '#111' }}>Nothing here yet.</p>
+        <p className="text-2xl font-bold text-[#111]">Nothing here yet.</p>
         <p className="text-[15px] mt-2" style={{ color: '#555' }}>The critics haven&apos;t weighed in. Check back soon.</p>
       </div>
     );
   }
 
-  // Always fill complete rows of three.
-  if (items.length >= 3) items = items.slice(0, Math.floor(items.length / 3) * 3);
-
-  const ids = [...new Set(items.map(v => v.movieId))];
+  const ids = [...new Set(items.filter(v => !v.youtubeVideoId || !/^[A-Za-z0-9_-]{11}$/.test(v.youtubeVideoId)).map(v => v.movieId))];
   const images = new Map(await Promise.all(ids.map(async id => [id, await fetchBackdrop(id)] as const)));
 
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-12">
+    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-9">
       {items.map(item => <VerdictCard key={item.reviewId} item={item} image={images.get(item.movieId) ?? null} />)}
     </div>
   );

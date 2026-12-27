@@ -16,21 +16,21 @@ export async function PosterRail() {
   const posters = await Promise.all(films.map(f => fetchPoster(f.movieId, 'w342')));
 
   return (
-    <section className="mt-20 sm:mt-28 py-14 sm:py-20" style={{ background: '#111' }}>
+    <section className="mt-12 sm:mt-16 py-8 sm:py-10 border-y border-[#e5e5e5] bg-[#f7f7f7]">
       <div className="max-w-[1200px] mx-auto px-4 sm:px-6">
-        <SectionTitle title="Most reviewed this month" href={'/movies' as any} hrefLabel="All movies" dark />
+        <SectionTitle title="Most reviewed this month" href={'/movies' as any} hrefLabel="All movies" />
 
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-5 sm:gap-6 mt-10">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-5 sm:gap-6 mt-6">
           {films.map((f, i) => (
             <Link key={f.movieId} href={`/movie/${f.movieId}` as any} className="group block">
-              <div className="overflow-hidden shadow-[0_10px_24px_rgba(0,0,0,0.6)] transition-transform group-hover:-translate-y-1" style={{ aspectRatio: '2/3', background: '#2A2A2A' }}>
+              <div className="overflow-hidden rounded-md bg-[#e5e5e5] transition-transform group-hover:-translate-y-1" style={{ aspectRatio: '2/3' }}>
                 {posters[i] && <img src={posters[i]!} alt={f.movieTitle} className="w-full h-full object-cover" />}
               </div>
-              <p className="mt-3 font-display uppercase text-white line-clamp-2 group-hover:underline decoration-2 underline-offset-4" style={{ fontSize: '1.5rem', lineHeight: 0.98 }}>
+              <p className="mt-3 line-clamp-2 text-sm font-bold leading-snug text-[#111] group-hover:underline underline-offset-2">
                 {tidyTitle(f.movieTitle)}
               </p>
-              <p className="mt-1.5 inline-block font-display text-[1.25rem] leading-none px-2 py-1 text-white" style={{ background: f.pctPositive >= 50 ? '#16803A' : '#C8201F' }}>
-                {f.pctPositive}% · {f.reviewCount} reviews
+              <p className="mt-1.5 text-xs font-semibold" style={{ color: f.pctPositive >= 50 ? '#16733b' : '#bd2026' }}>
+                {f.pctPositive}% recommend · {f.reviewCount} reviews
               </p>
             </Link>
           ))}

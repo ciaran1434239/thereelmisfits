@@ -84,7 +84,7 @@ function groupByMovie(rows: VerdictItem[]): VerdictItem[] {
 async function fetchVerdicts(since: string | null, filter: VerdictFilter, limit: number): Promise<VerdictItem[]> {
   let query = supabase
     .from('reviews')
-    .select('id, youtube_video_id, posted_at, snippet, score, recommend, movie_id, movies(id, title), creators(id, name, handle, avatar_url)')
+    .select('id, youtube_video_id, posted_at, snippet, verdict_short, score, recommend, movie_id, movies(id, title), creators(id, name, handle, avatar_url)')
     .not('recommend', 'is', null)
     .not('movie_id', 'is', null)
     .order('posted_at', { ascending: false })
