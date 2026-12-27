@@ -1,4 +1,5 @@
 import { Suspense }           from 'react';
+import { MisfitsMasthead } from '@/components/home/misfits-masthead';
 import { LeadStoryBlock }     from '@/components/home/lead-story-block';
 import { VerdictFilterBar }   from '@/components/home/verdict-filter-bar';
 import { VerdictsWall }       from '@/components/home/verdicts-wall';
@@ -32,7 +33,8 @@ export default async function HomePage({
   const wall   = filtered ?? latest.slice(4);
 
   return (
-    <div className="w-full pb-20">
+    <div className="w-full pb-20 text-[#111]">
+      <MisfitsMasthead />
 
       <LeadStoryBlock story={lead} justIn={justIn} />
 

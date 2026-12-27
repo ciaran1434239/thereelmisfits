@@ -3,7 +3,7 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import { Search, Menu, X, LogIn, LogOut, User, ChevronDown, Film, Tv } from 'lucide-react';
-import { useRouter } from 'next/navigation';
+import { useRouter, usePathname } from 'next/navigation';
 import { useAuth } from '@/lib/context/auth-context';
 
 interface SearchResult {
@@ -192,6 +192,7 @@ export function Header() {
   const searchRef  = useRef<HTMLDivElement>(null);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const router = useRouter();
+  const home = usePathname() === '/';
   const { user, loading, signInWithGoogle, signOut } = useAuth();
 
   useEffect(() => {
@@ -243,17 +244,23 @@ export function Header() {
 
   return (
     <>
-    <header className="sticky top-0 w-full z-50 header-dark bg-[#111]">
+    <header className={`sticky top-0 z-50 w-full ${home ? 'border-b border-[#e6e6e6] bg-white' : 'header-dark bg-[#111]'} `}>
       <div className="max-w-[1140px] mx-auto px-4 sm:px-6 flex items-center justify-between gap-4 xl:gap-8 py-3">
 
         {/* ── LOGO ─────────────────────────────────────────────── */}
         <Link href="/" className="shrink-0 flex flex-col leading-none" aria-label="The Reel Misfits, home">
-          <span className="font-display text-[32px] sm:text-[40px] leading-[0.9] text-white whitespace-nowrap">
-            The Reel <span className="text-[#C8201F]">Misfits</span>
-          </span>
-          <span className="hidden sm:block mt-1 text-[10px] text-white/60 whitespace-nowrap">
-            The Tomatometer is broken. Trust the Tube.
-          </span>
+          {home ? (
+            <span className="whitespace-nowrap text-[20px] font-black italic leading-none tracking-tighter text-[#111] sm:text-[23px]">THE REEL <span className="text-[#D91420]">MISFITS</span></span>
+          ) : (
+            <>
+              <span className="font-display text-[32px] sm:text-[40px] leading-[0.9] text-white whitespace-nowrap">
+                The Reel <span className="text-[#C8201F]">Misfits</span>
+              </span>
+              <span className="hidden sm:block mt-1 text-[10px] text-white/60 whitespace-nowrap">
+                The Tomatometer is broken. Trust the Tube.
+              </span>
+            </>
+          )}
         </Link>
 
         {/* ── DESKTOP NAV ──────────────────────────────────────── */}
@@ -400,7 +407,7 @@ export function Header() {
 
       {/* ── MOBILE MENU ──────────────────────────────────────────── */}
       {mobileOpen && (
-        <div className={`lg:hidden absolute top-full left-0 w-full bg-[#111] shadow-xl py-6 px-6 flex flex-col gap-5 z-50 max-h-[80vh] overflow-y-auto`}>
+        <div data-keep-dark className="lg:hidden absolute top-full left-0 w-full bg-[#111] shadow-xl py-6 px-6 flex flex-col gap-5 z-50 max-h-[80vh] overflow-y-auto">
           {NAV.map(item => (
             <MobileNavItem key={item.label} item={item} onClose={() => setMobileOpen(false)} />
           ))}

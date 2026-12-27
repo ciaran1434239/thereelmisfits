@@ -16,7 +16,7 @@ export function quoteOf(item: VerdictItem, max = 160): string | null {
   return t.length > max ? t.slice(0, max).trimEnd() + '…' : t;
 }
 
-export function VerdictCard({ item, image }: { item: VerdictItem; image: string | null }) {
+export function VerdictCard({ item, image, compact = false }: { item: VerdictItem; image: string | null; compact?: boolean }) {
   // The creator's verdict and the aggregate recommendation rate are distinct.
   const recommendationRate = item.scoredCount > 0 ? Math.round(100 * item.recCount / item.scoredCount) : null;
   return (
@@ -28,6 +28,7 @@ export function VerdictCard({ item, image }: { item: VerdictItem; image: string 
       verdict={item.recommend}
       youtubeVideoId={item.youtubeVideoId}
       recommendationRate={recommendationRate}
+      compact={compact}
       creator={{ name: item.creatorName, avatarUrl: item.creatorAvatarUrl }}
       reviewCount={item.criticCount}
     />
