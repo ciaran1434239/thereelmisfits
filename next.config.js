@@ -8,26 +8,11 @@
  *
  * @type {import('next').NextConfig}
  */
-const path = require('path');
-
 const nextConfig = {
   reactStrictMode: true,
 
   // The Claude preview server sets NEXT_DIST_DIR so it never shares .next with a dev server you run yourself.
   distDir: process.env.NEXT_DIST_DIR || '.next',
-
-  // Force all webpack modules to use Next.js's bundled React (canary).
-  // Without this, stable react 19.2.6 is used, which mismatches with
-  // react-server-dom-webpack/client (which uses canary internals), causing
-  // hydrateRoot to silently fail and the page to render blank.
-  webpack(config) {
-    config.resolve.alias = {
-      ...config.resolve.alias,
-      react: path.resolve(__dirname, 'node_modules/next/dist/compiled/react'),
-      'react-dom': path.resolve(__dirname, 'node_modules/next/dist/compiled/react-dom'),
-    };
-    return config;
-  },
 
   // Enable typed routes — `<Link href="/movie/...">` is type-checked against
   // the actual app/ route tree. Catches dead links at build time.
