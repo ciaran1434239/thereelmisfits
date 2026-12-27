@@ -107,13 +107,13 @@ function Chart({ title, caption, rows, more }: { title: string; caption: string;
   );
 }
 
-export async function ChartsTrio() {
+export async function ChartsTrio({ embedded = false }: { embedded?: boolean } = {}) {
   const [box, streaming, coming] = await Promise.all([getBoxOffice(), getStreaming(), getComingSoon()]);
   if (!box.rows.length && !streaming.length && !coming.length) return null;
 
   return (
-    <section className="max-w-[1200px] mx-auto px-4 sm:px-6 pt-12 sm:pt-16">
-      <SectionTitle title="The charts" />
+    <section className={embedded ? "pt-5" : "max-w-[1200px] mx-auto px-4 sm:px-6 pt-12 sm:pt-16"}>
+      {!embedded && <SectionTitle title="The charts" />}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-x-10 gap-y-10 mt-6">
         {box.rows.length > 0 && <Chart title="Top box office" caption={box.caption} rows={box.rows} more={{ href: '/box-office', label: 'Full chart' }} />}
         {streaming.length > 0 && <Chart title="Top streaming" caption="Most popular in the US" rows={streaming} />}

@@ -25,8 +25,8 @@ export default async function HomePage({
   const exclude = lead ? [lead.movieId] : [];
 
   const [latest, filtered] = await Promise.all([
-    getVerdictsFeed('all', 28, exclude),
-    safeFilter === 'all' ? Promise.resolve(null) : getVerdictsFeed(safeFilter, 24, exclude),
+    getVerdictsFeed('all', 12, exclude),
+    safeFilter === 'all' ? Promise.resolve(null) : getVerdictsFeed(safeFilter, 12, exclude),
   ]);
   const justIn = latest.slice(0, 4);
   const wall   = filtered ?? latest.slice(4);
@@ -39,13 +39,11 @@ export default async function HomePage({
         <PosterRail />
       </Suspense>
 
-      <Suspense fallback={null}>
-        <ChartsTrio />
-      </Suspense>
-
-      <section className="max-w-[1200px] mx-auto px-4 sm:px-6 pt-12 sm:pt-16">
+       <section className="max-w-[1200px] mx-auto px-4 sm:px-6 pt-12 sm:pt-16">
         <SectionTitle
           title="Latest verdicts"
+          href="/reviews"
+          hrefLabel="Browse all"
           below={
             <Suspense>
               <VerdictFilterBar currentFilter={safeFilter} />
@@ -57,6 +55,12 @@ export default async function HomePage({
         </div>
       </section>
 
+      <details className="mx-auto mt-12 max-w-[1200px] px-4 sm:px-6">
+        <summary className="cursor-pointer border-y border-[#e5e5e5] py-4 text-lg font-bold text-[#111] hover:text-[#C8201F]">Film charts</summary>
+        <Suspense fallback={null}>
+          <ChartsTrio embedded />
+        </Suspense>
+      </details>
     </div>
   );
 }

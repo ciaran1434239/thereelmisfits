@@ -26,26 +26,29 @@ function ReviewTake({ review, side }: { review: ReviewDigest; side: 'pro' | 'con
           <span className="text-sm font-bold text-[#111]">{review.creatorName}</span>
           <span className="text-xs font-bold" style={{ color: side === 'pro' ? GREEN : RED }}>{side === 'pro' ? 'Recommends' : 'Skips it'}</span>
         </div>
-        {review.snippet && <p className="mt-1 line-clamp-2 text-sm leading-relaxed text-[#444]">{review.snippet}</p>}
+        {review.snippet && <p className="mt-1 line-clamp-1 text-sm leading-relaxed text-[#444]">{review.snippet}</p>}
       </div>
     </div>
   );
 }
 
-function mostArgued(films: PosterFilm[], excludeId: number | undefined) {
+function mostArgued(films: PosterFilm[], excludeIds: Set<number>) {
   return films
-    .filter(f => f.movieId !== excludeId && f.reviewCount >= 4 && f.pctPositive >= 30 && f.pctPositive <= 70)
+    .filter(f => !excludeIds.has(f.movieId) && f.reviewCount >= 4 && f.pctPositive >= 30 && f.pctPositive <= 70)
     .sort((a, b) => Math.abs(a.pctPositive - 50) - Math.abs(b.pctPositive - 50) || b.reviewCount - a.reviewCount)
-    .slice(0, 5);
+    .slice(0, 3);
 }
 
 export async function LeadStoryBlock({ story, justIn }: { story: LeadStoryFilm | null; justIn: VerdictItem[] }) {
   const [films, leadImage, images] = await Promise.all([
     getPosterRailFilms(60),
     story ? fetchBackdrop(story.movieId) : Promise.resolve(null),
-    Promise.all(justIn.map(v => v.youtubeVideoId && /^[A-Za-z0-9_-]{11}$/.test(v.youtubeVideoId) ? Promise.resolve(null) : fetchBackdrop(v.movieId))),
+    Promise.all(justIn.map(v => fetchBackdrop(v.movieId))),
   ]);
-  const argued = mostArgued(films, story?.movieId);
+  const excludeIds = new Set(justIn.map(v => v.movieId));
+  if (story) excludeIds.add(story.movieId);
+  const argued = mostArgued(films, excludeIds);
+  const arguedImages = await Promise.all(argued.map(f => fetchBackdrop(f.movieId)));
   // Give both sides space when they exist; if the film is unanimous, show two different creators.
   const pro = story?.proReviews ?? [];
   const con = story?.conReviews ?? [];
@@ -85,14 +88,14 @@ export async function LeadStoryBlock({ story, justIn }: { story: LeadStoryFilm |
                 <div className="text-sm leading-snug text-[#555]">
                   {story.reviewCount > 0 && <p className="font-bold text-[#111]">recommend it</p>}
                   <p>{story.reviewCount} scored {story.reviewCount === 1 ? 'review' : 'reviews'}</p>
-                  <Link href={`/movie/${story.movieId}`} className="mt-1 inline-flex items-center gap-1 font-bold text-[#b91c22] hover:underline">All verdicts <ArrowUpRight size={14} aria-hidden="true" /></Link>
                 </div>
               </div>
               {takes.length > 0 && (
-                <div className="mt-4 space-y-3 border-t border-[#e5e5e5] pt-3">
+                <div className="mt-4 space-y-2 border-t border-[#e5e5e5] pt-3">
                   {takes.map(({ review, side }) => <ReviewTake key={review.creatorHandle || review.creatorName} review={review} side={side} />)}
                 </div>
               )}
+              <Link href={`/movie/${story.movieId}`} className="mt-4 inline-flex items-center gap-1 text-sm font-bold text-[#b91c22] hover:underline">All verdicts <ArrowUpRight size={14} aria-hidden="true" /></Link>
             </div>
           </article>
         </section>
@@ -100,14 +103,9 @@ export async function LeadStoryBlock({ story, justIn }: { story: LeadStoryFilm |
 
       {justIn.length > 0 && (
         <section className="mt-8 sm:mt-10">
-          <SectionTitle title="Fresh verdicts" />
-          <div className="mt-5 grid items-start gap-6 md:grid-cols-[1fr_1.1fr] lg:gap-10">
-            <VerdictCard item={justIn[0]!} image={images[0] ?? null} />
-            {justIn.length > 1 && (
-              <div className="flex flex-col gap-4">
-                {justIn.slice(1).map((v, i) => <VerdictCard key={v.reviewId} item={v} image={images[i + 1] ?? null} compact />)}
-              </div>
-            )}
+          <SectionTitle title="Fresh verdicts" href="/reviews?sort=recent" hrefLabel="All reviews" />
+          <div className="mt-4 grid grid-cols-2 items-start gap-x-4 gap-y-6 lg:grid-cols-4 sm:gap-x-5">
+            {justIn.map((v, i) => <VerdictCard key={v.reviewId} item={v} image={images[i] ?? null} />)}
           </div>
         </section>
       )}
@@ -115,18 +113,14 @@ export async function LeadStoryBlock({ story, justIn }: { story: LeadStoryFilm |
       {argued.length > 0 && (
         <section className="mt-10 sm:mt-12">
           <SectionTitle title="Nobody agrees" />
-          <ol className="mt-4 flex snap-x snap-mandatory gap-5 overflow-x-auto pb-2 sm:gap-6">
-            {argued.map(f => (
-              <li key={f.movieId} className="min-w-[155px] flex-1 snap-start border-l border-[#dedede] pl-4 first:border-l-0 first:pl-0">
-                <Link href={`/movie/${f.movieId}`} className="group block">
-                  <div className="flex items-baseline gap-1.5 whitespace-nowrap text-xl font-black italic tabular-nums tracking-tight">
-                    <span style={{ color: GREEN }}>{f.pctPositive}%</span>
-                    <span className="text-sm not-italic text-[#888]">/</span>
-                    <span style={{ color: RED }}>{100 - f.pctPositive}%</span>
+          <ol className="mt-4 grid gap-4 sm:grid-cols-3 sm:gap-6">
+            {argued.map((f, i) => (
+              <li key={f.movieId}>
+                <Link href={`/movie/${f.movieId}`} className="group flex items-center gap-3">
+                  <div className="relative aspect-video w-[38%] shrink-0 overflow-hidden rounded-sm bg-[#eee]">
+                    {arguedImages[i] && <img src={arguedImages[i]!} alt="" loading="lazy" className="h-full w-full object-cover" />}
                   </div>
-                  <p className="mb-2 text-[11px] font-medium text-[#555]">Recommend / Skip</p>
-                  <h3 className="text-sm font-bold leading-snug text-[#111] group-hover:underline underline-offset-2">{f.movieTitle}</h3>
-                  <p className="mt-1 text-xs text-[#555]">{f.reviewCount} reviews</p>
+                  <h3 className="min-w-0 text-sm font-bold leading-snug text-[#111] group-hover:underline underline-offset-2">{f.movieTitle}</h3>
                 </Link>
               </li>
             ))}

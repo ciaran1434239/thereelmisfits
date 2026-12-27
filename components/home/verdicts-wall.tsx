@@ -16,21 +16,15 @@ export function quoteOf(item: VerdictItem, max = 160): string | null {
   return t.length > max ? t.slice(0, max).trimEnd() + '…' : t;
 }
 
-export function VerdictCard({ item, image, compact = false }: { item: VerdictItem; image: string | null; compact?: boolean }) {
-  // The creator's verdict and the aggregate recommendation rate are distinct.
-  const recommendationRate = item.scoredCount > 0 ? Math.round(100 * item.recCount / item.scoredCount) : null;
+export function VerdictCard({ item, image }: { item: VerdictItem; image: string | null }) {
   return (
     <StoryCard
       href={`/movie/${item.movieId}`}
       image={image}
       title={item.movieTitle}
-      quote={quoteOf(item, 120)}
       verdict={item.recommend}
       youtubeVideoId={item.youtubeVideoId}
-      recommendationRate={recommendationRate}
-      compact={compact}
       creator={{ name: item.creatorName, avatarUrl: item.creatorAvatarUrl }}
-      reviewCount={item.criticCount}
     />
   );
 }
@@ -45,11 +39,11 @@ export async function VerdictsWall({ items }: { items: VerdictItem[] }) {
     );
   }
 
-  const ids = [...new Set(items.filter(v => !v.youtubeVideoId || !/^[A-Za-z0-9_-]{11}$/.test(v.youtubeVideoId)).map(v => v.movieId))];
+  const ids = [...new Set(items.map(v => v.movieId))];
   const images = new Map(await Promise.all(ids.map(async id => [id, await fetchBackdrop(id)] as const)));
 
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-9">
+    <div className="grid grid-cols-2 lg:grid-cols-4 gap-x-4 gap-y-7 sm:gap-x-5">
       {items.map(item => <VerdictCard key={item.reviewId} item={item} image={images.get(item.movieId) ?? null} />)}
     </div>
   );
