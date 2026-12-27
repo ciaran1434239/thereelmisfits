@@ -20,10 +20,10 @@ const COMPANY_LINKS = [
   { label: 'Contact',          href: '/contact' },
 ];
 
-export function Footer() {
+export function Footer({ wide = false }: { wide?: boolean } = {}) {
   return (
     <footer className="bg-[#111] text-white">
-      <div className="max-w-[1200px] mx-auto px-4 sm:px-6 pt-16 pb-10">
+      <div className={`mx-auto px-4 sm:px-6 pt-16 pb-10 ${wide ? "max-w-[1440px] lg:px-8" : "max-w-[1200px]"}`}>
 
         {/* Top: logo + tagline + submit CTA */}
         <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-8 mb-8">

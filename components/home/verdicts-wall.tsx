@@ -16,20 +16,21 @@ export function quoteOf(item: VerdictItem, max = 160): string | null {
   return t.length > max ? t.slice(0, max).trimEnd() + '…' : t;
 }
 
-export function VerdictCard({ item, image }: { item: VerdictItem; image: string | null }) {
+export function VerdictCard({ item, image, featured = false }: { item: VerdictItem; image: string | null; featured?: boolean }) {
   return (
     <StoryCard
       href={`/movie/${item.movieId}`}
       image={image}
       title={item.movieTitle}
       verdict={item.recommend}
+      snippet={featured ? quoteOf(item, 180) : null}
       youtubeVideoId={item.youtubeVideoId}
       creator={{ name: item.creatorName, avatarUrl: item.creatorAvatarUrl }}
     />
   );
 }
 
-export async function VerdictsWall({ items }: { items: VerdictItem[] }) {
+export async function VerdictsWall({ items, featured = false }: { items: VerdictItem[]; featured?: boolean }) {
   if (items.length === 0) {
     return (
       <div className="py-20 text-center">
@@ -43,8 +44,8 @@ export async function VerdictsWall({ items }: { items: VerdictItem[] }) {
   const images = new Map(await Promise.all(ids.map(async id => [id, await fetchBackdrop(id)] as const)));
 
   return (
-    <div className="grid grid-cols-2 lg:grid-cols-4 gap-x-4 gap-y-7 sm:gap-x-5">
-      {items.map(item => <VerdictCard key={item.reviewId} item={item} image={images.get(item.movieId) ?? null} />)}
+    <div className={featured ? "grid grid-cols-1 gap-6 md:grid-cols-3 lg:gap-7" : "grid grid-cols-2 gap-x-4 gap-y-8 md:grid-cols-3 xl:grid-cols-4 sm:gap-x-6"}>
+      {items.map(item => <VerdictCard key={item.reviewId} item={item} image={images.get(item.movieId) ?? null} featured={featured} />)}
     </div>
   );
 }

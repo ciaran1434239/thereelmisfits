@@ -21,7 +21,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       {pathname === '/' && <MisfitsMasthead />}
       <Header />
       <main role="main">{children}</main>
-      <Footer />
+      <Footer wide={pathname === '/'} />
     </div>
   );
 }

@@ -28,7 +28,7 @@ export interface PosterFilm {
   pctPositive: number;
 }
 
-// ── Verdict feed — widens window until ≥12 results ──────────────────────────
+// ── Verdict feed — widens window until the requested number of films ──────────────────────────
 
 export async function getVerdictsFeed(
   filter: VerdictFilter = 'all',
@@ -40,7 +40,7 @@ export async function getVerdictsFeed(
     const since = days ? new Date(Date.now() - days * 86_400_000).toISOString() : null;
     const rows = await fetchVerdicts(since, filter, 400);
     const items = groupByMovie(rows).filter(v => !excludeMovieIds.includes(v.movieId));
-    if (items.length >= Math.min(limit, 12) || days === null) return withTotals(items.slice(0, limit));
+    if (items.length >= limit || days === null) return withTotals(items.slice(0, limit));
   }
   return [];
 }

@@ -181,7 +181,7 @@ async function findConsensusFilm(): Promise<LeadStoryFilm | null> {
   };
 }
 
-async function getReviewDigest(movieId: number) {
+export async function getReviewDigest(movieId: number) {
   const { data } = await supabase
     .from('reviews')
     .select('recommend, snippet, creators(name, avatar_url, handle)')

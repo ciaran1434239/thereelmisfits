@@ -251,7 +251,7 @@ export function Header() {
   return (
     <>
     <header className={`sticky top-0 z-50 w-full ${home ? 'border-y border-[#e6e6e6] bg-white' : 'header-dark bg-[#111]'}`}>
-      <div className={`mx-auto flex items-center justify-between px-4 sm:px-6 ${home ? 'max-w-[1200px] gap-3 py-2.5' : 'max-w-[1140px] gap-4 py-3 xl:gap-8'}`}>
+      <div className={`mx-auto flex items-center justify-between px-4 sm:px-6 ${home ? 'max-w-[1440px] lg:px-8 gap-3 py-2.5' : 'max-w-[1140px] gap-4 py-3 xl:gap-8'}`}>
 
         {/* Homepage identity lives in the illustrated masthead above this navigation. */}
         {home ? (
