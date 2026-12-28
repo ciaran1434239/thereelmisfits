@@ -1,12 +1,13 @@
 // components/ui/section-header.tsx
 import Link from 'next/link';
+import type { Route } from 'next';
 import { ChevronRight } from 'lucide-react';
 
 interface SectionHeaderProps {
   title: string;
   subtitle?: string;
   /** If provided, renders a "See all →" link to the given href. */
-  moreHref?: string;
+  moreHref?: Route;
 }
 
 export function SectionHeader({ title, subtitle, moreHref }: SectionHeaderProps) {

@@ -33,8 +33,8 @@ const GENRES = [
 ];
 
 function FilterBarContent({ activePlatform, activeGenre, activeSort }: GamesFilterBarProps) {
-  const pathname     = usePathname();
-  const searchParams = useSearchParams();
+  const pathname     = usePathname() ?? '/';
+  const searchParams = useSearchParams() ?? new URLSearchParams();
   const router       = useRouter();
 
   const getPath = (key: string, value: string) => {

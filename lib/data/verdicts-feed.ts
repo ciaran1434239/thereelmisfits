@@ -88,7 +88,7 @@ async function fetchVerdicts(since: string | null, filter: VerdictFilter, limit:
     .select('id, youtube_video_id, posted_at, snippet, verdict_short, score, recommend, movie_id, movies(id, title, backdrop_path), creators(id, name, handle, avatar_url)')
     .not('recommend', 'is', null)
     .not('movie_id', 'is', null)
-    .order('posted_at', { ascending: false })
+    .order('posted_at', { ascending: false, nullsFirst: false })
     .limit(limit);
 
   if (since) query = (query as any).gte('posted_at', since);
@@ -102,7 +102,7 @@ async function fetchVerdicts(since: string | null, filter: VerdictFilter, limit:
   return (data ?? []).map(r => mapRow(r as any));
 }
 
-function mapRow(r: any): VerdictItem {
+export function mapRow(r: any): VerdictItem {
   const movie   = Array.isArray(r.movies)   ? r.movies[0]   : r.movies;
   const creator = Array.isArray(r.creators) ? r.creators[0] : r.creators;
   return {

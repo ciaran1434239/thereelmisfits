@@ -19,8 +19,8 @@ function FilterBarContent({
   activeGenre,
   activeSort,
 }: BrowseFilterBarProps) {
-  const pathname = usePathname();
-  const searchParams = useSearchParams();
+  const pathname = usePathname() ?? '/';
+  const searchParams = useSearchParams() ?? new URLSearchParams();
   const router = useRouter();
 
   // THE CURATED LIST

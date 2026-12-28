@@ -1,0 +1,113 @@
+export function headline(title: string, pct: number, count: number) {
+  if (count < 5 && (pct < 25 || pct === 100)) return 'Early verdicts: ' + title;
+  if (pct === 0) return 'Not one like: ' + title;
+  if (pct < 25) return 'Dead on upload: ' + title;
+  if (pct < 40) return 'Thumbs down for ' + title;
+  if (pct < 60) return title + ' breaks the comments section';
+  if (pct < 75) return 'Thumbs up for ' + title;
+  if (pct < 100) return 'Smash that like button: ' + title;
+  return 'Zero dislikes: ' + title;
+}
+
+export type Vote = {
+  movie_id: number;
+  posted_at: string | null;
+  recommend: boolean | null;
+  title: string;
+  backdrop: string | null;
+};
+export type Film = {
+  id: number;
+  title: string;
+  backdrop: string | null;
+  count: number;
+  yes: number;
+  month: number;
+  pct: number;
+  latest: number;
+};
+
+export function summarize(votes: Vote[], now: number) {
+  const films = new Map<number, Film>();
+  for (const v of votes) {
+    if (v.recommend == null) continue;
+    const f = films.get(v.movie_id) ?? {
+      id: v.movie_id,
+      title: v.title,
+      backdrop: v.backdrop,
+      count: 0,
+      yes: 0,
+      month: 0,
+      pct: 0,
+      latest: 0,
+    };
+    const date = Date.parse(v.posted_at ?? '') || 0;
+    f.latest = Math.max(date, f.latest);
+    if (date >= now - 30 * 86400000 && date <= now) f.month++;
+    f.count++;
+    if (v.recommend) f.yes++;
+    films.set(f.id, f);
+  }
+  for (const f of films.values()) f.pct = Math.round((100 * f.yes) / f.count);
+  return [...films.values()].sort((a, b) => b.latest - a.latest || a.id - b.id);
+}
+
+export function charts(films: Film[], pin?: number) {
+  const popular = films
+    .filter((f) => f.month > 0)
+    .sort((a, b) => b.month - a.month || b.latest - a.latest);
+  const best = films
+    .filter((f) => f.count >= 4 && f.pct >= 70)
+    .sort((a, b) => b.pct - a.pct || b.count - a.count)
+    .slice(0, 5);
+  const debate = (f: Film) => f.count >= 5 && f.yes > 0 && f.yes < f.count;
+  const hero =
+    films.find((f) => f.id === pin) ??
+    popular.find(debate) ??
+    popular.find((f) => f.count >= 5) ??
+    films.find(debate) ??
+    popular[0] ??
+    films[0];
+  const clash = films
+    .filter(
+      (f) => f.id !== hero?.id && f.count >= 5 && f.pct >= 40 && f.pct <= 60,
+    )
+    .sort(
+      (a, b) =>
+        b.month - a.month ||
+        Math.abs(a.pct - 50) - Math.abs(b.pct - 50) ||
+        b.count - a.count,
+    );
+  const excluded = new Set(
+    [hero, ...best, ...clash.slice(0, 3)].map((f) => f?.id),
+  );
+  const picks = films.filter(
+    (f) => !excluded.has(f.id) && f.count >= 4 && f.pct >= 70,
+  );
+  return { popular: popular.slice(0, 5), best, hero, clash, picks };
+}
+
+export function videoId(id: string | null) {
+  return id && /^[\w-]{11}$/.test(id) ? id : null;
+}
+
+// Rank existing excerpts without rewriting a critic's words or changing the verdict.
+export function excerptScore(text: string | null) {
+  if (
+    !text ||
+    text.length < 18 ||
+    /https?:|subscribe|patreon|^#|sponsored by/i.test(text)
+  )
+    return 0;
+  if (/^I did enjoy myself[.!]? I had a good time[.!]?$/i.test(text.trim()))
+    return 0;
+  return (
+    (text.length <= 165 ? 3 : 1) +
+    (/\b(performance|ending|action|script|cast|pacing|story|best|worst|brilliant|hilarious|thrilling|awful|spectacular|disaster|funniest|fantastic|loved|hated)\b/i.test(
+      text,
+    )
+      ? 4
+      : 0) +
+    (text.length >= 45 ? 1 : 0)
+  );
+}

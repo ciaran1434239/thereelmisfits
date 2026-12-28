@@ -2,6 +2,7 @@
 'use client';
 
 import Link from 'next/link';
+import type { Route } from 'next';
 import { usePathname } from 'next/navigation';
 import {
   Home, Compass, Flame, PlayCircle, BarChart3, Newspaper,
@@ -18,7 +19,7 @@ interface SidebarProps {
 }
 
 interface NavItem {
-  href: string;
+  href: Route;
   label: string;
   icon: typeof Home;
   divider?: boolean;
@@ -26,9 +27,9 @@ interface NavItem {
 
 const navItems: NavItem[] = [
   { href: '/',            label: 'Home',          icon: Home },
-  { href: '/browse',      label: 'Browse',        icon: Compass },
-  { href: '/trending',    label: 'Trending',      icon: Flame },
-  { href: '/subs',        label: 'Subscriptions', icon: PlayCircle, divider: true },
+  { href: '/reviews',      label: 'Browse',        icon: Compass },
+  { href: '/ranked',    label: 'Trending',      icon: Flame },
+  { href: '/charts',      label: 'Charts', icon: PlayCircle, divider: true },
   { href: '/box-office',  label: 'Box Office',    icon: BarChart3 },
   { href: '/news',        label: 'News',          icon: Newspaper },
   { href: '/features',    label: 'Features',      icon: Mic2 },
@@ -38,7 +39,7 @@ const navItems: NavItem[] = [
 
 export function Sidebar({ subscribedChannels }: SidebarProps) {
   const { expanded } = useSidebar();
-  const pathname = usePathname();
+  const pathname = usePathname() ?? '/';
 
   const isActive = (href: string) => {
     if (href === '/') return pathname === '/';

@@ -4,8 +4,8 @@
 // Import from here — never hardcode thresholds or colour classes in components.
 //
 //  🟢 Recommend  ≥75%   green bg, white text
-//  🟡 Okay       51–74%  yellow bg (#FFC107), dark text (#1A1A1A) — yellow fails WCAG with white
-//  🔴 Pass       ≤50%   red bg, white text
+//  🟡 Okay       50–74%  yellow bg (#FFC107), dark text (#1A1A1A) — yellow fails WCAG with white
+//  🔴 Pass       ≤49%   red bg, white text
 
 import { CONSENSUS_THRESHOLDS } from './consensus-config';
 

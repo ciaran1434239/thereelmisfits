@@ -1,9 +1,9 @@
 import Link from 'next/link';
 import { ArrowLeft, Clapperboard } from 'lucide-react';
 
-export default function DeepDiveCategoryPage({ params }: { params: { slug: string } }) {
+export default async function DeepDiveCategoryPage({ params }: { params: Promise<{ slug: string }> }) {
   // This takes the URL slug (e.g., "making-of") and turns it into "making of"
-  const formattedTitle = params.slug.replace(/-/g, ' ');
+  const formattedTitle = (await params).slug.replace(/-/g, ' ');
 
   return (
     <div className="bg-white min-h-screen flex flex-col items-center justify-center p-6 pb-32">

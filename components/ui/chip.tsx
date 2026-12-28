@@ -13,6 +13,7 @@
 'use client';
 
 import Link from 'next/link';
+import type { Route } from 'next';
 import { cn } from '@/lib/utils/cn';
 import type { ReactNode } from 'react';
 
@@ -28,7 +29,7 @@ type ChipButtonProps = ChipBaseProps & {
 };
 
 type ChipLinkProps = ChipBaseProps & {
-  href: string;
+  href: Route;
   onClick?: never;
 };
 

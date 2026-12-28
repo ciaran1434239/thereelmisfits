@@ -16,9 +16,9 @@
 // Three-tier verdict system (mirrors Rotten Tomatoes' Fresh / Rotten model
 // but adds a meaningful middle ground):
 //
-//  🟢 Recommend  ≥70%  — the creator web says "go watch this"
-//  🟡 Okay       ≥40%  — fine, but maybe wait for streaming
-//  🔴 Pass       ≤39%  — consensus rejection
+//  🟢 Recommend  ≥75%  — the creator web says "go watch this"
+//  🟡 Okay       ≥50%  — fine, but maybe wait for streaming
+//  🔴 Pass       ≤49%  — consensus rejection
 //
 // Individual reviews remain binary (thumbs up / thumbs down).
 // These thresholds only govern the AGGREGATE display badge.

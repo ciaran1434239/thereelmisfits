@@ -11,8 +11,8 @@ const FILTERS = [
 
 export function VerdictFilterBar({ currentFilter }: { currentFilter: string }) {
   const router       = useRouter();
-  const pathname     = usePathname();
-  const searchParams = useSearchParams();
+  const pathname     = usePathname() ?? '/';
+  const searchParams = useSearchParams() ?? new URLSearchParams();
 
   const setFilter = useCallback((value: string) => {
     const params = new URLSearchParams(searchParams.toString());

@@ -20,13 +20,10 @@ interface SearchResult {
 
 const HOME_LINKS = [
   { label: 'The critics', href: '/channels' },
-  { label: 'Polls', href: '/polls' },
 ] as const;
 
 const EXTRA_LINKS = [
   { label: 'TV', href: '/reviews?type=tv' },
-  { label: 'Deep dives', href: '/deep-dives' },
-  { label: 'Rants', href: '/rants' },
 ] as const;
 
 const NAV = [
@@ -37,7 +34,7 @@ const NAV = [
       {
         heading: 'Now',
         items: [
-          { label: 'In Cinemas Now', href: '/?availability=cinemas' },
+          { label: 'In Cinemas Now', href: '/?availability=cinemas#watch' },
           { label: 'Coming Soon',    href: '/reviews?type=movie' },
         ],
       },
@@ -46,7 +43,6 @@ const NAV = [
         items: [
           { label: 'Most Reviewed', href: '/reviews?type=movie&sort=count' },
           { label: 'Top Rated',     href: '/reviews?type=movie&sort=score' },
-          { label: 'Best of 2025',  href: '/reviews?type=movie&sort=score' },
         ],
       },
     ],
@@ -66,7 +62,6 @@ const NAV = [
         heading: 'Lists',
         items: [
           { label: 'The Lists', href: '/charts' },
-          { label: 'Polls',     href: '/polls' },
         ],
       },
     ],
@@ -255,7 +250,7 @@ export function Header() {
   return (
     <>
     <header className={`sticky top-0 z-50 w-full header-dark bg-[#111]`}>
-      <div className={`mx-auto flex items-center justify-between px-4 sm:px-6 ${home ? 'max-w-[1440px] lg:px-8 gap-3 py-1.5' : 'max-w-[1140px] gap-4 py-3 xl:gap-8'}`}>
+      <div className={`mx-auto flex items-center justify-between px-4 sm:px-6 ${home ? 'max-w-[1704px] lg:px-8 gap-3 py-1.5' : 'max-w-[1140px] gap-4 py-3 xl:gap-8'}`}>
 
         {/* Homepage identity lives in the illustrated masthead above this navigation. */}
         {home ? (

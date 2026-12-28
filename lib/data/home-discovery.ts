@@ -30,7 +30,7 @@ const KEY = process.env.TMDB_API_KEY;
 export const AVAILABILITY_REGION = 'GB';
 export const AVAILABILITY_REGION_LABEL = 'UK';
 
-export function filmArtwork(path: string | null | undefined, size: 'w780' | 'w500' = 'w780') {
+export function filmArtwork(path: string | null | undefined, size: 'w1280' | 'w780' | 'w500' = 'w780') {
   return typeof path === 'string' && path.startsWith('/') && !path.startsWith('//')
     ? `https://image.tmdb.org/t/p/${size}${path}`
     : null;
@@ -126,4 +126,30 @@ export function buildGenreShelves(films: DiscoveryFilm[], excluded: Set<number>)
     shelves.push({ title: rule.title, href: rule.href, films: selected });
   }
   return { shelves, used };
+}
+
+export async function homeArtwork(movieId:number,backdrop:string|null,hero=false){
+ const path=backdrop || (await tmdb<TmdbResult>('movie/'+movieId))?.backdrop_path;
+ return filmArtwork(path,hero?'w1280':'w780');
+}
+
+export async function watchSelection<T extends {id:number}>(films:T[],tab:Availability){
+ if(tab==='all')return films.slice(0,4);
+ if(tab==='cinemas'){
+   const ids=await getAvailabilityIds(tab);
+   return films.filter(f=>ids?.has(f.id)).slice(0,4);
+ }
+ const selected:T[]=[];
+ const now=Date.now();
+ for(let i=0;i<Math.min(60,films.length)&&selected.length<4;i+=12){
+   const batch=films.slice(i,i+12);
+   const matches=await Promise.all(batch.map(async f=>{
+     const d=await tmdb<TmdbResult>('movie/'+f.id+'?append_to_response=keywords,watch/providers');
+     if(tab==='streaming')return !!d?.['watch/providers']?.results?.[AVAILABILITY_REGION]?.flatrate?.length;
+     const date=Date.parse(d?.release_date??'');
+     return date<=now && date>=now-90*86400000;
+   }));
+   selected.push(...batch.filter((_,index)=>matches[index]));
+ }
+ return selected.slice(0,4);
 }

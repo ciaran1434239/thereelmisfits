@@ -9,9 +9,9 @@ import type { ReactNode, CSSProperties } from 'react';
 const isLight = (path: string) => path === '/' || path.startsWith('/movie/');
 
 export function AppShell({ children }: { children: ReactNode }) {
-  const pathname = usePathname();
+  const pathname = usePathname() ?? '/';
   const light = isLight(pathname);
-  const bg = light ? '#FFFFFF' : '#181818';
+  const bg = pathname === '/' ? '#fffbed' : light ? '#FFFFFF' : '#181818';
 
   return (
     <div

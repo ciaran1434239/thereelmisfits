@@ -1,16 +1,14 @@
 import Link from 'next/link';
 
 const BROWSE_LINKS = [
-  { label: 'Films',      href: '/reviews?type=movie' },
+  { label: 'Movies',      href: '/reviews?type=movie' },
   { label: 'Box Office', href: '/box-office' },
-  { label: 'Channels',   href: '/channels' },
+  { label: 'The critics',   href: '/channels' },
 ];
 
 const RANKED_LINKS = [
-  { label: 'The Lists',   href: '/ranked/lists' },
-  { label: 'Polls',       href: '/ranked/polls' },
+  { label: 'The Lists',   href: '/charts' },
   { label: 'Leaderboard', href: '/critics/league' },
-  { label: 'Box Office',  href: '/box-office' },
 ];
 
 const COMPANY_LINKS = [
@@ -23,23 +21,23 @@ const COMPANY_LINKS = [
 export function Footer({ wide = false }: { wide?: boolean } = {}) {
   return (
     <footer className="bg-[#111] text-white">
-      <div className={`mx-auto px-4 sm:px-6 pt-16 pb-10 ${wide ? "max-w-[1440px] lg:px-8" : "max-w-[1200px]"}`}>
+      <div className={`mx-auto px-4 sm:px-6 pt-16 pb-10 ${wide ? "max-w-[1704px] lg:px-8" : "max-w-[1200px]"}`}>
 
         {/* Top: logo + tagline + submit CTA */}
         <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-8 mb-8">
           <div className="flex flex-col leading-none">
-            <span className="font-display text-[40px] leading-[0.9] text-white whitespace-nowrap">
+            <span className="font-display italic text-[40px] leading-[0.9] text-white whitespace-nowrap">
               The Reel <span className="text-[#C8201F]">Misfits</span>
             </span>
-            <p className="mt-1.5 text-[11px] text-white/60">
-              The Tomatometer is broken. Trust the Tube.
+            <p className="mt-1.5 text-[13px] text-white/60">
+              The Tomatometer is broken, trust the tube.
             </p>
           </div>
 
           <Link
             data-keep-dark
             href={"/submit" as any}
-            className="self-start sm:self-auto inline-flex items-center gap-2 bg-[#C8201F] text-white px-5 py-2.5 rounded text-[11px] font-black uppercase tracking-widest hover:bg-[#A01818] transition-colors"
+            className="self-start sm:self-auto inline-flex items-center gap-2 bg-[#C8201F] text-white px-5 py-2.5 rounded text-[13px] font-black uppercase tracking-widest hover:bg-[#A01818] transition-colors"
           >
             + Submit a Channel
           </Link>
@@ -51,38 +49,38 @@ export function Footer({ wide = false }: { wide?: boolean } = {}) {
           {/* Mobile: 2-col grid */}
           <div className="grid grid-cols-2 gap-8 sm:hidden">
             <div>
-              <p className="text-[9px] font-black uppercase tracking-[0.3em] text-white/25 mb-3">Browse</p>
+              <p className="text-[12px] font-black uppercase tracking-[0.3em] text-white/75 mb-3">Browse</p>
               <nav className="flex flex-col gap-2">
                 {BROWSE_LINKS.map(({ label, href }) => (
-                  <Link key={href} href={href as any} className="text-[12px] font-semibold text-white/45 hover:text-white transition-colors">{label}</Link>
+                  <Link key={href} href={href as any} className="text-[14px] font-semibold text-white/80 hover:text-white transition-colors">{label}</Link>
                 ))}
               </nav>
             </div>
             <div>
-              <p className="text-[9px] font-black uppercase tracking-[0.3em] text-white/25 mb-3">Ranked</p>
+              <p className="text-[12px] font-black uppercase tracking-[0.3em] text-white/75 mb-3">Ranked</p>
               <nav className="flex flex-col gap-2">
                 {RANKED_LINKS.map(({ label, href }) => (
-                  <Link key={href} href={href as any} className="text-[12px] font-semibold text-white/45 hover:text-white transition-colors">{label}</Link>
+                  <Link key={href} href={href as any} className="text-[14px] font-semibold text-white/80 hover:text-white transition-colors">{label}</Link>
                 ))}
               </nav>
             </div>
             <div>
-              <p className="text-[9px] font-black uppercase tracking-[0.3em] text-white/25 mb-3">Company</p>
+              <p className="text-[12px] font-black uppercase tracking-[0.3em] text-white/75 mb-3">Company</p>
               <nav className="flex flex-col gap-2">
                 {COMPANY_LINKS.map(({ label, href }) => (
-                  <Link key={href} href={href as any} className="text-[12px] font-semibold text-white/45 hover:text-white transition-colors">{label}</Link>
+                  <Link key={href} href={href as any} className="text-[14px] font-semibold text-white/80 hover:text-white transition-colors">{label}</Link>
                 ))}
               </nav>
             </div>
             <div>
-              <p className="text-[9px] font-black uppercase tracking-[0.3em] text-white/25 mb-3">Follow</p>
+              <p className="text-[12px] font-black uppercase tracking-[0.3em] text-white/75 mb-3">Follow</p>
               <div className="flex flex-col gap-2">
                 {[
                   { label: 'YouTube', href: 'https://youtube.com' },
                   { label: 'Twitter / X', href: 'https://x.com' },
                   { label: 'Instagram', href: 'https://instagram.com' },
                 ].map(({ label, href }) => (
-                  <a key={label} href={href} target="_blank" rel="noopener noreferrer" className="text-[12px] font-semibold text-white/45 hover:text-white transition-colors">{label}</a>
+                  <a key={label} href={href} target="_blank" rel="noopener noreferrer" className="text-[14px] font-semibold text-white/80 hover:text-white transition-colors">{label}</a>
                 ))}
               </div>
             </div>
@@ -94,18 +92,18 @@ export function Footer({ wide = false }: { wide?: boolean } = {}) {
             {/* Browse + Ranked grouped tightly */}
             <div className="flex gap-8">
               <div>
-                <p className="text-[9px] font-black uppercase tracking-[0.3em] text-white/25 mb-3">Browse</p>
+                <p className="text-[12px] font-black uppercase tracking-[0.3em] text-white/75 mb-3">Browse</p>
                 <nav className="flex flex-col gap-2">
                   {BROWSE_LINKS.map(({ label, href }) => (
-                    <Link key={href} href={href as any} className="text-[12px] font-semibold text-white/45 hover:text-white transition-colors">{label}</Link>
+                    <Link key={href} href={href as any} className="text-[14px] font-semibold text-white/80 hover:text-white transition-colors">{label}</Link>
                   ))}
                 </nav>
               </div>
               <div>
-                <p className="text-[9px] font-black uppercase tracking-[0.3em] text-white/25 mb-3">Ranked</p>
+                <p className="text-[12px] font-black uppercase tracking-[0.3em] text-white/75 mb-3">Ranked</p>
                 <nav className="flex flex-col gap-2">
                   {RANKED_LINKS.map(({ label, href }) => (
-                    <Link key={href} href={href as any} className="text-[12px] font-semibold text-white/45 hover:text-white transition-colors">{label}</Link>
+                    <Link key={href} href={href as any} className="text-[14px] font-semibold text-white/80 hover:text-white transition-colors">{label}</Link>
                   ))}
                 </nav>
               </div>
@@ -113,24 +111,24 @@ export function Footer({ wide = false }: { wide?: boolean } = {}) {
 
             {/* Company */}
             <div>
-              <p className="text-[9px] font-black uppercase tracking-[0.3em] text-white/25 mb-3">Company</p>
+              <p className="text-[12px] font-black uppercase tracking-[0.3em] text-white/75 mb-3">Company</p>
               <nav className="flex flex-col gap-2">
                 {COMPANY_LINKS.map(({ label, href }) => (
-                  <Link key={href} href={href as any} className="text-[12px] font-semibold text-white/45 hover:text-white transition-colors">{label}</Link>
+                  <Link key={href} href={href as any} className="text-[14px] font-semibold text-white/80 hover:text-white transition-colors">{label}</Link>
                 ))}
               </nav>
             </div>
 
             {/* Follow — pushed to the far right */}
             <div className="ml-auto">
-              <p className="text-[9px] font-black uppercase tracking-[0.3em] text-white/25 mb-3">Follow</p>
+              <p className="text-[12px] font-black uppercase tracking-[0.3em] text-white/75 mb-3">Follow</p>
               <div className="flex flex-col gap-2">
                 {[
                   { label: 'YouTube', href: 'https://youtube.com' },
                   { label: 'Twitter / X', href: 'https://x.com' },
                   { label: 'Instagram', href: 'https://instagram.com' },
                 ].map(({ label, href }) => (
-                  <a key={label} href={href} target="_blank" rel="noopener noreferrer" className="text-[12px] font-semibold text-white/45 hover:text-white transition-colors">{label}</a>
+                  <a key={label} href={href} target="_blank" rel="noopener noreferrer" className="text-[14px] font-semibold text-white/80 hover:text-white transition-colors">{label}</a>
                 ))}
               </div>
             </div>
@@ -140,8 +138,8 @@ export function Footer({ wide = false }: { wide?: boolean } = {}) {
 
         {/* Bottom */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <p className="text-[10px] font-bold text-white/20 uppercase tracking-widest">
-            © 2026 THE REEL MISFITS · ALL RIGHTS RESERVED
+          <p className="text-[12px] font-bold text-white/70 uppercase tracking-widest">
+            © {new Date().getFullYear()} THE REEL MISFITS · ALL RIGHTS RESERVED
           </p>
         </div>
 

@@ -26,8 +26,8 @@ const ANIME_GENRES = [
 ];
 
 function FilterBarContent({ activeType, activeGenre, activeSort }: AnimeFilterBarProps) {
-  const pathname = usePathname();
-  const searchParams = useSearchParams();
+  const pathname = usePathname() ?? '/';
+  const searchParams = useSearchParams() ?? new URLSearchParams();
   const router = useRouter();
 
   const getUpdatePath = (key: string, value: string): string => {
