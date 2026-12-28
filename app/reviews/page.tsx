@@ -4,6 +4,7 @@ import type { Metadata } from 'next';
 import { BrowseFilterBar } from '@/components/browse/browse-filter-bar';
 import { TitleCard } from '@/components/domain/title-card';
 import { supabase } from '@/lib/supabase';
+import { isSuperhero } from '@/lib/data/home-discovery';
 
 export const metadata: Metadata = {
   title: 'The Reviews · The Reel Misfits',
@@ -20,13 +21,13 @@ const isTypeKey = (s: string | undefined): s is TypeKey =>
 const DEFAULT_PALETTE: [string, string, string] = ['#1a1a2e', '#16213e', '#0f3460'];
 
 interface PageProps {
-  searchParams: Promise<{ genre?: string; sort?: string; type?: string; search?: string }>;
+  searchParams: Promise<{ genre?: string; sort?: string; type?: string; search?: string; keyword?: string }>;
 }
 
-async function getTMDBDetails(movieId: number) {
+async function getTMDBDetails(movieId: number, keywords = false) {
   const apiKey = process.env.TMDB_API_KEY;
   const data = await fetch(
-    `https://api.themoviedb.org/3/movie/${movieId}?api_key=${apiKey}`,
+    `https://api.themoviedb.org/3/movie/${movieId}?api_key=${apiKey}${keywords ? "&append_to_response=keywords" : ""}`,
     { next: { revalidate: 86400 } }
   ).then(r => r.ok ? r.json() : null);
   return data;
@@ -35,6 +36,7 @@ async function getTMDBDetails(movieId: number) {
 export default async function ReviewsPage({ searchParams }: PageProps) {
   const params = await searchParams;
   const genreFilter = params.genre ?? 'all';
+  const superheroFilter = params.keyword === 'superhero';
   const sortKey: SortKey = isSortKey(params.sort) ? params.sort : 'recent';
   const typeFilter: TypeKey = isTypeKey(params.type) ? params.type : 'all';
   const searchQuery = params.search?.trim().toLowerCase() ?? '';
@@ -49,7 +51,7 @@ export default async function ReviewsPage({ searchParams }: PageProps) {
 
   const enriched = await Promise.all([
     ...moviesWithReviews.map(async (movie) => {
-      const tmdb = await getTMDBDetails(movie.id);
+      const tmdb = await getTMDBDetails(movie.id, superheroFilter);
 
       const reviews = movie.reviews as { recommend: boolean | null; score: number; posted_at: string }[];
       const MIN_REVIEWS = 4;
@@ -92,6 +94,7 @@ export default async function ReviewsPage({ searchParams }: PageProps) {
         },
         latestDate,
         genres,
+        superhero: isSuperhero((tmdb?.keywords?.keywords ?? []).map((k: { name: string }) => k.name)),
       };
     }),
     ...showsWithReviews.map(async (show) => {
@@ -128,6 +131,7 @@ export default async function ReviewsPage({ searchParams }: PageProps) {
         consensus: { score: Math.round(avgScore * 10), recPct, recCount, passCount, total: reviews.length },
         latestDate,
         genres,
+        superhero: false,
       };
     }),
   ]);
@@ -138,6 +142,7 @@ export default async function ReviewsPage({ searchParams }: PageProps) {
 
   const filtered = enriched.filter(e => {
     if (typeFilter !== 'all' && e.title.type !== typeFilter) return false;
+    if (superheroFilter && !e.superhero) return false;
     if (genreFilter !== 'all' && !e.genres.includes(genreFilter)) return false;
     if (searchQuery && !e.title.title.toLowerCase().includes(searchQuery)) return false;
     return true;
@@ -169,7 +174,7 @@ export default async function ReviewsPage({ searchParams }: PageProps) {
             <h1 className="text-4xl sm:text-6xl font-[950] uppercase tracking-[-0.02em] text-white leading-none">
               {searchQuery
                 ? <><span className="text-[#E21D1D]">"{params.search}"</span></>
-                : <>THE <span className="text-[#E21D1D]">REVIEWS</span></>
+                : superheroFilter ? <>SUPERHERO <span className="text-[#E21D1D]">FILMS</span></> : <>THE <span className="text-[#E21D1D]">REVIEWS</span></>
               }
             </h1>
             <div className="flex flex-col items-start sm:items-end">

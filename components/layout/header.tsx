@@ -19,8 +19,12 @@ interface SearchResult {
 // ── Nav structure ─────────────────────────────────────────────────────────────
 
 const HOME_LINKS = [
-  { label: 'TV', href: '/reviews?type=tv' },
   { label: 'The critics', href: '/channels' },
+  { label: 'Polls', href: '/polls' },
+] as const;
+
+const EXTRA_LINKS = [
+  { label: 'TV', href: '/reviews?type=tv' },
   { label: 'Deep dives', href: '/deep-dives' },
   { label: 'Rants', href: '/rants' },
 ] as const;
@@ -33,7 +37,7 @@ const NAV = [
       {
         heading: 'Now',
         items: [
-          { label: 'In Cinemas Now', href: '/reviews?type=movie&sort=recent' },
+          { label: 'In Cinemas Now', href: '/?availability=cinemas' },
           { label: 'Coming Soon',    href: '/reviews?type=movie' },
         ],
       },
@@ -122,7 +126,7 @@ function DesktopNavItem({ item, home = false }: { item: (typeof NAV)[number]; ho
     <div className="relative" onMouseEnter={show} onMouseLeave={hide}>
       <Link
         href={item.href as any}
-        className={home ? 'flex items-center gap-1 whitespace-nowrap py-2 text-sm font-bold text-[#222] hover:text-[#C8201F]' : `flex items-center gap-1 whitespace-nowrap text-[12px] font-[500] uppercase tracking-[0.1em] transition-colors duration-150 py-1 ${open ? 'text-white' : 'text-white/55 hover:text-white'}`}
+        className={home ? 'flex items-center gap-1 whitespace-nowrap py-2 text-sm font-bold text-white hover:text-[#ff6464]' : `flex items-center gap-1 whitespace-nowrap text-[12px] font-[500] uppercase tracking-[0.1em] transition-colors duration-150 py-1 ${open ? 'text-white' : 'text-white/55 hover:text-white'}`}
       >
         {item.label}
         <ChevronDown
@@ -250,12 +254,12 @@ export function Header() {
 
   return (
     <>
-    <header className={`sticky top-0 z-50 w-full ${home ? 'border-y border-[#e6e6e6] bg-white' : 'header-dark bg-[#111]'}`}>
-      <div className={`mx-auto flex items-center justify-between px-4 sm:px-6 ${home ? 'max-w-[1440px] lg:px-8 gap-3 py-2.5' : 'max-w-[1140px] gap-4 py-3 xl:gap-8'}`}>
+    <header className={`sticky top-0 z-50 w-full header-dark bg-[#111]`}>
+      <div className={`mx-auto flex items-center justify-between px-4 sm:px-6 ${home ? 'max-w-[1440px] lg:px-8 gap-3 py-1.5' : 'max-w-[1140px] gap-4 py-3 xl:gap-8'}`}>
 
         {/* Homepage identity lives in the illustrated masthead above this navigation. */}
         {home ? (
-          <Link href="/" aria-current="page" className="shrink-0 text-sm font-bold text-[#C8201F] lg:hidden">Home</Link>
+          <Link href="/" aria-current="page" className="shrink-0 text-sm font-bold text-white lg:hidden">Home</Link>
         ) : (
           <Link href="/" className="shrink-0 flex flex-col leading-none" aria-label="The Reel Misfits, home">
             <span className="whitespace-nowrap text-[20px] font-black italic leading-none tracking-tighter text-white sm:text-[23px]">THE REEL <span className="text-[#D91420]">MISFITS</span></span>
@@ -263,12 +267,11 @@ export function Header() {
         )}
 
         <nav aria-label="Main navigation" className={`hidden items-center lg:flex ${home ? 'gap-5 xl:gap-7' : 'gap-7 xl:gap-10'}`}>
-          {home && <Link href="/" aria-current="page" className="whitespace-nowrap border-b-2 border-[#C8201F] py-2 text-sm font-bold text-[#C8201F]">Home</Link>}
+          {home && <Link href="/" aria-current="page" className="whitespace-nowrap border-b-2 border-[#EC252B] py-2 text-sm font-bold text-white">Home</Link>}
           <DesktopNavItem item={NAV[0]} home={home} />
-          {home && <Link href={HOME_LINKS[0].href} className="whitespace-nowrap py-2 text-sm font-bold text-[#222] hover:text-[#C8201F]">TV</Link>}
           <DesktopNavItem item={NAV[1]} home={home} />
-          {home && HOME_LINKS.slice(1).map(item => (
-            <Link key={item.href} href={item.href} className="whitespace-nowrap py-2 text-sm font-bold text-[#222] hover:text-[#C8201F]">{item.label}</Link>
+          {home && HOME_LINKS.map(item => (
+            <Link key={item.href} href={item.href} className="whitespace-nowrap py-2 text-sm font-bold text-white hover:text-[#ff6464]">{item.label}</Link>
           ))}
         </nav>
 
@@ -289,7 +292,7 @@ export function Header() {
                 onFocus={() => suggestions.length > 0 && setSuggOpen(true)}
                 placeholder="Search films & shows…"
                 aria-label="Search films and shows"
-                className={`rounded-md pl-9 pr-3 py-2 text-[13px] transition-all ${home ? 'w-36 xl:w-52 border border-[#ddd] bg-[#f7f7f7] text-[#111]' : 'w-44 xl:w-56 rounded-full border border-white/[0.10] bg-white/[0.07] text-white placeholder:text-white/30 focus:bg-white/[0.10] focus:border-white/20'}`}
+                className={`rounded-md pl-9 pr-3 py-2 text-[13px] transition-all ${home ? 'w-36 xl:w-52 border border-white/20 bg-white/10 text-white placeholder:text-white/60' : 'w-44 xl:w-56 rounded-full border border-white/[0.10] bg-white/[0.07] text-white placeholder:text-white/30 focus:bg-white/[0.10] focus:border-white/20'}`}
               />
             </form>
 
@@ -419,7 +422,7 @@ export function Header() {
           {NAV.map(item => (
             <MobileNavItem key={item.label} item={item} onClose={() => setMobileOpen(false)} />
           ))}
-          {HOME_LINKS.map(item => <Link key={item.href} href={item.href} onClick={() => setMobileOpen(false)} className="text-lg font-bold text-white">{item.label}</Link>)}
+          {(home ? HOME_LINKS : [...HOME_LINKS, ...EXTRA_LINKS]).map(item => <Link key={item.href} href={item.href} onClick={() => setMobileOpen(false)} className="text-lg font-bold text-white">{item.label}</Link>)}
 
           <div className="border-t border-white/[0.08] pt-5 mt-1">
             {user ? (
@@ -444,3 +447,4 @@ export function Header() {
     </>
   );
 }
+

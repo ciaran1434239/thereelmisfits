@@ -4,7 +4,7 @@ import { SectionTitle } from '@/components/home/section-title';
 
 const TMDB_KEY = process.env.TMDB_API_KEY;
 
-interface ChartRow {
+export interface ChartRow {
   rank: number;
   title: string;
   href: any;
@@ -25,7 +25,7 @@ function fmtMoney(n: number) {
   return `$${n}`;
 }
 
-async function getBoxOffice(): Promise<{ rows: ChartRow[]; caption: string }> {
+export async function getBoxOffice(): Promise<{ rows: ChartRow[]; caption: string }> {
   const { data: latest } = await supabase.from('box_office').select('week_of').order('week_of', { ascending: false }).limit(1).single();
   if (!latest) return { rows: [], caption: '' };
   const { data } = await supabase
@@ -45,7 +45,7 @@ async function getBoxOffice(): Promise<{ rows: ChartRow[]; caption: string }> {
   };
 }
 
-async function getStreaming(): Promise<ChartRow[]> {
+export async function getStreaming(): Promise<ChartRow[]> {
   const since = new Date(Date.now() - 365 * 86_400_000).toISOString().slice(0, 10);
   const d = await tmdb(`discover/movie?watch_region=US&with_watch_monetization_types=flatrate&sort_by=popularity.desc&primary_release_date.gte=${since}&with_original_language=en`);
   return ((d?.results ?? []) as any[]).slice(0, 5).map((m, i) => ({
@@ -56,7 +56,7 @@ async function getStreaming(): Promise<ChartRow[]> {
   }));
 }
 
-async function getComingSoon(): Promise<ChartRow[]> {
+export async function getComingSoon(): Promise<ChartRow[]> {
   const today = new Date().toISOString().slice(0, 10);
   const limit = new Date(Date.now() + 60 * 86_400_000).toISOString().slice(0, 10);
   const [p1, p2] = await Promise.all([tmdb('movie/upcoming?region=US&page=1'), tmdb('movie/upcoming?region=US&page=2')]);
@@ -122,3 +122,4 @@ export async function ChartsTrio({ embedded = false }: { embedded?: boolean } = 
     </section>
   );
 }
+

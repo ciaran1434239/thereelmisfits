@@ -10,6 +10,7 @@ export interface VerdictItem {
   recommend: boolean;
   movieId: number;
   movieTitle: string;
+  movieBackdropPath?: string | null;
   creatorId: string;
   creatorName: string;
   creatorHandle: string | null;
@@ -84,7 +85,7 @@ function groupByMovie(rows: VerdictItem[]): VerdictItem[] {
 async function fetchVerdicts(since: string | null, filter: VerdictFilter, limit: number): Promise<VerdictItem[]> {
   let query = supabase
     .from('reviews')
-    .select('id, youtube_video_id, posted_at, snippet, verdict_short, score, recommend, movie_id, movies(id, title), creators(id, name, handle, avatar_url)')
+    .select('id, youtube_video_id, posted_at, snippet, verdict_short, score, recommend, movie_id, movies(id, title, backdrop_path), creators(id, name, handle, avatar_url)')
     .not('recommend', 'is', null)
     .not('movie_id', 'is', null)
     .order('posted_at', { ascending: false })
@@ -114,6 +115,7 @@ function mapRow(r: any): VerdictItem {
     recommend:       !!r.recommend,
     movieId:         r.movie_id,
     movieTitle:      movie?.title    ?? 'Unknown',
+    movieBackdropPath: movie?.backdrop_path ?? null,
     creatorId:       String(creator?.id ?? ''),
     creatorName:     creator?.name   ?? 'Unknown',
     creatorHandle:   creator?.handle ?? null,
@@ -157,3 +159,4 @@ export async function getPosterRailFilms(limit = 6): Promise<PosterFilm[]> {
       pctPositive: Math.round((b.recs / b.count) * 100),
     }));
 }
+

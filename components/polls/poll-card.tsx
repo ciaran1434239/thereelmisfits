@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useAuth } from '@/lib/context/auth-context';
 import { createSupabaseBrowser } from '@/lib/supabase-browser';
 import { LogIn, Lock } from 'lucide-react';
@@ -23,15 +23,18 @@ interface Poll {
 interface Props {
   poll: Poll;
   closed?: boolean;
+  compact?: boolean;
 }
 
-export function PollCard({ poll, closed = false }: Props) {
+export function PollCard({ poll, closed: passedClosed = false, compact = false }: Props) {
   const { user, signInWithGoogle } = useAuth();
-  const supabase = createSupabaseBrowser();
+  const supabase = useMemo(() => createSupabaseBrowser(), []);
+  const closed = passedClosed || !poll.is_active || (poll.closes_at !== null && Date.parse(poll.closes_at) <= Date.now());
 
   const [myVote, setMyVote] = useState<number | null>(null);
   const [votes, setVotes] = useState<{ option_id: number }[]>(poll.poll_votes);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const hasVoted = myVote !== null;
   const showResults = hasVoted || closed;
@@ -40,36 +43,40 @@ export function PollCard({ poll, closed = false }: Props) {
   const options = [...poll.poll_options].sort((a, b) => a.position - b.position);
 
   useEffect(() => {
+    let cancelled = false;
+    setMyVote(null);
     if (!user) return;
-    supabase
-      .from('poll_votes')
-      .select('option_id')
-      .eq('poll_id', poll.id)
-      .eq('user_id', user.id)
-      .maybeSingle()
-      .then(({ data }) => { if (data) setMyVote(data.option_id); });
-  }, [user, poll.id]);
+    supabase.from('poll_votes').select('option_id').eq('poll_id', poll.id)
+      .eq('user_id', user.id).maybeSingle()
+      .then(({ data, error }) => { if (!cancelled && !error) setMyVote(data?.option_id ?? null); });
+    return () => { cancelled = true; };
+  }, [user, poll.id, supabase]);
 
   const castVote = async (optionId: number) => {
-    if (!user || loading || closed) return;
+    if (!user || loading || closed || (poll.closes_at && Date.parse(poll.closes_at) <= Date.now()) || !options.some(o => o.id === optionId)) return;
     setLoading(true);
-
-    if (myVote === optionId) {
-      // Remove vote
-      await supabase.from('poll_votes').delete().eq('poll_id', poll.id).eq('user_id', user.id);
-      setVotes(prev => prev.filter(v => v.option_id !== optionId));
-      setMyVote(null);
-    } else {
+    setError(null);
+    try {
       if (myVote !== null) {
-        // Change vote
-        await supabase.from('poll_votes').delete().eq('poll_id', poll.id).eq('user_id', user.id);
-        setVotes(prev => prev.filter(v => v.option_id !== myVote));
+        const { error } = await supabase.from('poll_votes').delete().eq('poll_id', poll.id).eq('user_id', user.id);
+        if (error) throw error;
+        setMyVote(null);
+        // Remove exactly one vote, not everybody's votes for the option.
+        setVotes(prev => { const i = prev.findIndex(v => v.option_id === myVote); return i < 0 ? prev : prev.filter((_, n) => n !== i); });
       }
-      await supabase.from('poll_votes').insert({ poll_id: poll.id, option_id: optionId, user_id: user.id });
-      setVotes(prev => [...prev, { option_id: optionId }]);
-      setMyVote(optionId);
+      if (myVote !== optionId) {
+        const { error } = await supabase.from('poll_votes').insert({ poll_id: poll.id, option_id: optionId, user_id: user.id });
+        if (error) throw error;
+        setMyVote(optionId);
+        setVotes(prev => [...prev, { option_id: optionId }]);
+      }
+    } catch {
+      setError('Your vote could not be saved. Please try again.');
+    } finally {
+      const { data } = await supabase.from('poll_votes').select('option_id').eq('poll_id', poll.id);
+      if (data) setVotes(data);
+      setLoading(false);
     }
-    setLoading(false);
   };
 
   const getPct = (optionId: number) => {
@@ -77,6 +84,24 @@ export function PollCard({ poll, closed = false }: Props) {
     const count = votes.filter(v => v.option_id === optionId).length;
     return Math.round((count / totalVotes) * 100);
   };
+
+  if (compact) return (
+    <div className="rm-poll-content">
+      <h3>{poll.question}</h3>
+      <div className="rm-poll-options">
+        {options.map(option => (
+          <button key={option.id} type="button" disabled={!user || loading || closed}
+            aria-pressed={myVote === option.id} onClick={() => castVote(option.id)}>
+            {showResults && <span className="rm-poll-fill" style={{ width: getPct(option.id) + '%' }} />}
+            <span>{option.label}</span>{showResults && <strong>{getPct(option.id)}%</strong>}
+          </button>
+        ))}
+      </div>
+      {error && <p role="alert">{error}</p>}
+      {showResults && <p className="rm-vote-count">{totalVotes} {totalVotes === 1 ? 'vote' : 'votes'}</p>}
+      {!user && !closed && <button type="button" className="rm-vote-signin" onClick={signInWithGoogle}>Sign in to vote →</button>}
+    </div>
+  );
 
   return (
     <div className="bg-white border border-gray-100 rounded-2xl p-6 shadow-sm">
@@ -134,6 +159,7 @@ export function PollCard({ poll, closed = false }: Props) {
         })}
       </div>
 
+      {error && <p role="alert" className="mt-4 text-sm text-red-700">{error}</p>}
       {!user && !closed && (
         <button
           onClick={signInWithGoogle}
@@ -151,3 +177,4 @@ export function PollCard({ poll, closed = false }: Props) {
     </div>
   );
 }
+
