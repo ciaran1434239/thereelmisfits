@@ -62,17 +62,21 @@
 .rm-home .lead-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.64fr) minmax(0, 1fr);
-  gap: clamp(22px, 2.4vw, 36px);
+  gap: 0;
   align-items: stretch;
+  min-height: clamp(440px, 33vw, 520px);
+  background: #191919;
+  color: #fff;
+  border-radius: 6px;
+  overflow: hidden;
 }
 .rm-home .hero-image {
   display: block;
   position: relative;
   text-align: left;
   overflow: hidden;
-  border-radius: 5px;
   isolation: isolate;
-  min-height: 338px;
+  min-height: 0;
   background: #1a1713;
 }
 .rm-home .hero-image > img {
@@ -102,7 +106,7 @@
 }
 .rm-home .hero-copy h1 {
   font:
-    700 clamp(38px, 3.8vw, 60px)/0.95 Barlow,
+    700 clamp(44px, 4.65vw, 78px)/0.94 Barlow,
     'Arial Narrow',
     Arial,
     sans-serif;
@@ -152,11 +156,12 @@
   display: flex;
   flex-direction: column;
   justify-content: center;
-  padding-block: 6px;
+  padding: clamp(24px, 2.5vw, 38px);
+  color: #fff;
 }
 .rm-home .debate h2 {
   font:
-    700 clamp(30px, 2.7vw, 39px)/1.08 Barlow,
+    700 clamp(30px, 2.75vw, 42px)/1.04 Barlow,
     Impact,
     sans-serif;
   letter-spacing: -0.3px;
@@ -224,7 +229,7 @@
     sans-serif;
 }
 .rm-home .quote-watch {
-  color: #4f4f4f;
+  color: #dedede;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -239,9 +244,19 @@
   border-bottom: 5px solid transparent;
   border-left: 7px solid currentColor;
 }
+.rm-home .debate .positive {
+  color: #8ce4a6;
+}
+.rm-home .debate .negative {
+  color: #ff9999;
+}
 .rm-home .critic-quote:hover .quote-who strong,
 .rm-home .critic-quote:hover .quote-watch {
-  color: var(--red);
+  color: #ff9999;
+}
+.rm-home .lead-grid a:focus-visible {
+  outline: 3px solid #ffc543;
+  outline-offset: -3px;
 }
 .rm-home .main-columns {
   display: grid;
@@ -306,6 +321,10 @@
 .rm-home .review-card {
   min-width: 0;
 }
+.rm-home .review-media {
+  --portrait-size: 64px;
+  position: relative;
+}
 .rm-home .review-thumb,
 .rm-home .film-image {
   width: 100%;
@@ -317,104 +336,133 @@
   overflow: hidden;
   text-align: left;
 }
+.rm-home .review-thumb {
+  background: #191919;
+}
+.rm-home .review-thumb > span:not(.review-play) {
+  color: #ddd;
+}
 .rm-home .review-thumb img,
 .rm-home .film-image img {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: center top;
+}
+.rm-home .film-image img {
   transition: transform 0.25s ease;
-}
-.rm-home .review-thumb {
-  background: #191919;
-}
-.rm-home .review-thumb img.youtube-thumbnail {
-  object-fit: contain;
 }
 .rm-home .film-image:hover img {
   transform: scale(1.035);
 }
+.rm-home .review-portrait {
+  position: absolute;
+  left: 10px;
+  bottom: -19px;
+  width: var(--portrait-size);
+  height: var(--portrait-size);
+  border: 3px solid var(--verdict-color);
+  outline: 3px solid #f8f5ee;
+  border-radius: 50%;
+  background: #191919;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  pointer-events: none;
+}
+.rm-home .review-portrait :is(img, span) {
+  width: 100% !important;
+  height: 100% !important;
+}
+.rm-home :is(.review-portrait, .review-stamp).is-positive {
+  --verdict-color: #16713a;
+}
+.rm-home :is(.review-portrait, .review-stamp).is-negative {
+  --verdict-color: #bf2027;
+}
+.rm-home .review-stamp {
+  position: absolute;
+  bottom: 10px;
+  right: 7px;
+  border: 1.5px solid white;
+  padding: 4px 8px 5px;
+  background: var(--verdict-color);
+  color: white;
+  transform: rotate(-5deg);
+  box-shadow: 2px 3px 0 #1119;
+  font:
+    700 clamp(14px, 1.3vw, 17px)/1 Barlow,
+    Impact,
+    sans-serif;
+  letter-spacing: 0.35px;
+  text-transform: uppercase;
+  pointer-events: none;
+  white-space: nowrap;
+}
 .rm-home .review-play {
   position: absolute;
-  bottom: 7px;
-  right: 7px;
-  border-radius: 4px;
-  background: #0e0e0ee8;
-  color: #fff;
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  padding: 7px 9px;
-  font-size: 12px;
-  font-weight: 700;
+  top: 8px;
+  right: 8px;
+  width: 29px;
+  height: 29px;
+  border-radius: 50%;
+  background: #191919dd;
+  color: white;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
 }
 .rm-home .review-play .play-icon {
-  border-top-width: 5px;
-  border-bottom-width: 5px;
+  margin-left: 2px;
+}
+.rm-home .review-critic {
+  min-height: 31px;
+  padding: 7px 0 3px 84px;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+.rm-home .review-critic a:hover {
+  color: var(--red-dark);
 }
 .rm-home .review-title {
   font:
-    700 19px/1.18 DM,
+    700 20px/1.16 DM,
     Arial,
     sans-serif;
   display: block;
   text-align: left;
-  margin: 9px 0 6px;
-  max-width: 100%;
+  margin: 6px 0 4px;
 }
 .rm-home .review-title:hover {
   color: var(--red);
 }
-.rm-home .review-byline {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.rm-home .review-byline > img,
-.rm-home .review-avatar-fallback {
-  width: 31px;
-  height: 31px;
-  border-radius: 50%;
-  object-fit: cover;
-  flex: none;
-}
-.rm-home .review-avatar-fallback {
-  background: #202020;
-  color: #fff;
-  display: grid;
-  place-items: center;
-  font-size: 11px;
-  font-weight: 700;
-}
-.rm-home .byline-copy {
-  flex: 1;
-  min-width: 0;
-  font-size: 14px;
-  line-height: 1.28;
-}
-.rm-home .byline-copy strong {
-  display: block;
-  color: #222;
-}
-.rm-home .byline-copy .verdict-tag {
-  display: block;
-  margin-top: 3px;
+.rm-home .review-excerpt {
+  color: #454545;
+  font-size: 15px;
+  line-height: 1.4;
+  margin: 5px 0 0;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 .rm-home .charts-heading {
   display: flex;
-  align-items: flex-end;
+  align-items: flex-start;
   justify-content: space-between;
-  margin-top: -17px;
+  margin-top: 0;
   gap: 6px;
   min-height: 63px;
   margin-bottom: var(--heading-gap);
 }
 .rm-home .charts-heading img {
-  width: clamp(110px, 11vw, 148px);
+  width: clamp(95px, 9.5vw, 132px);
   height: auto;
   margin-right: 0;
 }
 .rm-home .charts-heading h2 {
-  margin-bottom: 3px;
+  margin-bottom: 0;
 }
 .rm-home .chart-group h3 {
   font:
@@ -649,6 +697,115 @@
   font-size: 13px;
   color: #555;
 }
+.rm-home .meet-critics {
+  margin-top: var(--section-gap);
+}
+.rm-home .roster-note {
+  color: var(--muted);
+  font-size: 14px;
+  margin: -9px 0 var(--heading-gap);
+}
+.rm-home .critic-roster {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: var(--card-gap-y) var(--card-gap-x);
+}
+.rm-home .roster-card {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+.rm-home .roster-identity {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+}
+.rm-home .roster-portrait {
+  display: grid;
+  place-items: center;
+  width: 102px;
+  height: 102px;
+  border: 3px solid #232323;
+  border-radius: 50%;
+  overflow: hidden;
+  background: #191919;
+  box-shadow: 3px 3px 0 #d9d3c7;
+}
+.rm-home .roster-portrait :is(img, span) {
+  width: 100% !important;
+  height: 100% !important;
+}
+.rm-home .roster-identity h3 {
+  font:
+    700 20px/1.15 DM,
+    Arial,
+    sans-serif;
+  min-height: 2.3em;
+  display: flex;
+  align-items: center;
+}
+.rm-home .roster-identity:hover h3 {
+  color: var(--red-dark);
+}
+.rm-home .roster-tag {
+  min-height: 25px;
+  margin: 4px 0 6px;
+}
+.rm-home .roster-tag span {
+  color: #fff;
+  font:
+    700 15px/1 Barlow,
+    Impact,
+    sans-serif;
+  background: #282828;
+  padding: 4px 7px 5px;
+  display: inline-block;
+  transform: rotate(-2deg);
+}
+.rm-home .roster-rate {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 2px 5px;
+  line-height: 1;
+}
+.rm-home .roster-rate strong {
+  font:
+    700 36px/1 Barlow,
+    Impact,
+    sans-serif;
+}
+.rm-home .roster-rate span {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.rm-home .roster-count {
+  color: var(--muted);
+  font-size: 13px;
+  margin: 4px 0 15px;
+}
+.rm-home .roster-latest {
+  display: grid;
+  gap: 3px;
+  width: 100%;
+  line-height: 1.25;
+  font-size: 14px;
+}
+.rm-home .roster-latest-label {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+.rm-home .roster-latest:hover strong {
+  color: var(--red-dark);
+  text-decoration: underline;
+}
 .rm-home .under-radar {
   margin-top: var(--section-gap);
 }
@@ -671,14 +828,6 @@
 .rm-home .radar-card .film-count {
   display: block;
 }
-@media (min-width: 1650px) {
-  .rm-home .hero-image {
-    min-height: 385px;
-  }
-  .rm-home .review-thumb {
-    aspect-ratio: 16/9;
-  }
-}
 @media (max-width: 1150px) {
   .rm-home {
     --section-gap: 56px;
@@ -691,11 +840,11 @@
     width: min(100% - 42px, 1640px);
   }
   .rm-home .lead-grid {
-    grid-template-columns: minmax(0, 1.53fr) minmax(0, 1fr);
-    gap: 22px;
+    grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+    min-height: 440px;
   }
-  .rm-home .hero-image {
-    min-height: 321px;
+  .rm-home .debate {
+    padding: 23px;
   }
   .rm-home .hero-copy {
     left: 18px;
@@ -727,16 +876,17 @@
   .rm-home .review-title {
     font-size: 17px;
   }
-  .rm-home .byline-copy {
-    font-size: 13px;
-  }
   .rm-home .verdict-tag {
     font-size: 12px;
   }
-  .rm-home .review-byline > img,
-  .rm-home .review-avatar-fallback {
-    width: 26px;
-    height: 26px;
+  .rm-home .review-media {
+    --portrait-size: 54px;
+  }
+  .rm-home .review-critic {
+    padding-left: 74px;
+  }
+  .rm-home .critic-roster {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
   .rm-home .chart-item .chart-title,
   .rm-home .chart-item .chart-value {
@@ -755,10 +905,14 @@
 }
 @media (max-width: 940px) {
   .rm-home .lead-grid {
-    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+    grid-template-columns: 1fr;
+    min-height: 0;
+  }
+  .rm-home .hero-image {
+    min-height: clamp(330px, 52vw, 450px);
   }
   .rm-home .hero-copy h1 {
-    font-size: clamp(33px, 4.7vw, 45px);
+    font-size: clamp(42px, 5.7vw, 58px);
   }
   .rm-home .hero-stamp strong {
     font-size: 47px;
@@ -802,21 +956,13 @@
   .rm-home .top-content {
     padding-top: 16px;
   }
-  .rm-home .lead-grid {
-    grid-template-columns: 1fr;
-    gap: 18px;
-  }
-  .rm-home .hero-image {
-    min-height: 0;
-    aspect-ratio: 1.62/1;
-  }
   .rm-home .hero-copy {
     left: 14px;
     bottom: 15px;
     right: 104px;
   }
   .rm-home .hero-copy h1 {
-    font-size: clamp(29px, 6.7vw, 42px);
+    font-size: clamp(33px, 7.4vw, 49px);
   }
   .rm-home .hero-meta {
     font-size: 12px;
@@ -832,7 +978,7 @@
     font-size: 44px;
   }
   .rm-home .debate {
-    padding: 0;
+    padding: 20px 16px 24px;
   }
   .rm-home .debate h2 {
     font-size: 31px;
@@ -869,10 +1015,43 @@
     font-size: 13px;
   }
   .rm-home .review-title {
-    font-size: 16px;
+    font-size: 17px;
   }
-  .rm-home .byline-copy {
+  .rm-home .review-media {
+    --portrait-size: 47px;
+  }
+  .rm-home .review-portrait {
+    left: 7px;
+    bottom: -14px;
+  }
+  .rm-home .review-critic {
+    padding-left: 62px;
     font-size: 13px;
+  }
+  .rm-home .review-stamp {
+    bottom: 7px;
+    right: 5px;
+    padding: 4px 5px;
+    font-size: 13px;
+  }
+  .rm-home .review-play {
+    width: 24px;
+    height: 24px;
+    top: 5px;
+    right: 5px;
+  }
+  .rm-home .review-excerpt {
+    font-size: 14px;
+  }
+  .rm-home .critic-roster {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .rm-home .roster-identity h3 {
+    font-size: 18px;
+  }
+  .rm-home .roster-portrait {
+    width: 88px;
+    height: 88px;
   }
   .rm-home .chart-rail {
     display: grid;
@@ -1000,13 +1179,13 @@
   background: #ffc543;
   color: #191919;
 }
-.rm-home :is(.chart-value, .film-score).okay {
+.rm-home :is(.chart-value, .film-score, .roster-rate).okay {
   color: var(--amber);
 }
-.rm-home :is(.chart-value, .film-score).recommend {
+.rm-home :is(.chart-value, .film-score, .roster-rate).recommend {
   color: var(--green);
 }
-.rm-home :is(.chart-value, .film-score).pass {
+.rm-home :is(.chart-value, .film-score, .roster-rate).pass {
   color: var(--red-dark);
 }
 .rm-home .portrait :is(img, span) {
@@ -1020,19 +1199,6 @@
   -webkit-line-clamp: 4;
   -webkit-box-orient: vertical;
   overflow: hidden;
-}
-.rm-home .review-play {
-  right: 4px;
-  bottom: 4px;
-  padding: 5px 6px;
-  border-radius: 50%;
-  width: 21px;
-  height: 21px;
-  justify-content: center;
-  pointer-events: none;
-}
-.rm-home .review-play .play-icon {
-  margin-left: 2px;
 }
 .rm-home .chart-rail > .text-link {
   display: inline-block;
@@ -1067,7 +1233,7 @@
 @media (max-width: 680px) {
   .rm-home .hero-image {
     aspect-ratio: auto;
-    min-height: max(210px, 55vw);
+    min-height: max(265px, 64vw);
   }
   .rm-home .hero-copy {
     margin: 0 106px 14px 14px;
@@ -1080,6 +1246,16 @@
   }
 }
 @media (max-width: 420px) {
+  .rm-home .review-card .review-critic {
+    padding-left: 0;
+    padding-top: 22px;
+  }
+  .rm-home .review-portrait {
+    bottom: -16px;
+  }
+  .rm-home .review-stamp {
+    font-size: 12px;
+  }
   .rm-home .chart-rail {
     display: block;
   }

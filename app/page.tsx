@@ -2,7 +2,7 @@ import { Chart } from '@/components/home/film-chart-rail';
 import Link from 'next/link';
 import { Avatar } from '@/components/home/avatar';
 import { ReviewArtwork } from '@/components/home/review-artwork';
-import { VideoThumbnail } from '@/components/home/video-thumbnail';
+import { MeetCritics } from '@/components/home/meet-critics';
 import { getHomeCharts, takes } from '@/lib/data/critics-home';
 import {
   headline,
@@ -117,8 +117,8 @@ async function Feature({ film: f }: { film: Film }) {
       <div className="debate">
         <h2>
           {reviews.length === 2
-            ? 'Two takes. One movie.'
-            : 'The verdict so far'}
+            ? 'Two takes on ' + f.title
+            : 'Verdicts on ' + f.title}
         </h2>
         <div className="hero-tally">
           <span className="positive">{f.yes} recommend</span>
@@ -137,36 +137,61 @@ async function Feature({ film: f }: { film: Film }) {
 async function Review({ review: r }: { review: VerdictItem }) {
   const video = videoId(r.youtubeVideoId);
   const still = await homeArtwork(r.movieId, r.movieBackdropPath ?? null);
+  const snippet = r.snippet?.trim();
+  const verdict = r.recommend ? 'Recommends' : 'Skip it';
   return (
     <article className="review-card">
-      <a
-        className="review-thumb"
-        href={video ? watch(video) : '/movie/' + r.movieId}
-        target={video ? '_blank' : undefined}
-        rel="noopener noreferrer"
-        aria-label={
-          video
-            ? 'Watch ' + r.creatorName + ' review ' + r.movieTitle
-            : 'Reviews of ' + r.movieTitle
-        }
-      >
-        <VideoThumbnail video={video} still={still} title={r.movieTitle} />
-        {video && (
-          <span className="review-play" aria-hidden="true">
-            <span className="play-icon" />
-          </span>
+      <div className="review-media">
+        <a
+          className="review-thumb"
+          href={video ? watch(video) : '/movie/' + r.movieId}
+          target={video ? '_blank' : undefined}
+          rel="noopener noreferrer"
+          aria-label={
+            video
+              ? 'Watch ' + r.creatorName + ' review ' + r.movieTitle
+              : 'Reviews of ' + r.movieTitle
+          }
+        >
+          <ReviewArtwork src={still} title={r.movieTitle} />
+          {video && (
+            <span className="review-play" aria-hidden="true">
+              <span className="play-icon" />
+            </span>
+          )}
+        </a>
+        <div
+          className={
+            'review-portrait ' + (r.recommend ? 'is-positive' : 'is-negative')
+          }
+        >
+          <Avatar size={62} src={r.creatorAvatarUrl} name={r.creatorName} />
+        </div>
+        <span
+          className={
+            'review-stamp ' + (r.recommend ? 'is-positive' : 'is-negative')
+          }
+        >
+          {verdict}
+        </span>
+      </div>
+      <div className="review-critic">
+        {r.creatorHandle ? (
+          <Link href={`/channel/${encodeURIComponent(r.creatorHandle)}`}>
+            {r.creatorName}
+          </Link>
+        ) : (
+          <strong>{r.creatorName}</strong>
         )}
-      </a>
+      </div>
       <Link className="review-title" href={`/movie/${r.movieId}`}>
         {r.movieTitle}
       </Link>
-      <div className="review-byline">
-        <Avatar size={32} src={r.creatorAvatarUrl} name={r.creatorName} />
-        <div className="byline-copy">
-          <strong>{r.creatorName}</strong>
-          <Verdict yes={r.recommend} />
-        </div>
-      </div>
+      {snippet && excerptScore(snippet) > 0 && (
+        <blockquote className="review-excerpt" title={snippet}>
+          “{snippet.replace(/^[“"]|[”"]$/g, '')}”
+        </blockquote>
+      )}
     </article>
   );
 }
@@ -230,17 +255,23 @@ export default async function HomePage({
     (typeof params.filter === 'string' && params.filter.startsWith('channel:')
       ? (params.filter as VerdictFilter)
       : 'all');
-  const { films, hero, clash, popular, best, picks } = await getHomeCharts();
+  const { films, critics, hero, clash, popular, best, picks } =
+    await getHomeCharts();
   const featured = new Set(
     [hero, ...clash.slice(0, 3)]
       .map((f) => f?.id)
       .filter((id): id is number => id !== undefined),
   );
-  const [reviews, watchList] = await Promise.all([
-    getVerdictsFeed(filter, 6, [...featured], { excludeShorts: true }),
-    watchSelection(picks, tab),
-  ]);
+  const reviews = await getVerdictsFeed(filter, 6, [...featured], {
+    excludeShorts: true,
+  });
   const used = new Set([...featured, ...reviews.map((r) => r.movieId)]);
+  const watchList = await watchSelection(
+    picks.filter((f) => !used.has(f.id)),
+    tab,
+    8,
+  );
+  watchList.forEach((f) => used.add(f.id));
   const radar = films.filter((f) => f.count < 4 && !used.has(f.id)).slice(0, 3);
   function url(nextFilter: string, nextTab: string) {
     const q = new URLSearchParams();
@@ -374,6 +405,7 @@ export default async function HomePage({
             </p>
           )}
         </section>
+        <MeetCritics critics={critics} />
         {!!radar.length && (
           <section className="under-radar">
             <div className="section-heading">

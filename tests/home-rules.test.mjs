@@ -124,3 +124,26 @@ test('positive excerpt ranking favors enthusiasm over qualified praise without c
   assert.ok(excerptScore(strong, true) > excerptScore(qualified, true));
   assert.equal(excerptScore(qualified, false), excerptScore(qualified));
 });
+
+test('Best reviewed uses actual 90-day votes and counts, while film scores stay all time', () => {
+  const older = new Date(now - 91 * 86400000).toISOString();
+  const recent = new Date(now - 90 * 86400000).toISOString();
+  const rows = [
+    ...votes(1, 5, 5).map((v) => ({ ...v, posted_at: recent })),
+    ...votes(1, 5, 0).map((v) => ({ ...v, posted_at: older })),
+    ...votes(2, 20, 20).map((v) => ({ ...v, posted_at: older })),
+    ...votes(2, 4, 4),
+    ...votes(3, 10, 10).map((v) => ({ ...v, posted_at: older })),
+    ...votes(3, 5, 3),
+    { ...votes(2, 1, 1)[0], posted_at: new Date(now + 86400000).toISOString() },
+    { ...votes(2, 1, 1)[0], recommend: null },
+  ];
+  const films = summarize(rows, now);
+  const { best } = charts(films);
+  assert.deepEqual(
+    best.map((f) => [f.id, f.recentCount, f.recentPct, f.count, f.pct]),
+    [[1, 5, 100, 10, 50]],
+  );
+  assert.equal(films.find((f) => f.id === 2).recentCount, 4);
+  assert.equal(films.find((f) => f.id === 3).recentPct, 60);
+});

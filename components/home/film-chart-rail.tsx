@@ -15,7 +15,7 @@ export function Chart({
       <h3>{best ? 'Best reviewed' : 'Most reviewed'}</h3>
       <p>
         {best
-          ? 'All time · 70%+ · At least 5 scored reviews'
+          ? 'Last 90 days · 70%+ · At least 5 scored reviews'
           : 'Last 30 days · scored reviews'}
       </p>
       <ol className="chart-list">
@@ -26,11 +26,15 @@ export function Chart({
               <span className="chart-title">{f.title}</span>
               <span className="chart-result">
                 <strong
-                  className={'chart-value ' + (best ? getScoreTier(f.pct) : '')}
+                  className={
+                    'chart-value ' + (best ? getScoreTier(f.recentPct) : '')
+                  }
                 >
-                  {best ? f.pct + '%' : f.month}
+                  {best ? f.recentPct + '%' : f.month}
                 </strong>
-                {best && <span className="chart-count">{f.count} reviews</span>}
+                {best && (
+                  <span className="chart-count">{f.recentCount} reviews</span>
+                )}
               </span>
             </Link>
           </li>

@@ -133,15 +133,15 @@ export async function homeArtwork(movieId:number,backdrop:string|null,hero=false
  return filmArtwork(path,hero?'w1280':'w780');
 }
 
-export async function watchSelection<T extends {id:number}>(films:T[],tab:Availability){
- if(tab==='all')return films.slice(0,4);
+export async function watchSelection<T extends {id:number}>(films:T[],tab:Availability,limit=8){
+ if(tab==='all')return films.slice(0,limit);
  if(tab==='cinemas'){
    const ids=await getAvailabilityIds(tab);
-   return films.filter(f=>ids?.has(f.id)).slice(0,4);
+   return films.filter(f=>ids?.has(f.id)).slice(0,limit);
  }
  const selected:T[]=[];
  const now=Date.now();
- for(let i=0;i<Math.min(60,films.length)&&selected.length<4;i+=12){
+ for(let i=0;i<Math.min(60,films.length)&&selected.length<limit;i+=12){
    const batch=films.slice(i,i+12);
    const matches=await Promise.all(batch.map(async f=>{
      const d=await tmdb<TmdbResult>('movie/'+f.id+'?append_to_response=keywords,watch/providers');
@@ -151,5 +151,5 @@ export async function watchSelection<T extends {id:number}>(films:T[],tab:Availa
    }));
    selected.push(...batch.filter((_,index)=>matches[index]));
  }
- return selected.slice(0,4);
+ return selected.slice(0,limit);
 }

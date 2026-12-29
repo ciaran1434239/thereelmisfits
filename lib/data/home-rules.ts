@@ -15,6 +15,14 @@ export type Vote = {
   recommend: boolean | null;
   title: string;
   backdrop: string | null;
+  creator?: {
+    id: string;
+    name: string;
+    handle: string | null;
+    avatarUrl: string | null;
+  } | null;
+  youtubeVideoId?: string | null;
+  reviewId?: string;
 };
 export type Film = {
   id: number;
@@ -23,6 +31,10 @@ export type Film = {
   count: number;
   yes: number;
   month: number;
+  recentCount: number;
+  recentYes: number;
+  recentPct: number;
+  recentLatest: number;
   pct: number;
   latest: number;
 };
@@ -38,17 +50,31 @@ export function summarize(votes: Vote[], now: number) {
       count: 0,
       yes: 0,
       month: 0,
+      recentCount: 0,
+      recentYes: 0,
+      recentPct: 0,
+      recentLatest: 0,
       pct: 0,
       latest: 0,
     };
     const date = Date.parse(v.posted_at ?? '') || 0;
     f.latest = Math.max(date, f.latest);
     if (date >= now - 30 * 86400000 && date <= now) f.month++;
+    if (date >= now - 90 * 86400000 && date <= now) {
+      f.recentCount++;
+      if (v.recommend) f.recentYes++;
+      f.recentLatest = Math.max(date, f.recentLatest);
+    }
     f.count++;
     if (v.recommend) f.yes++;
     films.set(f.id, f);
   }
-  for (const f of films.values()) f.pct = Math.round((100 * f.yes) / f.count);
+  for (const f of films.values()) {
+    f.pct = Math.round((100 * f.yes) / f.count);
+    f.recentPct = f.recentCount
+      ? Math.round((100 * f.recentYes) / f.recentCount)
+      : 0;
+  }
   return [...films.values()].sort((a, b) => b.latest - a.latest || a.id - b.id);
 }
 
@@ -57,8 +83,14 @@ export function charts(films: Film[], pin?: number) {
     .filter((f) => f.month > 0)
     .sort((a, b) => b.month - a.month || b.latest - a.latest);
   const best = films
-    .filter((f) => f.count >= 5 && f.pct >= 70)
-    .sort((a, b) => b.pct - a.pct || b.count - a.count)
+    .filter((f) => f.recentCount >= 5 && f.recentPct >= 70)
+    .sort(
+      (a, b) =>
+        b.recentPct - a.recentPct ||
+        b.recentCount - a.recentCount ||
+        b.recentLatest - a.recentLatest ||
+        a.id - b.id,
+    )
     .slice(0, 5);
   const debate = (f: Film) => f.count >= 5 && f.yes > 0 && f.yes < f.count;
   const hero =

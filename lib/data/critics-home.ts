@@ -8,9 +8,10 @@ import {
   type Vote,
 } from './home-rules';
 import { mapRow, type VerdictItem } from './verdicts-feed';
+import { summarizeCritics, selectCritics } from './critic-roster';
 
 // The charts must see the full catalogue, independent of the latest-review feed.
-// Cache only the resulting movie totals, never a partial page of a failed query.
+// Cache the film totals and featured-critic roster only after all pages succeed.
 export const getCatalogue = unstable_cache(
   async () => {
     const votes: Vote[] = [];
@@ -19,7 +20,7 @@ export const getCatalogue = unstable_cache(
       const { data, error, count } = await supabase
         .from('reviews')
         .select(
-          'movie_id,posted_at,recommend,movies!inner(title,backdrop_path)',
+          'id,movie_id,posted_at,recommend,youtube_video_id,movies!inner(title,backdrop_path),creators(id,name,handle,avatar_url)',
           { count: 'exact' },
         )
         .not('recommend', 'is', null)
@@ -29,6 +30,9 @@ export const getCatalogue = unstable_cache(
       if (error) throw error;
       for (const row of data) {
         const movie = Array.isArray(row.movies) ? row.movies[0] : row.movies;
+        const creator = Array.isArray(row.creators)
+          ? row.creators[0]
+          : row.creators;
         if (movie)
           votes.push({
             movie_id: row.movie_id,
@@ -36,19 +40,33 @@ export const getCatalogue = unstable_cache(
             recommend: row.recommend,
             title: movie.title,
             backdrop: movie.backdrop_path,
+            reviewId: String(row.id),
+            youtubeVideoId: row.youtube_video_id ?? null,
+            creator: creator
+              ? {
+                  id: String(creator.id),
+                  name: creator.name,
+                  handle: creator.handle ?? null,
+                  avatarUrl: creator.avatar_url ?? null,
+                }
+              : null,
           });
       }
       offset += data.length;
       if (!data.length || offset >= (count ?? Infinity)) break;
     }
-    return summarize(votes, Date.now());
+    const now = Date.now();
+    return {
+      films: summarize(votes, now),
+      critics: selectCritics(summarizeCritics(votes, now)),
+    };
   },
-  ['critics-home-catalogue-v1'],
+  ['critics-home-catalogue-v2'],
   { revalidate: 300 },
 );
 
 export async function getHomeCharts() {
-  const [films, { data: pin }] = await Promise.all([
+  const [{ films, critics }, { data: pin }] = await Promise.all([
     getCatalogue(),
     supabase
       .from('editorial_pins')
@@ -59,7 +77,7 @@ export async function getHomeCharts() {
     pin?.pinned_until && Date.parse(pin.pinned_until) > Date.now()
       ? pin.movie_id
       : undefined;
-  return { films, ...charts(films, active) };
+  return { films, critics, ...charts(films, active) };
 }
 
 export async function takes(id: number) {
