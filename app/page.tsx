@@ -64,13 +64,13 @@ function Verdict({ yes }: { yes: boolean }) {
     </span>
   );
 }
-function Quote({ review: r }: { review: VerdictItem }) {
+function Quote({ region, review: r }: { region: Region; review: VerdictItem }) {
   const video = videoId(r.youtubeVideoId);
   const snippet = displayQuote(r.snippet, r.recommend, 180);
   return (
     <a
       className="critic-quote"
-      href={video ? watch(video) : '/movie/' + r.movieId}
+      href={video ? watch(video) : '/movie/' + r.movieId + '?region=' + region}
       target={video ? '_blank' : undefined}
       rel="noopener noreferrer"
     >
@@ -99,14 +99,14 @@ function Quote({ review: r }: { review: VerdictItem }) {
     </a>
   );
 }
-async function Feature({ film: f }: { film: Film }) {
+async function Feature({ region, film: f }: { region: Region; film: Film }) {
   const [reviews, src] = await Promise.all([
     takes(f.id),
     homeArtwork(f.id, f.backdrop, true),
   ]);
   return (
     <section className="lead-grid" aria-labelledby="lead-title">
-      <Link href={`/movie/${f.id}`} className="hero-image">
+      <Link href={`/movie/${f.id}?region=${region}`} className="hero-image">
         <ReviewArtwork src={src} title="" eager />
         <div className="hero-gradient" />
         <div className="hero-copy">
@@ -134,14 +134,14 @@ async function Feature({ film: f }: { film: Film }) {
         {f.count >= 5 && <Bar pct={f.pct} />}
         <div className="opposing-reviews">
           {reviews.map((r) => (
-            <Quote key={r.reviewId} review={r} />
+            <Quote region={region} key={r.reviewId} review={r} />
           ))}
         </div>
       </div>
     </section>
   );
 }
-async function Review({ review: r }: { review: VerdictItem }) {
+async function Review({ region, review: r }: { region: Region; review: VerdictItem }) {
   const video = videoId(r.youtubeVideoId);
   const still = await homeArtwork(r.movieId, r.movieBackdropPath ?? null);
   const snippet = displayQuote(r.snippet, r.recommend, 95);
@@ -151,7 +151,7 @@ async function Review({ review: r }: { review: VerdictItem }) {
       <div className="review-media">
         <a
           className="review-thumb"
-          href={video ? watch(video) : '/movie/' + r.movieId}
+          href={video ? watch(video) : '/movie/' + r.movieId + '?region=' + region}
           target={video ? '_blank' : undefined}
           rel="noopener noreferrer"
           aria-label={
@@ -191,7 +191,7 @@ async function Review({ review: r }: { review: VerdictItem }) {
           <strong>{r.creatorName}</strong>
         )}
       </div>
-      <Link className="review-title" href={`/movie/${r.movieId}`}>
+      <Link className="review-title" href={`/movie/${r.movieId}?region=${region}`}>
         {r.movieTitle}
       </Link>
       {snippet && (
@@ -202,10 +202,10 @@ async function Review({ review: r }: { review: VerdictItem }) {
     </article>
   );
 }
-async function ClashCard({ film: f }: { film: Film }) {
+async function ClashCard({ region, film: f }: { region: Region; film: Film }) {
   return (
     <article className="clash-card">
-      <Link className="clash-film" href={`/movie/${f.id}`}>
+      <Link className="clash-film" href={`/movie/${f.id}?region=${region}`}>
         <ReviewArtwork src={await homeArtwork(f.id, f.backdrop)} title="" />
         <h3>{f.title}</h3>
       </Link>
@@ -218,14 +218,14 @@ async function ClashCard({ film: f }: { film: Film }) {
     </article>
   );
 }
-async function FilmCard({ film: f, recent = false }: { film: Film; recent?: boolean }) {
+async function FilmCard({ region, film: f, recent = false }: { region: Region; film: Film; recent?: boolean }) {
   const count = recent ? f.recentCount : f.count;
   const pct = recent ? f.recentPct : f.pct;
   const pending = count < 5;
   return (
     <Link
       className={pending ? 'radar-card' : 'watch-card'}
-      href={`/movie/${f.id}`}
+      href={`/movie/${f.id}?region=${region}`}
     >
       <div className="film-image">
         <ReviewArtwork
@@ -300,7 +300,7 @@ export default async function HomePage({
   return (
     <div className="rm-home">
       <div className="wrap top-content">
-        {hero && <Feature film={hero} />}
+        {hero && <Feature region={region} film={hero} />}
         <div className="main-columns">
           <section id="latest">
             <div className="section-heading">
@@ -325,7 +325,7 @@ export default async function HomePage({
             </nav>
             <div className="reviews-grid">
               {reviews.map((r) => (
-                <Review key={r.reviewId} review={r} />
+                <Review region={region} key={r.reviewId} review={r} />
               ))}
             </div>
             {!reviews.length && <p>No matching reviews yet.</p>}
@@ -374,7 +374,7 @@ export default async function HomePage({
             </div>
             <div className="clash-grid">
               {clash.slice(0, 3).map((f) => (
-                <ClashCard key={f.id} film={f} />
+                <ClashCard region={region} key={f.id} film={f} />
               ))}
             </div>
           </div>
@@ -416,7 +416,7 @@ export default async function HomePage({
           </div>
           <div className="film-grid">
             {watchList.map((f) => (
-              <FilmCard key={f.id} film={f} />
+              <FilmCard region={region} key={f.id} film={f} />
             ))}
           </div>
           {!watchList.length && (
@@ -433,14 +433,14 @@ export default async function HomePage({
           <section className="dead-shelf">
             <div className="section-heading"><h2>Dead on <em>upload</em></h2></div>
             <p className="shelf-note">Below 40% recommended · 5+ scored reviews in the last 90 days</p>
-            <div className="film-grid">{dead.map(f => <FilmCard key={f.id} film={f} recent />)}</div>
+            <div className="film-grid">{dead.map(f => <FilmCard region={region} key={f.id} film={f} recent />)}</div>
           </section>
         )}
         {!!gems.length && (
           <section className="hidden-gems">
             <div className="section-heading"><h2>Hidden <em>gems</em></h2></div>
             <p className="shelf-note">80%+ recommended · 5–10 scored reviews · Low audience reach on TMDB</p>
-            <div className="film-grid">{gems.map(f => <FilmCard key={f.id} film={f} />)}</div>
+            <div className="film-grid">{gems.map(f => <FilmCard region={region} key={f.id} film={f} />)}</div>
           </section>
         )}
         {weekly && (
@@ -451,7 +451,7 @@ export default async function HomePage({
             </div>
             <div className="weekly-credit"><Avatar size={44} name={weekly.critic.name} src={weekly.critic.avatarUrl} /><p className="shelf-note">One critic, different each week · Recent recommendations</p></div>
             <div className="film-grid">{weekly.picks.map(v => (
-              <Link key={v.movie_id} className="watch-card" href={`/movie/${v.movie_id}`}>
+              <Link key={v.movie_id} className="watch-card" href={`/movie/${v.movie_id}?region=${region}`}>
                 <div className="film-image"><ReviewArtwork src={filmArtwork(v.backdrop)} title={v.title} /></div>
                 <h3 className="film-name">{v.title}</h3>
                 <Verdict yes />
@@ -464,7 +464,7 @@ export default async function HomePage({
             <div className="section-heading"><h2>Coming <em>soon</em></h2></div>
             <p className="shelf-note">Upcoming theatrical releases · {REGIONS[region]} · TMDB</p>
             <div className="film-grid">{upcoming.map(f => (
-              <Link key={f.id} className="watch-card" href={`/movie/${f.id}`}>
+              <Link key={f.id} className="watch-card" href={`/movie/${f.id}?region=${region}`}>
                 <div className="film-image"><ReviewArtwork src={filmArtwork(f.backdrop_path)} title={displayMovieTitle(f.title)} /></div>
                 <h3 className="film-name">{displayMovieTitle(f.title)}</h3>
                 <p className="film-count">{new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'}).format(new Date(f.date+'T00:00:00Z'))}</p>

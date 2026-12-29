@@ -1,0 +1,354 @@
+.mx-page {
+  background: #f8f5ee;
+  color: #191918;
+  min-height: 80vh;
+  padding: 32px 0 90px;
+}
+.mx-wrap {
+  width: min(1240px, 92%);
+  margin: auto;
+}
+.mx-page :is(h1, h2) {
+  color: inherit;
+  font-family: var(--font-display), Impact, sans-serif;
+  line-height: 0.98;
+  font-weight: 400;
+}
+.mx-page h1 {
+  font-size: clamp(46px, 5.2vw, 86px);
+  margin: 14px 0;
+  overflow-wrap: anywhere;
+}
+.mx-page h2 {
+  font-size: 42px;
+  margin-bottom: 20px;
+}
+.mx-page em,
+.mx-page .mx-link {
+  color: #bc201e;
+  font-style: normal;
+}
+.mx-link {
+  font-weight: 750;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 14px;
+}
+.mx-page small {
+  display: block;
+  color: #615e57;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.mx-page a:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.mx-hero,
+.mx-bio {
+  display: grid;
+  grid-template-columns: 55% 1fr;
+  background: #191918;
+  color: white;
+  align-items: center;
+}
+.mx-still {
+  height: 100%;
+  position: relative;
+  min-height: 410px;
+}
+.mx-still img {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 25%;
+}
+.mx-copy,
+.mx-bio > div + div {
+  padding: clamp(24px, 3vw, 48px);
+}
+.mx-page :is(.mx-hero, .mx-bio, .mx-clash) small {
+  color: #d2cfc8;
+}
+.mx-page :is(.mx-copy p, .mx-info, aside) a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  font-weight: 700;
+}
+.mx-score {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  margin: 32px 0;
+}
+.mx-page b {
+  background: #514e49;
+  color: white;
+  display: inline-block;
+  padding: 5px 10px;
+  text-transform: uppercase;
+  transform: rotate(-3deg);
+  font-size: 13px;
+  font-weight: 900;
+  line-height: 1.2;
+}
+.mx-score b {
+  font: 36px var(--font-display);
+  padding: 4px 14px;
+}
+.mx-page .recommend {
+  background: #176c3a;
+}
+.mx-page .pass {
+  background: #be211e;
+}
+.mx-page .okay {
+  background: #ffc332;
+  color: #161616;
+}
+.mx-page nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  font-weight: 750;
+  font-size: 15px;
+}
+.mx-info {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr;
+  gap: 32px;
+  align-items: start;
+  margin: 34px 0;
+}
+.mx-info p,
+.mx-bio p {
+  line-height: 1.65;
+  margin-bottom: 14px;
+  font-size: 17px;
+}
+.mx-info strong {
+  font-size: clamp(19px, 1.8vw, 27px);
+  letter-spacing: -0.04em;
+}
+.mx-body,
+.mx-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 7%;
+}
+.mx-body,
+.mx-wrap > section:not(.mx-info) {
+  margin-top: 58px;
+}
+.mx-page :is(section, form) {
+  scroll-margin-top: 95px;
+}
+.mx-page .mx-tabs {
+  margin-bottom: 20px;
+  gap: 8px;
+}
+.mx-tabs a,
+.mx-page aside button,
+.mx-page select {
+  padding: 8px 13px;
+  background: #e8e4da;
+  color: #222;
+  border-radius: 4px;
+}
+.mx-tabs a[aria-current],
+.mx-page aside form button {
+  background: #191918;
+  color: white;
+}
+.mx-take {
+  padding: 22px 0;
+  border-bottom: 1px solid #d6d1c6;
+}
+.mx-take header {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  font-size: 18px;
+  font-weight: 800;
+  flex-wrap: wrap;
+}
+.mx-take header small {
+  font-weight: 450;
+}
+.mx-take header b {
+  margin-left: auto;
+}
+.mx-take blockquote {
+  margin: 14px 0 0 62px;
+  font:
+    italic 20px/1.5 var(--font-headline),
+    Georgia,
+    serif;
+}
+.mx-take .mx-link {
+  margin: 12px 0 0 62px;
+}
+.mx-page aside form {
+  display: flex;
+  gap: 8px;
+}
+.mx-page aside > p {
+  margin: 14px 0;
+}
+.mx-page aside strong {
+  display: block;
+}
+.mx-page aside h2:not(:first-child) {
+  margin-top: 36px;
+}
+.mx-page aside button:not(form button) {
+  color: white;
+}
+.mx-page aside button.bg-emerald-500 {
+  background: #176c3a;
+}
+.mx-page aside button.bg-rose-500 {
+  background: #be211e;
+}
+.mx-page aside [class*="text-[#777"] {
+  color: #bbb;
+}
+.mx-poster {
+  margin: 30px auto 0;
+  max-width: 230px;
+}
+.mx-posters {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 28px 20px;
+}
+.mx-posters a > div,
+.mx-bio > div:first-child {
+  position: relative;
+  aspect-ratio: 2/3;
+  background: #e7dfd1;
+  overflow: hidden;
+}
+.mx-posters img,
+.mx-bio img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.mx-posters b {
+  position: absolute;
+  bottom: 10px;
+  left: 8px;
+  font-size: 18px;
+}
+.mx-posters strong {
+  display: block;
+  margin-top: 10px;
+  line-height: 1.22;
+}
+.mx-placeholder {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  font: 26px var(--font-display);
+  color: #ab2824;
+}
+.mx-page summary {
+  cursor: pointer;
+  font-weight: 750;
+  margin: 22px 0;
+}
+.mx-bio {
+  grid-template-columns: min(26%, 300px) 1fr;
+  margin-top: 22px;
+}
+.mx-bio p {
+  white-space: pre-line;
+}
+.mx-pair {
+  grid-template-columns: 1fr 1fr;
+}
+.mx-clash {
+  padding: 30px;
+  background: #1a1918;
+  color: white;
+}
+.mx-clash .mx-link {
+  color: #ffb5a7;
+}
+.mx-clash article {
+  border: 0;
+}
+@media (max-width: 950px) {
+  .mx-posters {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .mx-body {
+    grid-template-columns: 1fr 265px;
+    gap: 28px;
+  }
+  .mx-hero {
+    grid-template-columns: 48% 1fr;
+  }
+  .mx-info {
+    grid-template-columns: 1fr 1fr;
+  }
+  .mx-info > div:first-child {
+    grid-column: 1/-1;
+  }
+}
+@media (max-width: 720px) {
+  .mx-hero,
+  .mx-body,
+  .mx-pair {
+    display: block;
+  }
+  .mx-still {
+    height: auto;
+    min-height: 0;
+    aspect-ratio: 16/9;
+  }
+  .mx-page aside {
+    margin-top: 42px;
+  }
+  .mx-take blockquote,
+  .mx-take .mx-link {
+    margin-left: 0;
+  }
+  .mx-bio {
+    display: block;
+    padding-top: 20px;
+  }
+  .mx-bio > div:first-child {
+    max-width: 160px;
+    margin: auto;
+  }
+  .mx-page h2 {
+    font-size: 36px;
+  }
+  .mx-posters {
+    grid-template-columns: 1fr 1fr;
+    gap: 22px 14px;
+  }
+  .mx-info {
+    gap: 15px;
+  }
+  .mx-clash {
+    padding: 20px;
+  }
+  .mx-page nav {
+    font-size: 13px;
+  }
+  .mx-tabs a {
+    padding: 8px;
+  }
+  .mx-take header {
+    font-size: 16px;
+    gap: 9px;
+  }
+  .mx-page {
+    padding-top: 15px;
+  }
+}
