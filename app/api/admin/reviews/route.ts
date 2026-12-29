@@ -7,8 +7,10 @@ export const dynamic = 'force-dynamic';
 export async function GET(req: NextRequest) {
   const url = new URL(req.url);
   const search = url.searchParams.get('search')?.trim() ?? '';
-  const limit = parseInt(url.searchParams.get('limit') ?? '100');
-  const offset = parseInt(url.searchParams.get('offset') ?? '0');
+  const limit = Math.max(1, Math.min(100, Number(url.searchParams.get('limit')) || 25));
+  const offset = Math.max(0, Number(url.searchParams.get('offset')) || 0);
+  const creator = url.searchParams.get('creator_id');
+  const id = url.searchParams.get('id');
 
   let query = supabase
     .from('reviews')
@@ -23,17 +25,22 @@ export async function GET(req: NextRequest) {
       quality_audit,
       posted_at,
       youtube_video_id,
-      movies(id, title),
-      shows(id, title),
+      season_number,
+      movies(id, title, release_date),
+      shows(id, title, first_air_date),
+      games(id, title),
       creators(id, name, avatar_url)
     `, { count: 'exact' })
     .order('posted_at', { ascending: false })
     .range(offset, offset + limit - 1);
 
-  if (url.searchParams.get('quality') === 'needs_review') query = query.eq('quality_status', 'needs_review');
-  if (search) {
-    query = query.or(`title.ilike.%${search}%`);
-  }
+  const quality = url.searchParams.get('quality');
+  if (quality === 'pending') query = query.in('quality_status', ['legacy','pending']).is('recommend', null).eq('is_manual_override', false);
+  else if (quality === 'legacy') query = query.eq('quality_status', 'legacy').not('recommend', 'is', null).eq('is_manual_override', false);
+  else if (quality === 'needs_review' || quality === 'verified') query = query.eq('quality_status', quality);
+  if (creator) query = query.eq('creator_id', creator);
+  if (id) query = query.eq('id', id);
+  if (search) query = query.ilike('title', `%${search}%`);
 
   const { data, error, count } = await query;
 
@@ -72,7 +79,9 @@ export async function PATCH(req: NextRequest) {
   if (body.confirmIdentity !== true || (!!movie_id === !!show_id)) return NextResponse.json({success:false,error:'Confirm one correct target first'},{status:400});
   // Reassignment is not evidence that the old verdict belongs to this target.
   // Keep old score/quote for human review but withhold the record.
-  const update = { ...(movie_id ? {movie_id,show_id:null} : {show_id,movie_id:null}), game_id:null, season_number:null, quality_status:'needs_review', quality_audit:{engine:'manual',checkedAt:new Date().toISOString(),reason:'reassigned_verify_verdict_before_publishing'} };
+  const season = body.season_number ?? null;
+  if (show_id && (body.season_number === undefined || (season !== null && (!Number.isInteger(season) || season < 1)))) return NextResponse.json({success:false,error:'Choose a verified TV season or explicitly confirm the whole series'}, {status:400});
+  const update = { ...(movie_id ? {movie_id,show_id:null} : {show_id,movie_id:null}), game_id:null, season_number:show_id ? season : null, quality_status:'needs_review', quality_audit:{engine:'manual',checkedAt:new Date().toISOString(),reason:'reassigned_verify_verdict_before_publishing'} };
 
   const { error } = await supabase.from('reviews').update(update).eq('id', id);
 

@@ -1,3 +1,5 @@
+import { isHiddenGem, type GemSignals } from './hidden-gem-rules';
+import { hiddenGems, type Film } from './home-rules';
 import { headers } from 'next/headers';
 import { resolveRegion, regionalDate, type Region, type RegionalRelease } from './availability-rules';
 import { getVerdictsFeed, type VerdictFilter, type VerdictItem } from '@/lib/data/verdicts-feed';
@@ -161,4 +163,19 @@ export async function comingSoon(region: Region, excluded: Set<number>) {
     return date ? {...f,date} : null;
   }));
   return results.filter((f): f is NonNullable<typeof f> => !!f).sort((a,b)=>a.date.localeCompare(b.date)).slice(0,4);
+}
+
+// Reserve gems only after validating their broader audience reach. Fetch at most
+// 48 candidates in bounded parallel batches, with TMDB's one-hour cache.
+export async function selectHiddenGems(films: Film[], used: Set<number>, limit = 4) {
+  const candidates = hiddenGems(films, used, 48);
+  const selected: Film[] = [];
+  const now = Date.now();
+  for (let i = 0; i < candidates.length && selected.length < limit; i += 12) {
+    const batch = candidates.slice(i, i + 12);
+    const reach = await Promise.all(batch.map(f => tmdb<GemSignals>('movie/' + f.id)));
+    selected.push(...batch.filter((f, index) => isHiddenGem(reach[index] ?? null, f.id, now)));
+  }
+  // Prefer no shelf at all to one title or a padded row of blockbusters.
+  return selected.length >= 2 ? selected.slice(0, limit) : [];
 }

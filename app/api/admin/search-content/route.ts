@@ -14,7 +14,7 @@ export async function GET(req: NextRequest) {
   if (type === 'movie') {
     const { data, error } = await supabase
       .from('movies')
-      .select('id, title')
+      .select('id, title, release_date')
       .ilike('title', `%${q}%`)
       .order('title')
       .limit(8);
@@ -26,14 +26,14 @@ export async function GET(req: NextRequest) {
   if (type === 'show') {
     const { data, error } = await supabase
       .from('shows')
-      .select('id, title')
+      .select('id, title, first_air_date')
       .ilike('title', `%${q}%`)
       .order('title')
       .limit(8);
 
     if (error) return NextResponse.json({ results: [] });
     // Normalise to `name` field so callers don't need to change
-    return NextResponse.json({ results: (data ?? []).map(s => ({ id: s.id, name: s.title })) });
+    return NextResponse.json({ results: (data ?? []).map(s => ({ id: s.id, name: s.title, release_date: s.first_air_date })) });
   }
 
   return NextResponse.json({ results: [] });

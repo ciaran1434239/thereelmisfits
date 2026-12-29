@@ -1,0 +1,200 @@
+'use client';
+
+import { useState } from 'react';
+import { ArrowUpRight, CheckCircle2, CircleAlert, ClipboardCheck, Download, RefreshCw, ShieldCheck } from 'lucide-react';
+
+export type Creator = {
+  id: string;
+  name: string;
+  handle: string;
+  avatar_url: string | null;
+  youtube_channel_id: string;
+  content_types: string[] | null;
+};
+export type Quality = 'all' | 'pending' | 'needs_review' | 'legacy' | 'verified';
+export type ReviewSummary = { pending: number; withheld: number; legacy: number; verified: number };
+export type OpenLibrary = (quality: Quality, id?: string) => void;
+
+export async function api<T = any>(url: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(url, { cache: 'no-store', ...init });
+  const result = await response.json();
+  if (!response.ok || result?.success === false) throw new Error(result?.error || 'Request failed. Please try again.');
+  return result;
+}
+export function jsonBody(value: unknown): RequestInit {
+  return { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(value) };
+}
+export function verdictText(value: boolean | null | undefined) {
+  return value === true ? 'Recommends' : value === false ? 'Skips it' : 'No clear verdict';
+}
+export const qualityTitles: Record<Quality, string> = {
+  all: 'All reviews', pending: 'Awaiting verification', needs_review: 'Withheld', legacy: 'Legacy, not audited', verified: 'Verified',
+};
+export function humanReason(reason?: string) {
+  const names: Record<string, string> = {
+    verified: 'Evidence checks passed',
+    stored_target_mismatch: 'The original video appears to review a different production',
+    catalogue_match_unconfirmed: 'The exact film or series could not be confirmed',
+    wrong_creator: 'The source channel does not match the stored critic',
+    transcript_missing_unusable_or_too_long: 'A complete usable transcript was unavailable',
+    thumbnail_unavailable: 'The video thumbnail was unavailable',
+    video_metadata_unavailable: 'YouTube source information was unavailable',
+    extraction_unavailable: 'AI extraction did not complete',
+    human_withheld: 'Withheld manually; original verdict preserved',
+    human_dismissed: 'Previously dismissed by an administrator',
+    reclassified_verify_verdict_before_publishing: 'Target corrected; check the original verdict before publishing',
+    reassigned_verify_verdict_before_publishing: 'Target corrected; check the original verdict before publishing',
+    not_review: 'Not a full-title review',
+    mixed_or_unclear_verdict: 'The overall recommendation is unclear',
+  };
+  return reason ? names[reason] ?? reason.replaceAll('_', ' ') : 'Needs human review';
+}
+
+type Report = {
+  id: string; videoId?: string; title: string; reason: string;
+  oldTarget?: { type?: string; id?: number };
+  oldRecommend?: boolean | null; oldSnippet?: string | null; oldScore?: number | null;
+  candidate?: { title?: string; medium?: string; id?: number; season?: number | null };
+  proposedRecommend?: boolean | null; proposedSnippet?: string | null; verdictEvidence?: string;
+  changed?: boolean;
+};
+export type EngineResult = {
+  success?: boolean; audit?: boolean; processed?: number; enriched?: number; held?: number; noContent?: number; failed?: number;
+  added?: number; existing?: number; skipped?: number; needsReview?: number; timedOut?: boolean;
+  reports?: Report[]; nextCursor?: string | null; issues?: { videoId: string; reason: string }[];
+};
+type Task = 'import' | 'verify' | 'audit';
+
+export function AuditReport({ report: r, onOpen, showOpen = true }: { report: Report; onOpen?: OpenLibrary; showOpen?: boolean }) {
+  const passed = r.reason === 'verified';
+  return <article className="rd-report">
+    <div className="rd-report-top">
+      <span className={'rd-badge ' + (passed ? 'good' : 'warn')}>{passed ? r.changed ? 'Proposed change' : 'Evidence passed' : 'Check needed'}</span>
+      {r.videoId && <a className="rd-link" href={'https://www.youtube.com/watch?v=' + encodeURIComponent(r.videoId)} target="_blank" rel="noreferrer">Watch source <ArrowUpRight size={14}/></a>}
+    </div>
+    <h4>{r.title}</h4>
+    <p>{humanReason(r.reason)}</p>
+    {r.candidate && <p className="rd-muted">Suggested match: <strong>{r.candidate.title}</strong> · {r.candidate.medium === 'tv' ? 'TV' : r.candidate.medium}{r.candidate.season ? ' · Season '+r.candidate.season : ''} {r.candidate.id ? ' · ID '+r.candidate.id : ''}</p>}
+    {passed && <div className="rd-compare">
+      <div><small>Currently stored</small><strong>{verdictText(r.oldRecommend)}</strong><p>{r.oldSnippet ? '“'+r.oldSnippet+'”' : 'No quote'}</p></div>
+      <div><small>New engine proposes</small><strong>{verdictText(r.proposedRecommend)}</strong><p>{r.proposedSnippet ? '“'+r.proposedSnippet+'”' : 'No supported quote'}</p></div>
+    </div>}
+    {!passed && r.oldSnippet && <p className="rd-muted">Stored quote: “{r.oldSnippet}”</p>}
+    {r.verdictEvidence && <p className="rd-evidence">Transcript evidence: “{r.verdictEvidence}”</p>}
+    {showOpen && onOpen && <button className="rd-button quiet" onClick={()=>onOpen('all',r.id)}>Inspect stored review</button>}
+  </article>;
+}
+
+export function ReviewDesk({ creators, summary, summaryError, onRefresh, openLibrary }: {
+  creators: Creator[]; summary: ReviewSummary | null; summaryError: string; onRefresh: ()=>void; openLibrary: OpenLibrary;
+}) {
+  const [channel,setChannel] = useState('');
+  const [period,setPeriod] = useState('24');
+  const [busy,setBusy] = useState<Task|null>(null);
+  const [results,setResults] = useState<Partial<Record<Task,EngineResult>>>({});
+  const [errors,setErrors] = useState<Partial<Record<Task,string>>>({});
+  const [cursors,setCursors] = useState<Record<'verify'|'audit',string|null>>({verify:null,audit:null});
+  const [auditOpen,setAuditOpen] = useState(false);
+
+  async function run(task: Task) {
+    if (busy) return;
+    if (task === 'audit' && !confirm('Audit up to 10 existing reviews against the new AI engine? This uses API credits but does not change any reviews.')) return;
+    setBusy(task); setErrors(e=>({...e,[task]:undefined}));
+    try {
+      const q = new URLSearchParams();
+      let url: string;
+      if (task === 'import') {
+        if (period !== 'recent') q.set('since',period);
+        if (channel) q.set('creator',channel);
+        url='/api/deep-sync?'+q;
+      } else {
+        q.set('limit','10');
+        if (task === 'audit') {q.set('audit','true');q.set('scope','legacy');}
+        if (channel) q.set('creator_id',channel);
+        if (cursors[task]) q.set('cursor',cursors[task]!);
+        url='/api/backfill?'+q;
+      }
+      const result = await api<EngineResult>(url);
+      setResults(r=>({...r,[task]:result}));
+      if (task !== 'import') setCursors(c=>({...c,[task]:result.nextCursor??null}));
+      onRefresh();
+    } catch (e) {setErrors(r=>({...r,[task]:e instanceof Error ? e.message : 'Request failed'}));}
+    finally {setBusy(null);}
+  }
+  function changeChannel(value: string) {
+    setChannel(value); setResults({}); setErrors({}); setCursors({verify:null,audit:null});
+  }
+  const stat = (label:string,value:number|undefined,quality:Quality,description:string,tone:string) =>
+    <button className={'rd-stat '+tone} onClick={()=>openLibrary(quality)}>
+      <span>{label}</span><strong>{value == null ? '—' : value.toLocaleString('en-IE')}</strong><small>{description} <ArrowUpRight size={13}/></small>
+    </button>;
+  function outcome(task:Task) {
+    const r=results[task], error=errors[task];
+    return <>{error && <p className="rd-error" role="alert">{error}</p>}
+      {busy===task && <p className="rd-progress" role="status"><RefreshCw size={15} className="rd-spin"/> Working through the batch. This can take a few minutes; leave this page open.</p>}
+      {r && <div className="rd-outcome" aria-live="polite">
+        {task==='import' ? <>
+          <strong>{r.added??0} new reviews queued</strong>
+          <p>{r.existing??0} already imported · {r.skipped??0} skipped · {r.needsReview??0} uncertain candidates not imported.</p>
+          {r.timedOut && <p className="rd-warning">Reached the time limit. Run again to continue; duplicate videos are skipped.</p>}
+          {!!r.issues?.length && <details><summary>Uncertain candidates ({r.issues.length})</summary><ul className="rd-issues">{r.issues.map((i,n)=><li key={n}><a target="_blank" rel="noreferrer" href={'https://www.youtube.com/watch?v='+encodeURIComponent(i.videoId)}>{i.videoId}</a> — {humanReason(i.reason)}</li>)}</ul></details>}
+        </> : <>
+          <strong>{r.processed??0} reviews checked</strong>
+          <p>{r.enriched??0} {task==='audit'?'passed evidence checks':'verified and published'} · {r.held??0} {task==='audit'?'questionable':'withheld'} · {r.noContent??0} missing evidence · {r.failed??0} failed.</p>
+          {task==='audit' && <p>No existing data was changed. Compare each proposal with the original video before making corrections.</p>}
+          {r.nextCursor ? <p>More reviews remain in this pass. Click the button again to continue.</p> : <p>End of this pass. A new pass starts from the beginning.</p>}
+          {!!r.reports?.length && <details open={task==='audit'}><summary>Review-by-review results ({r.reports.length})</summary><div className="rd-reports">{r.reports.map((report,i)=><AuditReport key={report.id+'-'+i} report={report} onOpen={openLibrary}/>)}</div></details>}
+        </>}
+      </div>}
+    </>;
+  }
+  return <div className="rd-stack">
+    <div className="rd-section-head"><div><h2>Review desk</h2><p>Bring in new videos, check the evidence, then resolve anything the engine couldn't verify.</p></div><button className="rd-button quiet" onClick={onRefresh} disabled={!!busy}><RefreshCw size={15}/> Refresh counts</button></div>
+    {summaryError && <p className="rd-error" role="alert">{summaryError}</p>}
+    <div className="rd-stats">
+      {stat('Awaiting verification',summary?.pending,'pending','New or unscored','')}
+      {stat('Withheld',summary?.withheld,'needs_review','Not included in scores','warning')}
+      {stat('Legacy to audit',summary?.legacy,'legacy','Older automatic verdicts','')}
+      {stat('Verified',summary?.verified,'verified','Evidence checked or confirmed','positive')}
+    </div>
+    <div className="rd-taskbar">
+      <label htmlFor="rd-channel">Work on</label>
+      <select id="rd-channel" value={channel} disabled={!!busy} onChange={e=>changeChannel(e.target.value)}>
+        <option value="">All critic channels</option>{creators.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}
+      </select>
+      <span className="rd-muted">Applies to import, verification and audit.</span>
+    </div>
+    <section className="rd-task">
+      <span className="rd-step"><Download size={23}/></span>
+      <div className="rd-task-content">
+        <h3>1. Import new reviews</h3><p>Find recent YouTube uploads and match them to the right movie or series. New matches start unscored.</p>
+        <div className="rd-actions"><select aria-label="Upload date range" value={period} disabled={!!busy} onChange={e=>setPeriod(e.target.value)}><option value="24">Last 24 hours</option><option value="120">Last 5 days</option><option value="recent">Recent uploads (up to 200/channel)</option></select>
+          <button className="rd-button primary" disabled={!!busy} onClick={()=>run('import')}>{busy==='import'?'Importing…':'Find new reviews'}</button></div>
+        {outcome('import')}
+      </div>
+    </section>
+    <section className="rd-task">
+      <span className="rd-step"><ShieldCheck size={23}/></span>
+      <div className="rd-task-content"><h3>2. Verify new reviews</h3><p>Read full transcripts and check the verdict twice. Publish only supported recommendations and quotations. Existing scored reviews are never overwritten here.</p>
+        <div className="rd-actions"><button className="rd-button primary" disabled={!!busy} onClick={()=>run('verify')}>{busy==='verify'?'Verifying…':cursors.verify?'Verify next batch':'Verify 10 reviews'}</button>
+          {cursors.verify && <button className="rd-button quiet" disabled={!!busy} onClick={()=>setCursors(c=>({...c,verify:null}))}>Restart pass</button>}
+          <button className="rd-link" onClick={()=>openLibrary('pending')}>View pending queue <ArrowUpRight size={14}/></button></div>
+        {outcome('verify')}
+      </div>
+    </section>
+    <section className="rd-task">
+      <span className="rd-step warn"><CircleAlert size={23}/></span>
+      <div className="rd-task-content"><h3>3. Resolve withheld reviews</h3><p>Watch the original video when identity or verdict is uncertain. Correct the match, confirm a verdict or leave it hidden. No need to delete its history.</p>
+        <button className="rd-button" onClick={()=>openLibrary('needs_review')}>Open withheld queue{summary?.withheld!=null?' ('+summary.withheld+')':''}</button></div>
+    </section>
+    <section className="rd-audit">
+      <div className="rd-section-head"><div><div className="rd-inline"><ClipboardCheck size={21}/><h3>Audit older reviews</h3></div><p>Check existing automatic verdicts and quotes without modifying them. Useful for testing the AI and spotting errors like the Harry Potter mismatch.</p></div>
+        <button className="rd-button quiet" aria-expanded={auditOpen} onClick={()=>setAuditOpen(!auditOpen)}>{auditOpen?'Close audit':'Open audit'}</button>
+      </div>
+      {auditOpen && <div><p className="rd-callout"><CheckCircle2 size={17}/> Read-only · up to 10 existing reviews per batch · uses OpenAI credits. The current model is GPT-4o mini.</p><div className="rd-actions">
+        <button className="rd-button" disabled={!!busy} onClick={()=>run('audit')}>{busy==='audit'?'Auditing…':cursors.audit?'Audit next batch':'Audit 10 older reviews'}</button>
+        {cursors.audit && <button className="rd-button quiet" disabled={!!busy} onClick={()=>setCursors(c=>({...c,audit:null}))}>Restart pass</button>}
+      </div>{outcome('audit')}</div>}
+    </section>
+  </div>;
+}

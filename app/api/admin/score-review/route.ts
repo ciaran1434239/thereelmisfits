@@ -17,7 +17,7 @@ export async function POST(req: NextRequest) {
   const { data: row, error: readError } = await supabase
     .from("reviews")
     .select(
-      "id,recommend,quality_status,movie_id,show_id,game_id,season_number,score,snippet",
+      "id,recommend,quality_status,movie_id,show_id,game_id,season_number,score,snippet,quality_audit",
     )
     .eq("id", id)
     .maybeSingle();
@@ -32,18 +32,23 @@ export async function POST(req: NextRequest) {
   const { data, error } = await supabase
     .from("reviews")
     .update({
-      recommend,
+      ...(recommend === null ? {} : { recommend }),
       is_manual_override: true,
       quality_status: nextStatus,
       quality_audit: {
         engine: "manual",
+        previousStatus: row.quality_status,
+        priorEvidence: row.quality_audit ?? null,
+        previousVerdict: row.recommend,
+        previousScore: row.score,
+        previousSnippet: row.snippet,
         checkedAt: new Date().toISOString(),
         reason:
           recommend === null
-            ? "human_dismissed"
+            ? "human_withheld"
             : "human_confirmed_title_and_verdict",
       },
-      ...(same && row.quality_status === "verified"
+      ...(recommend === null || (same && row.quality_status === "verified")
         ? {}
         : { snippet: null, score: 0 }),
     })

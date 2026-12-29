@@ -10,12 +10,12 @@ import { getHomeCharts, takes } from '@/lib/data/critics-home';
 import {
   headline,
   videoId,
-  hiddenGems,
   deadOnUpload,
   type Film,
 } from '@/lib/data/home-rules';
 import {
   homeArtwork,
+  selectHiddenGems,
   watchSelection,
   visitorRegion,
   comingSoon,
@@ -278,7 +278,7 @@ export default async function HomePage({
   const used = new Set([...featured, ...best.map(f => f.id), ...reviews.map((r) => r.movieId)]);
   const dead = deadOnUpload(films, used);
   dead.forEach(f => used.add(f.id));
-  const gems = hiddenGems(films, used);
+  const gems = await selectHiddenGems(films, used);
   gems.forEach(f => used.add(f.id));
   const watchList = await watchSelection(
     picks.filter((f) => !used.has(f.id)),
@@ -439,7 +439,7 @@ export default async function HomePage({
         {!!gems.length && (
           <section className="hidden-gems">
             <div className="section-heading"><h2>Hidden <em>gems</em></h2></div>
-            <p className="shelf-note">80%+ recommended · 5–10 scored reviews, all time</p>
+            <p className="shelf-note">80%+ recommended · 5–10 scored reviews · Low audience reach on TMDB</p>
             <div className="film-grid">{gems.map(f => <FilmCard key={f.id} film={f} />)}</div>
           </section>
         )}

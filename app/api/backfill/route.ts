@@ -56,6 +56,10 @@ export async function GET(req: NextRequest) {
     query = query
       .is("recommend", null)
       .in("quality_status", ["legacy", "pending"]);
+  if (audit && params.get("scope") === "legacy" && !id) {
+    query = query.in("quality_status", ["legacy"]);
+    query = query.filter("recommend", "not.is", null);
+  }
   if (creatorId) query = query.eq("creator_id", creatorId);
   if (id) query = query.eq("id", id);
   if (cursor) query = query.gt("id", cursor);
@@ -96,6 +100,8 @@ export async function GET(req: NextRequest) {
         reason,
         oldTarget: { type: oldType, id: oldId },
         oldRecommend: row.recommend,
+        oldSnippet: row.snippet,
+        oldScore: row.score,
         ...extra,
       });
     async function hold(reason: string, transcript?: string) {
@@ -223,6 +229,7 @@ export async function GET(req: NextRequest) {
       proposedRecommend: result.recommend,
       proposedScore: result.score,
       proposedSnippet: result.snippet,
+      verdictEvidence: result.verdictEvidence,
       changed:
         result.recommend !== row.recommend || result.snippet !== row.snippet,
     });
