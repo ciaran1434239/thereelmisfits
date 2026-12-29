@@ -10,6 +10,10 @@ const isLight = (path: string) => path === '/' || path.startsWith('/movie/');
 
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname() ?? '/';
+  // Admin has its own control-room navigation and a link back to the public site.
+  if (pathname === '/admin' || pathname.startsWith('/admin/')) {
+    return <main role="main">{children}</main>;
+  }
   const light = isLight(pathname);
   const bg = pathname === '/' ? '#F8F5EE' : light ? '#FFFFFF' : '#181818';
 

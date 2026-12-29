@@ -53,7 +53,7 @@ export function ReviewLibrary({creators,initialQuality,initialId,onChanged,onAdd
     {quality==='needs_review' && <p className="rd-callout">These reviews are excluded from public scores. The stored verdict and quote are historical, not published.</p>}
     {quality==='legacy' && <p className="rd-callout">These older automatic verdicts have not passed the new evidence checks yet.</p>}
     {error && <p className="rd-error" role="alert">{error}</p>}
-    <div className="rd-list-header"><strong>{loading?'Loading reviews…':total.toLocaleString('en-IE')+' reviews'}</strong><button className="rd-button quiet" onClick={refresh}>Refresh</button></div>
+    <div className="rd-list-header"><strong>{loading?'Loading reviews…':total.toLocaleString('en-IE')+(total===1?' review':' reviews')}</strong><button className="rd-button quiet" onClick={refresh}>Refresh</button></div>
     {!loading && !rows.length && !error && <p className="rd-empty">No reviews match these filters.</p>}
     <div className="rd-library">
       {!loading && rows.map(r=><ReviewRow key={r.id} review={r} expanded={expanded===r.id} toggle={()=>setExpanded(expanded===r.id?'':r.id)} refresh={refresh}/>)}
@@ -95,7 +95,7 @@ function ReviewRow({review:r,expanded,toggle,refresh}:{review:Review;expanded:bo
   }
   return <article className="rd-review">
     <div className="rd-review-summary">
-      <a className="rd-thumb" href={'https://www.youtube.com/watch?v='+encodeURIComponent(r.youtube_video_id)} target="_blank" rel="noreferrer"><img loading="lazy" src={'https://i.ytimg.com/vi/'+encodeURIComponent(r.youtube_video_id)+'/mqdefault.jpg'} alt="Source video thumbnail"/></a>
+      <a className="rd-thumb" href={'https://www.youtube.com/watch?v='+encodeURIComponent(r.youtube_video_id)} target="_blank" rel="noreferrer" aria-label="Watch source video"><span>Watch source</span><img loading="lazy" src={'https://i.ytimg.com/vi/'+encodeURIComponent(r.youtube_video_id)+'/mqdefault.jpg'} alt="" onError={e=>{e.currentTarget.style.display="none"}}/></a>
       <div className="rd-review-main"><div className="rd-review-title">{r.title}</div><div className="rd-muted">{r.creators?.name??'Unknown critic'} · {r.posted_at?new Date(r.posted_at).toLocaleDateString('en-IE'):''}</div><div className="rd-matched"><span>Matched to:</span> {matched?.title??'No title'} {year&&'('+year+')'} · {medium}{r.season_number?' · Season '+r.season_number:''}</div></div>
       <div className="rd-review-state"><span className={'rd-badge '+statusTone}>{qualityTitles[status]??status}</span><span className={r.recommend===true?'rd-positive':r.recommend===false?'rd-negative':'rd-muted'}>{r.recommend!==null?verdictText(r.recommend):'Unscored'}{status==='needs_review'&&r.recommend!==null?' (stored)':''}</span></div>
       <button className="rd-button quiet" aria-expanded={expanded} onClick={toggle}>{expanded?'Close':'Inspect'}</button>
