@@ -1,254 +1,303 @@
-import { pickBestByRelease, hasTvEvidence } from '@/lib/sync-helpers';
-import { NextRequest, NextResponse } from 'next/server';
-import { supabase } from '@/lib/supabase';
-import { pickSnippet, extractSeason, isAvailableForReview } from '@/lib/sync-helpers';
+import { NextRequest, NextResponse } from "next/server";
+import { supabase } from "@/lib/supabase";
+import { classifyMetadata } from "@/lib/reviews/model";
+import { fetchVideoSource } from "@/lib/reviews/source";
+import { resolveTarget } from "@/lib/reviews/resolve";
+import {
+  identityIssue,
+  episodeCue,
+  televisionCue,
+  multipleReviewCue,
+} from "@/lib/reviews/policy";
+import { extractSeason } from "@/lib/sync-helpers";
 
-export const dynamic = 'force-dynamic';
-
-// ── Helpers (duplicated from deep-sync for self-containment) ──────────────────
-
-function extractVideoId(input: string): string | null {
-  const trimmed = input.trim();
-  // Already a bare ID (11 chars, alphanumeric + - _)
-  if (/^[A-Za-z0-9_-]{11}$/.test(trimmed)) return trimmed;
-  // YouTube URL formats
-  const match =
-    trimmed.match(/[?&]v=([A-Za-z0-9_-]{11})/) ??
-    trimmed.match(/youtu\.be\/([A-Za-z0-9_-]{11})/) ??
-    trimmed.match(/embed\/([A-Za-z0-9_-]{11})/);
-  return match?.[1] ?? null;
+export const dynamic = "force-dynamic";
+function videoIdFrom(input: string) {
+  return /^[\w-]{11}$/.test(input.trim())
+    ? input.trim()
+    : (input
+        .match(/[?&]v=([\w-]{11})|youtu\.be\/([\w-]{11})|embed\/([\w-]{11})/)
+        ?.slice(1)
+        .find(Boolean) ?? null);
 }
-
-async function fetchVideoInfo(videoId: string, ytKey: string) {
-  const url = `https://www.googleapis.com/youtube/v3/videos?key=${ytKey}&id=${videoId}&part=snippet`;
-  const res = await fetch(url, { cache: 'no-store' });
-  if (!res.ok) return null;
-  const data = await res.json();
-  return data.items?.[0]?.snippet ?? null;
-}
-
-interface Classification {
-  isReview: boolean;
-  contentTitle: string | null;
-  contentType: 'movie' | 'tv' | null;
-}
-
-const EXPLICIT_REVIEW_RE = /\bREVIEW\b/i;
-const REVIEW_BOMB_RE = /review.?bomb/i;
-
-async function classifyVideo(title: string, description: string, openaiKey: string): Promise<Classification> {
-  const isExplicitReview = EXPLICIT_REVIEW_RE.test(title) && !REVIEW_BOMB_RE.test(title);
-  try {
-    const res = await fetch('https://api.openai.com/v1/chat/completions', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${openaiKey}` },
-      body: JSON.stringify({
-        model: 'gpt-4o-mini',
-        temperature: 0,
-        response_format: { type: 'json_object' },
-        messages: [
-          {
-            role: 'system',
-            content: isExplicitReview
-              ? `This YouTube video is a review. Extract the film or TV show being reviewed.
-Return the clean official title only — strip "REVIEW", channel names, and opinion text.
-Return ONLY valid JSON: {"isReview": true, "contentTitle": string, "contentType": "movie" | "tv"}`
-              : `You classify YouTube videos for a film/TV review aggregator.
-IS IT A REVIEW? The creator watched a specific film/TV show and gives their personal verdict on its quality.
-YES — a review: "[Title] is Awful/Brilliant", "[Title] Completely Disappointed Me", etc.
-NO: "Review Bombed/Bombing", franchise commentary, studio news, "Why X Failed/Flopped", box office results, trailer reactions.
-Return ONLY valid JSON: {"isReview": boolean, "contentTitle": string | null, "contentType": "movie" | "tv" | null}`,
-          },
-          {
-            role: 'user',
-            content: `Title: "${title}"\nDescription: "${description.slice(0, 600)}"`,
-          },
-        ],
-      }),
-    });
-    const data = await res.json();
-    const text = data.choices?.[0]?.message?.content;
-    if (!text) return { isReview: false, contentTitle: null, contentType: null };
-    return JSON.parse(text);
-  } catch {
-    return { isReview: false, contentTitle: null, contentType: null };
-  }
-}
-
-async function findOnTmdb(title: string, type: 'movie' | 'tv', tmdbKey: string, videoTitle: string, publishedAt: string) {
-  const endpoint = type === 'movie' ? 'search/movie' : 'search/tv';
-  const search = async (q: string) => {
-    const res = await fetch(
-      `https://api.themoviedb.org/3/${endpoint}?api_key=${tmdbKey}&query=${encodeURIComponent(q)}&language=en-US`,
-      { next: { revalidate: 86400 } },
-    );
-    if (!res.ok) return null;
-    return pickBestByRelease((await res.json()).results ?? [], videoTitle, publishedAt, q);
-  };
-  const result = await search(title);
-  if (result) return result;
-  const stripped = type === 'tv' ? title.replace(/\s+season\s+\d+$/i, '').trim() : title;
-  if (stripped && stripped !== title) return search(stripped);
-  return null;
-}
-
-// ── GET /api/admin/add-review?videoId=XXX ─────────────────────────────────────
-// Classifies a video and returns what it would insert (preview/dry-run)
-
 export async function GET(req: NextRequest) {
-  const YT_KEY = process.env.YOUTUBE_API_KEY!;
-  const OPENAI_KEY = process.env.OPENAI_API_KEY!;
-  const TMDB_KEY = process.env.TMDB_API_KEY!;
-
-  const url = new URL(req.url);
-  const raw = url.searchParams.get('videoId') ?? '';
-  const videoId = extractVideoId(raw);
-
-  if (!videoId) {
-    return NextResponse.json({ success: false, error: 'Invalid YouTube URL or video ID' }, { status: 400 });
-  }
-
-  // Check if already in DB
-  const { data: existing } = await supabase
-    .from('reviews')
-    .select('id')
-    .eq('youtube_video_id', videoId)
+  const videoId = videoIdFrom(req.nextUrl.searchParams.get("videoId") ?? "");
+  if (!videoId)
+    return NextResponse.json(
+      { success: false, error: "Invalid YouTube video ID" },
+      { status: 400 },
+    );
+  const prior = await supabase
+    .from("reviews")
+    .select("id")
+    .eq("youtube_video_id", videoId)
     .limit(1);
-  if (existing?.length) {
-    return NextResponse.json({ success: false, error: 'This video is already in the database' }, { status: 409 });
-  }
-
-  // Fetch video info
-  const snippet = await fetchVideoInfo(videoId, YT_KEY);
-  if (!snippet) {
-    return NextResponse.json({ success: false, error: 'Video not found or YouTube API error' }, { status: 404 });
-  }
-
-  const title: string = snippet.title;
-  const description: string = snippet.description ?? '';
-  const publishedAt: string = snippet.publishedAt;
-
-  // Classify
-  const classification = await classifyVideo(title, description, OPENAI_KEY);
-
-  let tmdbMatch: any = null;
-  if (classification.isReview && classification.contentTitle && classification.contentType) {
-    if (classification.contentType !== 'movie' || !hasTvEvidence(title + " " + description.slice(0,600))) {
-      tmdbMatch = await findOnTmdb(classification.contentTitle, classification.contentType, TMDB_KEY, title, publishedAt);
-    }
-  }
-
+  if (prior.error)
+    return NextResponse.json(
+      { success: false, error: "Could not check the review database" },
+      { status: 500 },
+    );
+  if (prior.data?.length)
+    return NextResponse.json(
+      {
+        success: false,
+        error: "This video already exists; inspect it in Reviews",
+      },
+      { status: 409 },
+    );
+  const source = await fetchVideoSource(
+    videoId,
+    process.env.YOUTUBE_API_KEY ?? "",
+  );
+  if (!source)
+    return NextResponse.json(
+      { success: false, error: "YouTube metadata unavailable" },
+      { status: 404 },
+    );
+  const classification = source.thumbnailUrl
+    ? await classifyMetadata(source, process.env.OPENAI_API_KEY ?? "")
+    : null;
+  const issue = classification
+    ? identityIssue(classification, source)
+    : "classification_unavailable";
+  const match =
+    classification && !issue
+      ? await resolveTarget(
+          classification,
+          source,
+          process.env.TMDB_API_KEY ?? "",
+        )
+      : null;
   return NextResponse.json({
     success: true,
     videoId,
-    title,
-    publishedAt,
-    classification,
-    tmdbMatch: tmdbMatch
-      ? {
-          id: tmdbMatch.id,
-          title: tmdbMatch.title ?? tmdbMatch.name,
-          type: classification.contentType,
-          backdrop_path: tmdbMatch.backdrop_path,
-          poster_path: tmdbMatch.poster_path,
-          release_date: tmdbMatch.release_date ?? tmdbMatch.first_air_date,
-          unreleased: !isAvailableForReview(tmdbMatch.release_date ?? tmdbMatch.first_air_date),
-        }
-      : null,
-    snippet: pickSnippet(description),
+    title: source.title,
+    publishedAt: source.publishedAt,
+    channelId: source.channelId,
+    classification: {
+      isReview: !!classification && classification.status === "review",
+      contentTitle: classification?.title ?? null,
+      contentType: classification?.medium ?? null,
+      scope: classification?.scope ?? null,
+      thumbnailText: classification?.thumbnailText ?? null,
+      issue: issue ?? (!match ? "catalogue_match_unconfirmed" : null),
+    },
+    tmdbMatch:
+      match && match.medium !== "game"
+        ? {
+            id: match.id,
+            title: match.title,
+            type: match.medium,
+            release_date: match.releaseDate,
+            backdrop_path: match.backdrop_path,
+            poster_path: match.poster_path,
+          }
+        : null,
+    snippet: null,
   });
 }
 
-// ── POST /api/admin/add-review ────────────────────────────────────────────────
-// Inserts the review after user confirmation
-
 export async function POST(req: NextRequest) {
-  const TMDB_KEY = process.env.TMDB_API_KEY!;
-  const YT_KEY = process.env.YOUTUBE_API_KEY!;
-
-  const {
+  const { videoId, creatorId, tmdbId, tmdbType, recommend, confirmIdentity } =
+    await req.json();
+  if (
+    typeof videoId !== "string" ||
+    !/^[\w-]{11}$/.test(videoId) ||
+    !creatorId ||
+    !Number.isInteger(tmdbId) ||
+    tmdbId <= 0 ||
+    !["movie", "tv"].includes(tmdbType) ||
+    ![true, false, null].includes(recommend) ||
+    confirmIdentity !== true
+  )
+    return NextResponse.json(
+      {
+        success: false,
+        error:
+          "Confirm the exact title, medium, release version and overall verdict first.",
+      },
+      { status: 400 },
+    );
+  const source = await fetchVideoSource(
     videoId,
-    creatorId,
-    tmdbId,
-    tmdbType,
-    recommend,
-    publishedAt,
-    title,
-    snippet,
-    force,
-  } = await req.json();
-
-  if (!videoId || !creatorId || !tmdbId || !tmdbType) {
-    return NextResponse.json({ success: false, error: 'Missing required fields' }, { status: 400 });
-  }
-
-  // Double-check not already in DB
-  const { data: existing } = await supabase
-    .from('reviews')
-    .select('id')
-    .eq('youtube_video_id', videoId)
-    .limit(1);
-  if (existing?.length) {
-    return NextResponse.json({ success: false, error: 'Already exists in database' }, { status: 409 });
-  }
-
-  // Fetch TMDB details to ensure movie/show row exists
-  const tmdbRes = await fetch(
-    `https://api.themoviedb.org/3/${tmdbType === 'movie' ? 'movie' : 'tv'}/${tmdbId}?api_key=${TMDB_KEY}`,
-    { next: { revalidate: 86400 } },
+    process.env.YOUTUBE_API_KEY ?? "",
   );
-  const tmdbDetails = tmdbRes.ok ? await tmdbRes.json() : null;
-  if (!tmdbDetails) {
-    return NextResponse.json({ success: false, error: 'Could not fetch TMDB details' }, { status: 500 });
-  }
-
-  // Block unreleased content unless explicitly forced by admin
-  const releaseDate = tmdbDetails.release_date ?? tmdbDetails.first_air_date ?? null;
-  if (!isAvailableForReview(releaseDate) && !force) {
-    return NextResponse.json({
-      success: false,
-      error: `"${tmdbDetails.title ?? tmdbDetails.name}" hasn't been released yet (${releaseDate}). Add ?force=true to override.`,
-      unreleased: true,
-    }, { status: 422 });
-  }
-
-  let reviewPayload: Record<string, any> = {
-    creator_id: creatorId,
-    youtube_video_id: videoId,
+  if (!source)
+    return NextResponse.json(
+      { success: false, error: "Could not verify original video metadata" },
+      { status: 422 },
+    );
+  const { data: creator, error: creatorError } = await supabase
+    .from("creators")
+    .select("youtube_channel_id")
+    .eq("id", creatorId)
+    .maybeSingle();
+  if (
+    creatorError ||
+    !creator ||
+    creator.youtube_channel_id !== source.channelId
+  )
+    return NextResponse.json(
+      {
+        success: false,
+        error: "Selected critic does not own this YouTube video",
+      },
+      { status: 422 },
+    );
+  if (
+    multipleReviewCue(source.title) ||
+    (tmdbType === "movie" && televisionCue(source.title)) ||
+    (tmdbType === "tv" && episodeCue(source.title))
+  )
+    return NextResponse.json(
+      {
+        success: false,
+        error:
+          "The video appears to review an episode or multiple titles; it cannot safely contribute a film/season verdict.",
+      },
+      { status: 422 },
+    );
+  const classification = source.thumbnailUrl
+    ? await classifyMetadata(source, process.env.OPENAI_API_KEY ?? "")
+    : null;
+  if (
+    classification &&
+    (classification.scope === "episode" ||
+      classification.scope === "multiple" ||
+      (tmdbType === "movie" &&
+        televisionCue(classification.thumbnailText ?? "")))
+  )
+    return NextResponse.json(
+      {
+        success: false,
+        error:
+          "The source thumbnail or classification indicates episodes or multiple subjects. No aggregate verdict was saved.",
+      },
+      { status: 422 },
+    );
+  const prior = await supabase
+    .from("reviews")
+    .select("id")
+    .eq("youtube_video_id", videoId)
+    .limit(1);
+  if (prior.error || prior.data?.length)
+    return NextResponse.json(
+      { success: false, error: "Could not confirm a new unique review ID" },
+      { status: 409 },
+    );
+  const key = process.env.TMDB_API_KEY;
+  if (!key)
+    return NextResponse.json(
+      { success: false, error: "TMDB configuration missing" },
+      { status: 503 },
+    );
+  const r = await fetch(
+    `https://api.themoviedb.org/3/${tmdbType}/${tmdbId}?api_key=${encodeURIComponent(key)}`,
+    { next: { revalidate: 86400 }, signal: AbortSignal.timeout(10000) },
+  );
+  const details = r.ok ? await r.json() : null;
+  const release = details?.release_date ?? details?.first_air_date;
+  if (
+    !details ||
+    !release ||
+    !Number.isFinite(Date.parse(release)) ||
+    Date.parse(release) > Date.parse(source.publishedAt) + 14 * 86400000
+  )
+    return NextResponse.json(
+      {
+        success: false,
+        error:
+          "Could not confirm that the selected version was available when reviewed",
+      },
+      { status: 422 },
+    );
+  const year = source.title.match(/\((19\d{2}|20\d{2})\)/);
+  if (year && year[1] !== release.slice(0, 4))
+    return NextResponse.json(
+      {
+        success: false,
+        error: "Release year in video title conflicts with selected version",
+      },
+      { status: 422 },
+    );
+  const title = details.title ?? details.name;
+  const base = {
+    id: tmdbId,
     title,
-    score: 0,
-    recommend: recommend ?? null,
-    snippet: snippet ?? null,
-    posted_at: publishedAt,
-    is_manual_override: true,
+    slug:
+      title
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/(^-|-$)/g, "") +
+      "-" +
+      tmdbId,
+    backdrop_path: details.backdrop_path,
+    poster_path: details.poster_path,
   };
-
-  if (tmdbType === 'movie') {
-    const contentTitle: string = tmdbDetails.title;
-    await supabase.from('movies').upsert({
-      id: tmdbDetails.id,
-      title: contentTitle,
-      backdrop_path: tmdbDetails.backdrop_path,
-      slug: `${contentTitle.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '')}-${tmdbDetails.id}`,
+  const item =
+    tmdbType === "movie"
+      ? await supabase.from("movies").upsert({ ...base, release_date: release })
+      : await supabase
+          .from("shows")
+          .upsert({ ...base, first_air_date: release });
+  if (item.error)
+    return NextResponse.json(
+      { success: false, error: "Content could not be saved" },
+      { status: 500 },
+    );
+  const season = tmdbType === "tv" ? extractSeason(source.title) : null;
+  let duplicates = supabase
+    .from("reviews")
+    .select("id")
+    .eq("creator_id", creatorId);
+  duplicates =
+    tmdbType === "movie"
+      ? duplicates.eq("movie_id", tmdbId)
+      : duplicates.eq("show_id", tmdbId);
+  if (tmdbType === "tv")
+    duplicates =
+      season === null
+        ? duplicates.is("season_number", null)
+        : duplicates.eq("season_number", season);
+  const dup = await duplicates.limit(1);
+  if (dup.error || dup.data?.length)
+    return NextResponse.json(
+      {
+        success: false,
+        error: "This creator already has a review for this title/season",
+      },
+      { status: 409 },
+    );
+  const target =
+    tmdbType === "movie"
+      ? { movie_id: tmdbId }
+      : { show_id: tmdbId, season_number: season };
+  const { error } = await supabase
+    .from("reviews")
+    .insert({
+      ...target,
+      creator_id: creatorId,
+      youtube_video_id: videoId,
+      title: source.title,
+      posted_at: source.publishedAt,
+      score: 0,
+      recommend,
+      snippet: null,
+      is_manual_override: recommend !== null,
+      quality_status: recommend === null ? "pending" : "verified",
+      quality_audit: {
+        engine: "manual",
+        checkedAt: new Date().toISOString(),
+        reason:
+          recommend === null
+            ? "manually_matched_awaiting_transcript"
+            : "human_confirmed_title_and_verdict",
+      },
     });
-    reviewPayload.movie_id = tmdbDetails.id;
-  } else {
-    const contentTitle: string = tmdbDetails.name;
-    await supabase.from('shows').upsert({
-      id: tmdbDetails.id,
-      title: contentTitle,
-      backdrop_path: tmdbDetails.backdrop_path,
-      poster_path: tmdbDetails.poster_path,
-      slug: `${contentTitle.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '')}-${tmdbDetails.id}`,
-    });
-    reviewPayload.show_id = tmdbDetails.id;
-    reviewPayload.season_number = extractSeason(title);
-  }
-
-  const { error } = await supabase.from('reviews').insert(reviewPayload);
-  if (error) {
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
-  }
-
-  return NextResponse.json({ success: true });
+  return NextResponse.json(
+    error
+      ? { success: false, error: "Review could not be saved" }
+      : { success: true },
+    { status: error ? 500 : 200 },
+  );
 }

@@ -60,12 +60,14 @@ function PendingReviewsTab() {
   useEffect(() => { load(); }, []);
 
   async function save(id: string, recommend: boolean | null) {
+    if (!confirm(recommend === null ? 'Dismiss this review from public scoring?' : 'Have you watched the review and confirmed the exact film/show/season and overall verdict?')) return;
     setSaving(id);
-    await fetch('/api/admin/score-review', {
+    const response = await fetch('/api/admin/score-review', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id, recommend }),
+      body: JSON.stringify({ id, recommend, confirmIdentity: true }),
     });
+    if (!response.ok) { setSaving(null); setLoadError((await response.json()).error ?? 'Could not save'); return; }
     setAllReviews(prev => prev.filter(r => r.id !== id));
     setVotes(prev => { const next = { ...prev }; delete next[id]; return next; });
     setSelected(prev => { const next = new Set(prev); next.delete(id); return next; });
@@ -298,6 +300,8 @@ interface AdminReview {
   score: number | null;
   recommend: boolean | null;
   is_manual_override: boolean;
+  quality_status: 'legacy' | 'pending' | 'verified' | 'needs_review';
+  quality_audit: { reason?: string } | null;
   posted_at: string;
   youtube_video_id: string;
   movies: { id: number; title: string } | null;
@@ -323,6 +327,7 @@ function ReviewsTab() {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [bulkDeleting, setBulkDeleting] = useState(false);
   const [creatorFilter, setCreatorFilter] = useState<string>('');
+  const [qualityOnly, setQualityOnly] = useState(false);
   const PAGE = 100;
 
   const [reclassifying, setReclassifying] = useState<string | null>(null);
@@ -333,14 +338,16 @@ function ReviewsTab() {
   const [verdictSaving, setVerdictSaving] = useState<string | null>(null);
 
   async function changeVerdict(id: string, recommend: boolean | null) {
+    if (!confirm(recommend === null ? 'Withhold this review?' : 'Confirm the actual film, TV series/season or game and overall verdict from the source video. Publish this manual verdict?')) return;
     setVerdictSaving(id);
-    await fetch('/api/admin/score-review', {
+    const response = await fetch('/api/admin/score-review', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id, recommend }),
+      body: JSON.stringify({ id, recommend, confirmIdentity: true }),
     });
+    if (!response.ok) { alert((await response.json()).error ?? 'Could not save'); setVerdictSaving(null); return; }
     setReviews(prev => prev.map(r => r.id === id
-      ? { ...r, recommend, is_manual_override: true }
+      ? { ...r, recommend, is_manual_override: true, quality_status: recommend === null ? 'needs_review' : 'verified', snippet: null }
       : r
     ));
     setVerdictSaving(null);
@@ -362,17 +369,19 @@ function ReviewsTab() {
   }
 
   async function reclassify(reviewId: string, target: ContentResult) {
+    if (!confirm('Confirm the exact target. The review will remain withheld until you verify its verdict.')) return;
     setReSaving(true);
     const body = target.type === 'movie'
-      ? { id: reviewId, movie_id: target.id }
-      : { id: reviewId, show_id: target.id };
-    await fetch('/api/admin/reviews', {
+      ? { id: reviewId, movie_id: target.id, confirmIdentity: true }
+      : { id: reviewId, show_id: target.id, confirmIdentity: true };
+    const response = await fetch('/api/admin/reviews', {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
     });
+    if (!response.ok) { alert((await response.json()).error ?? 'Could not reclassify'); setReSaving(false); return; }
     setReviews(prev => prev.map(r => r.id === reviewId
-      ? { ...r,
+      ? { ...r, quality_status: 'needs_review',
           movies: target.type === 'movie' ? { id: target.id, title: target.title } : null,
           shows: target.type === 'show' ? { id: target.id, title: target.title } : null }
       : r
@@ -383,10 +392,11 @@ function ReviewsTab() {
     setReSaving(false);
   }
 
-  async function load(q: string, off: number, creator = creatorFilter) {
+  async function load(q: string, off: number, creator = creatorFilter, quality = qualityOnly) {
     setLoading(true);
     const params = new URLSearchParams({ limit: String(PAGE), offset: String(off) });
     if (q) params.set('search', q);
+    if (quality) params.set('quality', 'needs_review');
     const res = await fetch(`/api/admin/reviews?${params}`);
     const data = await res.json();
     // Apply creator filter client-side (since API doesn't support it yet)
@@ -560,6 +570,12 @@ function ReviewsTab() {
         </div>
       )}
 
+      <div className="mb-3 flex items-center gap-3">
+        <button type="button" className="px-3 py-2 text-xs font-bold border border-[#555] rounded text-white" onClick={()=>{const next=!qualityOnly;setQualityOnly(next);setOffset(0);load(query,0,creatorFilter,next);}}>
+          {qualityOnly ? 'Show all reviews' : 'Show withheld reviews'}
+        </button>
+        {qualityOnly && <span className="text-xs text-amber-400">Excluded from public scoring until confirmed.</span>}
+      </div>
       {/* List */}
       {loading ? (
         <p className="text-sm text-white/40 font-bold py-8 text-center">Loading...</p>
@@ -619,6 +635,8 @@ function ReviewsTab() {
                     </div>
                     <p className="text-sm font-black text-white leading-tight truncate">{review.title}</p>
                     <p className="text-[11px] text-white/40 font-bold mt-0.5">{review.creators?.name}</p>
+                    {review.quality_status === 'needs_review' && <p className="text-xs font-bold text-amber-400 mt-1">Withheld · {review.quality_audit?.reason ?? 'Needs human review'}</p>}
+                    {review.quality_status === 'pending' && <p className="text-xs text-white/60">Awaiting transcript verification</p>}
                     {review.snippet && (
                       <div className="flex items-start gap-2 mt-1">
                         <p className="text-[11px] text-white/50 italic line-clamp-1 flex-1">"{review.snippet}"</p>
@@ -858,6 +876,7 @@ function ManualAddTab({ creators }: { creators: Creator[] }) {
 
   async function addReview() {
     if (!result || !chosenTmdb || !selectedCreatorId) return;
+    if (!confirm('Confirm the original video is a review of this exact title/version (not another film or a TV episode). If you selected a verdict, confirm that it matches what the critic actually said.')) return;
     setAdding(true);
     const res = await fetch('/api/admin/add-review', {
       method: 'POST',
@@ -870,7 +889,7 @@ function ManualAddTab({ creators }: { creators: Creator[] }) {
         recommend,
         publishedAt: result.publishedAt,
         title: result.title,
-        snippet: result.snippet,
+        confirmIdentity: true,
       }),
     });
     const data = await res.json();
@@ -1094,13 +1113,18 @@ function ManualAddTab({ creators }: { creators: Creator[] }) {
 function SyncTab() {
   const [running, setRunning] = useState<string | null>(null);
   const [result, setResult] = useState<string | null>(null);
+  const [queueCursor, setQueueCursor] = useState<string|null>(null);
+  const [auditCursor, setAuditCursor] = useState<string|null>(null);
 
   async function run(label: string, url: string, method = 'GET') {
     setRunning(label);
     setResult(null);
     try {
-      const res = await fetch(url, { method });
+      const cursor = label==='backfill' ? queueCursor : label==='backfillForce' ? auditCursor : null;
+      const res = await fetch(url + (cursor ? (url.includes('?') ? '&' : '?') + 'cursor=' + encodeURIComponent(cursor) : ''), { method });
       const data = await res.json();
+      if(label==='backfill')setQueueCursor(data.nextCursor ?? null);
+      if(label==='backfillForce')setAuditCursor(data.nextCursor ?? null);
       setResult(JSON.stringify(data, null, 2));
     } catch (e: any) {
       setResult(`Error: ${e.message}`);
@@ -1148,7 +1172,7 @@ function SyncTab() {
       <div className="bg-surface border border-[#2A2A2A] rounded-xl p-6 shadow-sm">
         <h2 className="text-sm font-black uppercase tracking-widest text-white mb-1">2 — Backfill Snippets & Verdicts</h2>
         <p className="text-[11px] text-white/40 font-bold mb-5">
-          Reads transcripts for reviews missing a quote or verdict. Run this after syncing.
+          Verifies the actual title and verdict against transcripts. Unclear matches remain withheld. Existing scored reviews are not changed automatically.
         </p>
         <div className="flex flex-wrap gap-3">
           <button
@@ -1156,18 +1180,18 @@ function SyncTab() {
             disabled={busy}
             className="bg-[#E21D1D] text-white text-xs font-black uppercase tracking-widest px-5 py-2.5 rounded-lg hover:bg-red-700 disabled:opacity-50"
           >
-            {running === 'backfill' ? 'Running…' : '⚡ Backfill Snippets'}
+            {running === 'backfill' ? 'Running…' : 'Verify next batch'}
           </button>
           <button
             onClick={() => run('backfillForce', '/api/backfill?force=true')}
             disabled={busy}
             className="bg-[#333] text-white text-xs font-black uppercase tracking-widest px-5 py-2.5 rounded-lg hover:bg-[#444] disabled:opacity-50"
           >
-            {running === 'backfillForce' ? 'Running…' : 'Re-process All'}
+            {running === 'backfillForce' ? 'Running…' : 'Audit next batch (read-only)'}
           </button>
         </div>
         <p className="text-[10px] text-white/25 font-bold mt-3">
-          "Re-process All" re-runs the AI on every review — use this after updating scoring rules.
+          Audit compares existing reviews with the new engine without changing them. Check issues in Reviews → Show withheld reviews.
         </p>
       </div>
 
@@ -1542,9 +1566,9 @@ function ReviewHealthTab({ creators }: { creators: Creator[] }) {
   const actions = [
     {
       key: 'score-new',
-      title: 'Score new reviews',
-      description: 'Classifies the next 200 unscored reviews — most recent first. Each run advances the queue, so you can keep clicking until all reviews are caught up. Safe to run repeatedly.',
-      buttonLabel: 'Next 200',
+      title: 'Verify new reviews',
+      description: 'Verifies a small batch of previously unscored reviews with transcript evidence. Use the Sync & Backfill tab to advance the cursor.',
+      buttonLabel: 'Verify batch',
       buttonClass: 'bg-[#E21D1D] text-white hover:bg-[#c01919]',
       fn: async () => {
         const params = new URLSearchParams({ limit: '200' });
@@ -1555,8 +1579,8 @@ function ReviewHealthTab({ creators }: { creators: Creator[] }) {
     },
     {
       key: 'fix-channel',
-      title: 'Re-classify a channel',
-      description: 'Forces the AI to re-read every review for the selected channel and re-score it. Use this after a prompt fix to correct wrong thumbs up/down across a whole channel.',
+      title: 'Audit a channel (read-only)',
+      description: 'Re-checks a batch of reviews for the selected channel without changing existing scores.',
       buttonLabel: channelFilter ? `Re-run ${channelName}` : 'Select a channel first',
       buttonClass: 'bg-amber-600 text-white hover:bg-amber-700 disabled:opacity-30',
       disabled: !channelFilter,
@@ -1568,7 +1592,7 @@ function ReviewHealthTab({ creators }: { creators: Creator[] }) {
     {
       key: 'fix-snippets',
       title: 'Fix bad snippets',
-      description: 'Some reviews show junk like "WAYS TO SUPPORT THIS CHANNEL" instead of a real verdict quote. This finds those, clears them, and immediately re-classifies them.',
+      description: 'Some reviews show junk like "WAYS TO SUPPORT THIS CHANNEL" instead of a real verdict quote. This finds those, clears only the quote, leaving the verdict intact.',
       buttonLabel: 'Find & fix bad snippets',
       buttonClass: 'bg-[#1a1a1a] text-white/70 hover:text-white border border-[#333]',
       fn: async () => {
@@ -1720,6 +1744,7 @@ export default function AdminPage() {
   async function backfillChannel(creatorId: string) {
     setChannelAction(prev => ({ ...prev, [creatorId]: 'backfilling' }));
     let totalEnriched = 0, totalRemoved = 0, totalNoContent = 0, totalFailed = 0, pass = 0;
+    let cursor: string | null = null;
     try {
       // Auto-loop until the API says there's nothing left to process
       while (true) {
@@ -1728,8 +1753,8 @@ export default function AdminPage() {
           ...prev,
           [creatorId]: `Backfilling pass ${pass}… scored so far: ${totalEnriched}`,
         }));
-        const res = await fetch(`/api/backfill?creator_id=${encodeURIComponent(creatorId)}`);
-        const data = await res.json();
+        const res: Response = await fetch(`/api/backfill?creator_id=${encodeURIComponent(creatorId)}${cursor ? '&cursor='+encodeURIComponent(cursor) : ''}`);
+        const data: {success?:boolean;error?:string;enriched?:number;removed?:number;noContent?:number;failed?:number;processed?:number;nextCursor?:string|null} = await res.json();
         if (!data.success) {
           setChannelStatus(prev => ({ ...prev, [creatorId]: `Error: ${data.error}` }));
           break;
@@ -1739,7 +1764,8 @@ export default function AdminPage() {
         totalNoContent += data.noContent  ?? 0;
         totalFailed    += data.failed     ?? 0;
         // Stop when there's nothing left or the API says all done
-        if (!data.processed || data.tip !== 'There may be more — run again to continue') break;
+        if (!data.processed || !data.nextCursor || data.nextCursor===cursor) break;
+        cursor=data.nextCursor;
       }
       setChannelStatus(prev => ({
         ...prev,

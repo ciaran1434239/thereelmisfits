@@ -50,10 +50,11 @@ export async function POST(req: Request) {
     return NextResponse.json({ success: true, reset: 0, message: 'No bad snippets found' });
   }
 
-  // Reset: clear snippet + score + recommend so backfill picks them up fresh
+  // Remove junk quotation only. Never invalidate the existing verdict from a snippet.
   const { error: updateError } = await supabase
     .from('reviews')
-    .update({ snippet: null, score: 0, recommend: null })
+    .update({ snippet: null })
+    .eq('is_manual_override', false)
     .in('id', badIds);
 
   if (updateError) {

@@ -1,4 +1,4 @@
-import { QUARANTINE_FILTER } from '@/lib/data/review-integrity';
+import { PUBLIC_QUALITY_STATUSES } from '@/lib/data/review-integrity';
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
@@ -19,7 +19,7 @@ export async function TopTenSidebar({
 
   const { data: reviews } = await supabase
     .from('reviews')
-    .select('movie_id, recommend, movies(id, title)').not('id', 'in', QUARANTINE_FILTER);
+    .select('movie_id, recommend, movies(id, title)').in('quality_status', PUBLIC_QUALITY_STATUSES);
 
   if (!reviews || reviews.length === 0) return null;
 

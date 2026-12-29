@@ -1,5 +1,5 @@
 import { MIN_REVIEWS_FOR_VERDICT as MIN_REVIEWS } from '@/lib/utils/consensus-config';
-import { QUARANTINE_FILTER } from '@/lib/data/review-integrity';
+import { PUBLIC_QUALITY_STATUSES } from '@/lib/data/review-integrity';
 export const dynamic = 'force-dynamic';
 
 import { notFound } from 'next/navigation';
@@ -34,7 +34,7 @@ export default async function ShowPage({ params }: { params: Promise<{ id: strin
     getTMDBShow(id),
     supabase
       .from('reviews')
-      .select('*, creators(id, name, handle, avatar_url)').not('id', 'in', QUARANTINE_FILTER)
+      .select('*, creators(id, name, handle, avatar_url)').in('quality_status', PUBLIC_QUALITY_STATUSES)
       .eq('show_id', parseInt(id))
       .order('season_number', { ascending: true, nullsFirst: false })
       .order('posted_at', { ascending: false }),

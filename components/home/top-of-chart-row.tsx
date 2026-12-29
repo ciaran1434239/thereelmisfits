@@ -1,4 +1,4 @@
-import { QUARANTINE_FILTER } from '@/lib/data/review-integrity';
+import { PUBLIC_QUALITY_STATUSES } from '@/lib/data/review-integrity';
 import Link from 'next/link';
 import { SectionHeading } from '@/components/ui/section-heading';
 import { supabase } from '@/lib/supabase';
@@ -29,7 +29,7 @@ export async function TopOfChartRow({
 
   const { data: allReviews } = await supabase
     .from('reviews')
-    .select('movie_id, recommend, posted_at, movies(id, title, release_date)').not('id', 'in', QUARANTINE_FILTER)
+    .select('movie_id, recommend, posted_at, movies(id, title, release_date)').in('quality_status', PUBLIC_QUALITY_STATUSES)
     .gte('posted_at', cutoff);
 
   if (!allReviews || allReviews.length === 0) {

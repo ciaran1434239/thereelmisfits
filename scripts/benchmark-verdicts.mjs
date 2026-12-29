@@ -1,5 +1,14 @@
-// Node 22+: read-only, no Supabase writes. Outputs stay local.
+// Node 22.18+ / 24: read-only. Uses actual production extraction + verification.
 import fs from "node:fs/promises";
+import { fetchVideoSource, fetchTranscript } from "../lib/reviews/source.ts";
+import { extractReview, verifyReview } from "../lib/reviews/model.ts";
+import { resolveTarget } from "../lib/reviews/resolve.ts";
+import {
+  DEFAULT_MODEL,
+  adjudicate,
+  identityIssue,
+  containsExactWords,
+} from "../lib/reviews/policy.ts";
 const [mode, file = "/tmp/misfits-verdict-benchmark.json"] =
   process.argv.slice(2);
 const sample = JSON.parse(
@@ -8,195 +17,233 @@ const sample = JSON.parse(
     "utf8",
   ),
 );
-const labels = new Set([true, false, null]);
 const save = (path, data) =>
   fs.writeFile(path, JSON.stringify(data, null, 2), { mode: 0o600 });
-const norm = (s) =>
-  String(s ?? "")
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}]+/gu, " ")
-    .trim();
+const {
+  YOUTUBE_API_KEY: yt,
+  RAPIDAPI_KEY: rapid,
+  OPENAI_API_KEY: ai,
+  TMDB_API_KEY: tmdb,
+  BENCHMARK_CANDIDATE: candidate,
+} = process.env;
 if (mode === "prepare") {
-  if (!process.env.RAPIDAPI_KEY)
-    throw Error("RAPIDAPI_KEY missing from local environment");
-  const host =
-    "youtube-captions-transcript-subtitles-video-combiner.p.rapidapi.com";
+  if (!yt || !rapid)
+    throw Error("YOUTUBE_API_KEY and RAPIDAPI_KEY must be configured locally");
   const rows = [];
   for (const row of sample) {
-    let source = null;
-    try {
-      const res = await fetch(
-        `https://${host}/download-webvtt/${row.youtube_video_id}?language=en&response_mode=default`,
-        {
-          headers: {
-            "x-rapidapi-host": host,
-            "x-rapidapi-key": process.env.RAPIDAPI_KEY,
-          },
-          signal: AbortSignal.timeout(30000),
-        },
-      );
-      if (res.ok) {
-        const raw = await res.text();
-        if (raw.includes("WEBVTT"))
-          source = raw
-            .split("\n")
-            .map((l) => l.trim())
-            .filter(
-              (l) =>
-                l &&
-                l !== "WEBVTT" &&
-                !l.includes("-->") &&
-                !/^\d+$|^[A-Z][A-Z-]+:/.test(l),
-            )
-            .join(" ")
-            .replace(/<[^>]+>/g, "")
-            .replace(/\[.*?\]|\(.*?\)/g, " ")
-            .replace(/\s+/g, " ")
-            .trim();
-      }
-    } catch {
-      /* Missing transcripts are reported; never use AI labels as truth. */
-    }
+    const [metadata, source] = await Promise.all([
+      fetchVideoSource(row.youtube_video_id, yt),
+      fetchTranscript(row.youtube_video_id, rapid),
+    ]);
     rows.push({
       ...row,
-      source: source?.length > 50 ? source : null,
+      metadata,
+      source,
       expected: {
-        isReview: null,
-        recommend: null,
-        correctTitle: null,
         judged: false,
+        isReview: null,
+        correctTitle: null,
+        recommend: null,
       },
     });
     process.stdout.write(".");
   }
   await save(file, rows);
   console.log(
-    `\nSaved ${rows.filter((r) => r.source).length}/${rows.length} transcripts. Independently label each before comparing. Keep this file private.`,
+    "Saved " +
+      rows.filter((r) => r.metadata && r.source).length +
+      "/" +
+      rows.length +
+      " usable sources. Independently judge each real review and canonical target before comparison.",
   );
 } else if (mode === "compare") {
+  if (!ai || !tmdb)
+    throw Error("OPENAI_API_KEY and TMDB_API_KEY must be configured locally");
   const rows = JSON.parse(await fs.readFile(file, "utf8"));
-  if (
-    !process.env.OPENAI_API_KEY ||
-    !process.env.BENCHMARK_CANDIDATE ||
-    process.env.BENCHMARK_CANDIDATE === "gpt-4o-mini"
-  )
-    throw Error(
-      "Set OPENAI_API_KEY and BENCHMARK_CANDIDATE locally; choose a current model available in your account.",
-    );
   const valid = rows.filter(
     (r) =>
+      r.metadata &&
       r.source &&
+      r.storedId &&
       r.expected?.judged === true &&
       typeof r.expected.isReview === "boolean" &&
-      labels.has(r.expected.recommend) &&
-      typeof r.expected.correctTitle === "boolean",
+      typeof r.expected.correctTitle === "boolean" &&
+      [true, false, null].includes(r.expected.recommend),
   );
-  if (valid.length < 50)
+  if (
+    valid.length < 50 ||
+    new Set(valid.map((r) => r.youtube_video_id)).size < 50
+  )
     throw Error(
-      `Only ${valid.length} fully human-judged transcripts. Replace unavailable sources and complete 50 labels first.`,
+      "Require 50 distinct independently adjudicated complete source reviews; replace unavailable captions before testing",
     );
-  const route = await fs.readFile(
-    new URL("../app/api/backfill/route.ts", import.meta.url),
+  const legacyPrompt = await fs.readFile(
+    new URL("./legacy-verdict-prompt.txt", import.meta.url),
     "utf8",
   );
-  // Same extraction prompt as production, same last-15k excerpt for each model.
-  const prompt = route
-    .split("content: `You are an expert film/TV review data extractor.")[1]
-    ?.split("`")[0];
-  if (!prompt)
-    throw Error("Production prompt changed; update benchmark before use");
-  const system =
-    "You are an expert film/TV review data extractor." +
-    prompt.replace("${sourceLabel}", "transcript");
   const results = [];
   for (const row of valid) {
-    const source = row.source.slice(-15000);
-    const input = `Video title: "${row.video}"\n\nTranscript:\n${source}`;
     const outputs = {};
-    for (const model of ["gpt-4o-mini", process.env.BENCHMARK_CANDIDATE]) {
-      const baseline = model === "gpt-4o-mini";
-      const endpoint = baseline ? "chat/completions" : "responses";
-      const body = baseline
-        ? {
-            model,
+    try {
+      const response = await fetch(
+        "https://api.openai.com/v1/chat/completions",
+        {
+          method: "POST",
+          headers: {
+            Authorization: "Bearer " + ai,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            model: DEFAULT_MODEL,
             temperature: 0.1,
             response_format: { type: "json_object" },
             messages: [
-              { role: "system", content: system },
-              { role: "user", content: input },
+              { role: "system", content: legacyPrompt },
+              {
+                role: "user",
+                content:
+                  'Video title: "' +
+                  row.metadata.title +
+                  '"\n\nTranscript:\n' +
+                  row.source.slice(-15000),
+              },
             ],
-          }
-        : {
-            model,
-            instructions: system,
-            input,
-            text: { format: { type: "json_object" } },
-          };
+          }),
+          signal: AbortSignal.timeout(45000),
+        },
+      );
+      if (!response.ok) throw Error("legacy HTTP " + response.status);
+      const data = await response.json();
+      const p = JSON.parse(data.choices[0].message.content);
+      outputs.legacy = {
+        published: p.isReview === true && typeof p.recommend === "boolean",
+        recommend: p.recommend,
+        quote: p.snippet,
+        verbatim: !!p.snippet && containsExactWords(row.source, p.snippet),
+        usage: data.usage,
+      };
+    } catch (error) {
+      outputs.legacy = { error: error.message };
+    }
+    for (const model of [
+      DEFAULT_MODEL,
+      ...(candidate && candidate !== DEFAULT_MODEL ? [candidate] : []),
+    ]) {
       try {
-        const resp = await fetch("https://api.openai.com/v1/" + endpoint, {
-          method: "POST",
-          headers: {
-            Authorization: "Bearer " + process.env.OPENAI_API_KEY,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify(body),
-          signal: AbortSignal.timeout(60000),
-        });
-        if (!resp.ok) throw Error("HTTP " + resp.status);
-        const data = await resp.json();
-        const raw = baseline
-          ? data.choices?.[0]?.message?.content
-          : data.output
-              ?.flatMap((o) => o.content ?? [])
-              .find((c) => c.type === "output_text")?.text;
-        const prediction = JSON.parse(raw);
+        const proposal = await extractReview(
+          row.metadata,
+          row.source,
+          ai,
+          model,
+        );
+        if (!proposal) {
+          outputs[model] = { error: "extract unavailable" };
+          continue;
+        }
+        const problem = identityIssue(
+          proposal.identity,
+          row.metadata,
+          row.source,
+        );
+        if (problem) {
+          outputs[model] = { published: false, reason: problem };
+          continue;
+        }
+        const target = await resolveTarget(
+          proposal.identity,
+          row.metadata,
+          tmdb,
+          row.source,
+        );
+        if (
+          !target ||
+          target.id !== Number(row.storedId) ||
+          target.medium !== row.kind ||
+          (target.medium === "tv" &&
+            target.season !== (row.storedSeason ?? null))
+        ) {
+          outputs[model] = {
+            published: false,
+            reason: "stored target unconfirmed",
+            target: target ?? null,
+          };
+          continue;
+        }
+        const check = await verifyReview(
+          row.metadata,
+          row.source,
+          target,
+          proposal,
+          ai,
+          model,
+        );
+        if (!check) {
+          outputs[model] = { error: "verification unavailable" };
+          continue;
+        }
+        const result = adjudicate(proposal, check, row.source);
         outputs[model] = {
-          prediction,
-          usage: data.usage,
+          published: result.status === "verified",
+          recommend: result.recommend,
+          quote: result.snippet,
           verbatim:
-            !prediction.snippet ||
-            (" " + norm(source) + " ").includes(
-              " " + norm(prediction.snippet) + " ",
-            ),
+            !!result.snippet && containsExactWords(row.source, result.snippet),
+          reason: result.reason,
         };
-      } catch (e) {
-        outputs[model] = { error: e.message };
+      } catch (error) {
+        outputs[model] = { error: error.message };
       }
     }
     results.push({ id: row.id, expected: row.expected, outputs });
     await save(file + ".results.json", results);
+    process.stdout.write(".");
   }
-  for (const model of ["gpt-4o-mini", process.env.BENCHMARK_CANDIDATE]) {
-    const out = results.map((r) => ({
-      actual: r.outputs[model],
+  for (const name of [
+    "legacy",
+    DEFAULT_MODEL,
+    ...(candidate && candidate !== DEFAULT_MODEL ? [candidate] : []),
+  ]) {
+    const result = results.map((r) => ({
+      actual: r.outputs[name],
       expected: r.expected,
     }));
-    console.log(model, {
-      samples: out.length,
-      errors: out.filter((r) => r.actual.error).length,
-      reviewCorrect: out.filter(
-        (r) => r.actual.prediction?.isReview === r.expected.isReview,
-      ).length,
-      verdictCorrect: out.filter(
+    const eligible = result.filter(
+      (r) =>
+        r.expected.isReview &&
+        r.expected.correctTitle &&
+        typeof r.expected.recommend === "boolean",
+    );
+    console.log("\n" + name, {
+      total: result.length,
+      errors: result.filter((r) => r.actual?.error).length,
+      eligible: eligible.length,
+      correctPublished: eligible.filter(
         (r) =>
-          r.expected.isReview &&
-          r.expected.correctTitle &&
-          r.actual.prediction?.recommend === r.expected.recommend,
+          r.actual?.published && r.actual.recommend === r.expected.recommend,
       ).length,
-      verdictDenominator: out.filter(
-        (r) => r.expected.isReview && r.expected.correctTitle,
+      wrongVerdict: eligible.filter(
+        (r) =>
+          r.actual?.published && r.actual.recommend !== r.expected.recommend,
       ).length,
-      verbatimQuotes: out.filter(
-        (r) => r.actual.prediction?.snippet && r.actual.verbatim,
+      eligibleHeld: eligible.filter(
+        (r) => !r.actual?.published && !r.actual?.error,
       ).length,
-      nonVerbatimQuotes: out.filter(
-        (r) => r.actual.prediction?.snippet && !r.actual.verbatim,
+      unsafePublication: result.filter(
+        (r) =>
+          r.actual?.published &&
+          (!r.expected.isReview ||
+            !r.expected.correctTitle ||
+            r.expected.recommend === null),
       ).length,
-      quotesForWrongTitle: out.filter(
-        (r) => !r.expected.correctTitle && r.actual.prediction?.snippet,
+      nonVerbatimQuotes: result.filter(
+        (r) => r.actual?.quote && !r.actual?.verbatim,
       ).length,
+      publishedQuotes: result.filter((r) => r.actual?.quote).length,
     });
   }
+  console.log(
+    "Inspect every candidate quote against the full source for contextual accuracy. Results saved locally; no production writes.",
+  );
 } else
   throw Error(
     "Usage: node --env-file=.env.local scripts/benchmark-verdicts.mjs prepare|compare [private-file]",

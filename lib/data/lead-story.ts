@@ -1,4 +1,4 @@
-import { QUARANTINE_FILTER } from '@/lib/data/review-integrity';
+import { PUBLIC_QUALITY_STATUSES } from '@/lib/data/review-integrity';
 import { supabase } from '@/lib/supabase';
 import { unstable_cache } from 'next/cache';
 import { getFeaturedMovieId } from '@/lib/data/featured-movie';
@@ -89,7 +89,7 @@ async function findFightFilm(windowDays: number): Promise<LeadStoryFilm | null> 
 
   const { data: rows } = await supabase
     .from('reviews')
-    .select('movie_id, recommend, posted_at, movies(id, title)').not('id', 'in', QUARANTINE_FILTER)
+    .select('movie_id, recommend, posted_at, movies(id, title)').in('quality_status', PUBLIC_QUALITY_STATUSES)
     .not('movie_id', 'is', null)
     .not('recommend', 'is', null)
     .gte('posted_at', since);
@@ -143,7 +143,7 @@ async function findConsensusFilm(): Promise<LeadStoryFilm | null> {
 
   const { data: rows } = await supabase
     .from('reviews')
-    .select('movie_id, recommend, movies(id, title)').not('id', 'in', QUARANTINE_FILTER)
+    .select('movie_id, recommend, movies(id, title)').in('quality_status', PUBLIC_QUALITY_STATUSES)
     .not('movie_id', 'is', null)
     .not('recommend', 'is', null)
     .gte('posted_at', since);
@@ -185,7 +185,7 @@ async function findConsensusFilm(): Promise<LeadStoryFilm | null> {
 export async function getReviewDigest(movieId: number) {
   const { data } = await supabase
     .from('reviews')
-    .select('recommend, snippet, creators(name, avatar_url, handle)').not('id', 'in', QUARANTINE_FILTER)
+    .select('recommend, snippet, creators(name, avatar_url, handle)').in('quality_status', PUBLIC_QUALITY_STATUSES)
     .eq('movie_id', movieId)
     .not('recommend', 'is', null)
     .order('posted_at', { ascending: false })

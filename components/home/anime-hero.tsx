@@ -1,4 +1,4 @@
-import { QUARANTINE_FILTER } from '@/lib/data/review-integrity';
+import { PUBLIC_QUALITY_STATUSES } from '@/lib/data/review-integrity';
 import { Play } from 'lucide-react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
@@ -10,7 +10,7 @@ async function getFeaturedAnime() {
   // Prefer anime that already has reviews on the platform
   const { data: reviewedShows } = await supabase
     .from('reviews')
-    .select('show_id, recommend, shows(id, title)').not('id', 'in', QUARANTINE_FILTER)
+    .select('show_id, recommend, shows(id, title)').in('quality_status', PUBLIC_QUALITY_STATUSES)
     .not('show_id', 'is', null)
     .order('posted_at', { ascending: false })
     .limit(200);

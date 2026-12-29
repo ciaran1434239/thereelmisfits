@@ -1,5 +1,5 @@
 import { MIN_REVIEWS_FOR_VERDICT as MIN_REVIEWS } from '@/lib/utils/consensus-config';
-import { QUARANTINE_FILTER } from '@/lib/data/review-integrity';
+import { PUBLIC_QUALITY_STATUSES } from '@/lib/data/review-integrity';
 export const dynamic = 'force-dynamic';
 
 import Link from 'next/link';
@@ -87,7 +87,7 @@ async function enrichRows(rows: any[]): Promise<BOREntry[]> {
   const { data: reviewRows } = movieIds.length
     ? await supabase
         .from('reviews')
-        .select('movie_id, recommend').not('id', 'in', QUARANTINE_FILTER)
+        .select('movie_id, recommend').in('quality_status', PUBLIC_QUALITY_STATUSES)
         .in('movie_id', movieIds)
         .not('recommend', 'is', null)
     : { data: [] };

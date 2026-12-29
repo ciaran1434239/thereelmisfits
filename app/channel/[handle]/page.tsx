@@ -1,4 +1,4 @@
-import { QUARANTINE_FILTER } from '@/lib/data/review-integrity';
+import { PUBLIC_QUALITY_STATUSES } from '@/lib/data/review-integrity';
 export const dynamic = 'force-dynamic';
 
 import { notFound } from 'next/navigation';
@@ -20,7 +20,7 @@ export default async function ChannelPage({ params }: { params: Promise<{ handle
 
   const { data: reviews } = await supabase
     .from('reviews')
-    .select('*, movies(id, title, backdrop_path), shows(id, title, backdrop_path)').not('id', 'in', QUARANTINE_FILTER)
+    .select('*, movies(id, title, backdrop_path), shows(id, title, backdrop_path)').in('quality_status', PUBLIC_QUALITY_STATUSES)
     .eq('creator_id', creator.id)
     .order('posted_at', { ascending: false });
 

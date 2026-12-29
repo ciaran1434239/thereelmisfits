@@ -1,5 +1,5 @@
 import { MIN_REVIEWS_FOR_VERDICT as MIN_REVIEWS } from '@/lib/utils/consensus-config';
-import { QUARANTINE_FILTER } from '@/lib/data/review-integrity';
+import { PUBLIC_QUALITY_STATUSES } from '@/lib/data/review-integrity';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 import { pillCls } from '@/lib/utils/score-tier';
@@ -247,7 +247,7 @@ export async function ByTheNumbers() {
     tmdb('movie/now_playing?region=GB', { cache: 'no-store' }),
     supabase
       .from('reviews')
-      .select('movie_id, posted_at, movies(id, title)').not('id', 'in', QUARANTINE_FILTER)
+      .select('movie_id, posted_at, movies(id, title)').in('quality_status', PUBLIC_QUALITY_STATUSES)
       .not('movie_id', 'is', null)
       .order('posted_at', { ascending: false })
       .limit(300),   // large pool so we can find 5 scored movies
@@ -269,7 +269,7 @@ export async function ByTheNumbers() {
     // Fallback: fetch raw rows until RPC is deployed (run movie_score_stats SQL in Supabase)
     const { data: reviewRows } = await supabase
       .from('reviews')
-      .select('movie_id, recommend').not('id', 'in', QUARANTINE_FILTER)
+      .select('movie_id, recommend').in('quality_status', PUBLIC_QUALITY_STATUSES)
       .not('movie_id', 'is', null)
       .limit(10000);
     for (const row of reviewRows ?? []) {

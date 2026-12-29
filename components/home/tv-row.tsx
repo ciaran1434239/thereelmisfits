@@ -1,5 +1,5 @@
 import { MIN_REVIEWS_FOR_VERDICT as MIN_REVIEWS } from '@/lib/utils/consensus-config';
-import { QUARANTINE_FILTER } from '@/lib/data/review-integrity';
+import { PUBLIC_QUALITY_STATUSES } from '@/lib/data/review-integrity';
 import Link from 'next/link';
 import { SectionHeading } from '@/components/ui/section-heading';
 import { supabase } from '@/lib/supabase';
@@ -28,7 +28,7 @@ export async function TvRow({ title, subtitle, endpoint, maxItems = 7 }: TvRowPr
 
   const { data: reviews } = await supabase
     .from('reviews')
-    .select('show_id, recommend').not('id', 'in', QUARANTINE_FILTER)
+    .select('show_id, recommend').in('quality_status', PUBLIC_QUALITY_STATUSES)
     .in('show_id', showIds)
     .not('recommend', 'is', null);
 

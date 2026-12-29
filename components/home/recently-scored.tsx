@@ -1,4 +1,4 @@
-import { QUARANTINE_FILTER } from '@/lib/data/review-integrity';
+import { PUBLIC_QUALITY_STATUSES } from '@/lib/data/review-integrity';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 import { badgeClasses } from '@/lib/utils/score-tier';
@@ -7,7 +7,7 @@ import { SectionHeading } from '@/components/ui/section-heading';
 export async function RecentlyScored() {
   const { data: reviews } = await supabase
     .from('reviews')
-    .select('id, posted_at, recommend, movie_id, movies(id, title, poster_path)').not('id', 'in', QUARANTINE_FILTER)
+    .select('id, posted_at, recommend, movie_id, movies(id, title, poster_path)').in('quality_status', PUBLIC_QUALITY_STATUSES)
     .not('recommend', 'is', null)
     .not('movie_id', 'is', null)
     .order('posted_at', { ascending: false })
@@ -20,7 +20,7 @@ export async function RecentlyScored() {
 
   const { data: allReviews } = await supabase
     .from('reviews')
-    .select('movie_id, recommend').not('id', 'in', QUARANTINE_FILTER)
+    .select('movie_id, recommend').in('quality_status', PUBLIC_QUALITY_STATUSES)
     .not('recommend', 'is', null)
     .not('movie_id', 'is', null);
 

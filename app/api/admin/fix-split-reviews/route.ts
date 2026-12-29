@@ -74,25 +74,11 @@ export async function GET(req: NextRequest) {
         title: r.title,
         creator: (r.creators as any)?.name,
       })),
-      hint: 'Add ?dry_run=false to actually apply the fix',
+      hint: 'Inspect each candidate in Reviews. Automatic prefix-based reassignment is disabled.',
     });
   }
 
-  // Move all reviews to the correct movie
-  const { error: updateErr } = await supabase
-    .from('reviews')
-    .update({ movie_id: movieId, show_id: null, season_number: null })
-    .in('id', reviews.map(r => r.id));
-
-  if (updateErr) {
-    return NextResponse.json({ error: updateErr.message }, { status: 500 });
-  }
-
-  return NextResponse.json({
-    success: true,
-    movie: movie.title,
-    moved: reviews.length,
-    fromShows: matchingShows.map(s => s.title),
-    reviews: reviews.map(r => ({ id: r.id, creator: (r.creators as any)?.name })),
-  });
+  // Prefix similarity is not evidence that a show is a movie. Never move
+  // reviews in bulk based on that heuristic, even when dry_run=false.
+  return NextResponse.json({success:false,error:'Bulk title-prefix reassignment is disabled. Review the dry-run candidates individually in Reviews.'},{status:409});
 }

@@ -1,4 +1,4 @@
-import { QUARANTINE_FILTER } from '@/lib/data/review-integrity';
+import { PUBLIC_QUALITY_STATUSES } from '@/lib/data/review-integrity';
 import { cache } from 'react';
 import { supabase } from '@/lib/supabase';
 
@@ -46,7 +46,7 @@ export const getFeaturedMovieId = cache(async (): Promise<number | null> => {
     ).then(r => r.ok ? r.json() : null).catch(() => null),
     supabase
       .from('reviews')
-      .select('movie_id, posted_at, movies(id)').not('id', 'in', QUARANTINE_FILTER)
+      .select('movie_id, posted_at, movies(id)').in('quality_status', PUBLIC_QUALITY_STATUSES)
       .not('movie_id', 'is', null)
       .gte('posted_at', new Date(now - 14 * DAY_MS).toISOString())
       .order('posted_at', { ascending: false })
@@ -116,7 +116,7 @@ export const getFeaturedMovieId = cache(async (): Promise<number | null> => {
 async function getFallbackId(): Promise<number | null> {
   const { data } = await supabase
     .from('reviews')
-    .select('movie_id, movies(id)').not('id', 'in', QUARANTINE_FILTER)
+    .select('movie_id, movies(id)').in('quality_status', PUBLIC_QUALITY_STATUSES)
     .not('movie_id', 'is', null)
     .order('posted_at', { ascending: false })
     .limit(100);

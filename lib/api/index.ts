@@ -1,4 +1,4 @@
-import { QUARANTINE_FILTER } from '@/lib/data/review-integrity';
+import { PUBLIC_QUALITY_STATUSES } from '@/lib/data/review-integrity';
 // lib/api/index.ts
 //
 // The data-access layer.
@@ -103,7 +103,7 @@ export async function getRecentReviews() {
       *,
       movies (title, backdrop_path, consensus_score),
       creators (name, handle, avatar_url)
-    `).not('id', 'in', QUARANTINE_FILTER)
+    `).in('quality_status', PUBLIC_QUALITY_STATUSES)
     .order('created_at', { ascending: false })
     .limit(4);
 

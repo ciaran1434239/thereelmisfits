@@ -1,4 +1,4 @@
-import { QUARANTINE_FILTER } from '@/lib/data/review-integrity';
+import { PUBLIC_QUALITY_STATUSES } from '@/lib/data/review-integrity';
 import { Play } from 'lucide-react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
@@ -21,7 +21,7 @@ async function getFeaturedMovie() {
 
   const { data: movieReviews } = await supabase
     .from('reviews')
-    .select('recommend').not('id', 'in', QUARANTINE_FILTER)
+    .select('recommend').in('quality_status', PUBLIC_QUALITY_STATUSES)
     .eq('movie_id', movieId);
 
   const total  = movieReviews?.length ?? 0;
@@ -31,7 +31,7 @@ async function getFeaturedMovie() {
 
   const { data: topReviews } = await supabase
     .from('reviews')
-    .select('id, recommend, creators(id, name, avatar_url)').not('id', 'in', QUARANTINE_FILTER)
+    .select('id, recommend, creators(id, name, avatar_url)').in('quality_status', PUBLIC_QUALITY_STATUSES)
     .eq('movie_id', movieId)
     .not('recommend', 'is', null)
     .order('posted_at', { ascending: false })

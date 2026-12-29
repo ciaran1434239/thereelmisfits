@@ -1,9 +1,9 @@
-import { QUARANTINE_FILTER } from '@/lib/data/review-integrity';
+import { PUBLIC_QUALITY_STATUSES } from '@/lib/data/review-integrity';
 import { supabase } from '@/lib/supabase';
 
 export async function StatsStrip() {
   const [reviewsRes, moviesRes, showsRes, creatorsRes] = await Promise.all([
-    supabase.from('reviews').select('id', { count: 'exact', head: true }).not('id', 'in', QUARANTINE_FILTER),
+    supabase.from('reviews').select('id', { count: 'exact', head: true }).in('quality_status', PUBLIC_QUALITY_STATUSES),
     supabase.from('movies').select('id', { count: 'exact', head: true }),
     supabase.from('shows').select('id', { count: 'exact', head: true }),
     supabase.from('creators').select('id', { count: 'exact', head: true }),

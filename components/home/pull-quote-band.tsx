@@ -1,4 +1,4 @@
-import { QUARANTINE_FILTER } from '@/lib/data/review-integrity';
+import { PUBLIC_QUALITY_STATUSES } from '@/lib/data/review-integrity';
 import { supabase } from '@/lib/supabase';
 
 export async function PullQuoteBand() {
@@ -8,7 +8,7 @@ export async function PullQuoteBand() {
 
   const { data: reviews } = await supabase
     .from('reviews')
-    .select('id, snippet, posted_at, movies(id, title), creators(name, avatar_url, channel_url)').not('id', 'in', QUARANTINE_FILTER)
+    .select('id, snippet, posted_at, movies(id, title), creators(name, avatar_url, channel_url)').in('quality_status', PUBLIC_QUALITY_STATUSES)
     .not('snippet', 'is', null)
     .not('movie_id', 'is', null)
     .gte('posted_at', ninetyDaysAgo)

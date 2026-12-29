@@ -1,4 +1,4 @@
-import { QUARANTINE_FILTER } from '@/lib/data/review-integrity';
+import { PUBLIC_QUALITY_STATUSES } from '@/lib/data/review-integrity';
 import { MIN_REVIEWS_FOR_VERDICT as MIN_REVIEWS } from '@/lib/utils/consensus-config';
 export const dynamic = 'force-dynamic';
 
@@ -46,8 +46,8 @@ export default async function AnimePage({ searchParams }: PageProps) {
 
   // ── Pull every reviewed show + movie from DB ────────────────────────────────
   const [{ data: shows }, { data: movies }] = await Promise.all([
-    supabase.from('shows').select('id, title, backdrop_path, reviews(recommend, score, posted_at)').not('reviews.id','in',QUARANTINE_FILTER).order('title'),
-    supabase.from('movies').select('id, title, backdrop_path, reviews(recommend, score, posted_at)').not('reviews.id','in',QUARANTINE_FILTER).order('title'),
+    supabase.from('shows').select('id, title, backdrop_path, reviews(recommend, score, posted_at)').in('reviews.quality_status', PUBLIC_QUALITY_STATUSES).order('title'),
+    supabase.from('movies').select('id, title, backdrop_path, reviews(recommend, score, posted_at)').in('reviews.quality_status', PUBLIC_QUALITY_STATUSES).order('title'),
   ]);
 
   const showsWithReviews  = (shows  ?? []).filter(s => Array.isArray(s.reviews) && s.reviews.length > 0);

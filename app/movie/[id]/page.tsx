@@ -1,5 +1,5 @@
 import { MIN_REVIEWS_FOR_VERDICT as MIN_REVIEWS } from '@/lib/utils/consensus-config';
-import { QUARANTINE_FILTER, displayMovieTitle, displayQuote } from '@/lib/data/review-integrity';
+import { PUBLIC_QUALITY_STATUSES, displayMovieTitle, displayQuote } from '@/lib/data/review-integrity';
 export const dynamic = 'force-dynamic';
 
 import { notFound } from 'next/navigation';
@@ -122,7 +122,7 @@ export default async function MoviePage({ params }: { params: Promise<{ id: stri
     getTMDBDetails(id),
     supabase
       .from('reviews')
-      .select('*, creators(id, name, handle, avatar_url)').not('id', 'in', QUARANTINE_FILTER)
+      .select('*, creators(id, name, handle, avatar_url)').in('quality_status', PUBLIC_QUALITY_STATUSES)
       .eq('movie_id', parseInt(id))
       .order('posted_at', { ascending: false }),
     supabase

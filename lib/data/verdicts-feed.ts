@@ -1,4 +1,4 @@
-import { QUARANTINE_FILTER, displayMovieTitle } from '@/lib/data/review-integrity';
+import { PUBLIC_QUALITY_STATUSES, displayMovieTitle } from '@/lib/data/review-integrity';
 import { supabase } from '@/lib/supabase';
 import { durationSeconds, isShortReview } from './review-format';
 import { videoId } from './home-rules';
@@ -125,7 +125,7 @@ async function withTotals(items: VerdictItem[]): Promise<VerdictItem[]> {
   if (!items.length) return items;
   const { data } = await supabase
     .from('reviews')
-    .select('movie_id, recommend').not('id', 'in', QUARANTINE_FILTER)
+    .select('movie_id, recommend').in('quality_status', PUBLIC_QUALITY_STATUSES)
     .in(
       'movie_id',
       items.map((i) => i.movieId),
@@ -181,7 +181,7 @@ async function fetchVerdicts(
     .from('reviews')
     .select(
       'id, youtube_video_id, title, runtime, posted_at, snippet, verdict_short, score, recommend, movie_id, movies(id, title, backdrop_path), creators(id, name, handle, avatar_url)',
-    ).not('id', 'in', QUARANTINE_FILTER)
+    ).in('quality_status', PUBLIC_QUALITY_STATUSES)
     .not('recommend', 'is', null)
     .not('movie_id', 'is', null)
     .order('posted_at', { ascending: false, nullsFirst: false })
@@ -231,7 +231,7 @@ export async function getPosterRailFilms(limit = 6): Promise<PosterFilm[]> {
 
   const { data } = await supabase
     .from('reviews')
-    .select('movie_id, recommend, movies(id, title)').not('id', 'in', QUARANTINE_FILTER)
+    .select('movie_id, recommend, movies(id, title)').in('quality_status', PUBLIC_QUALITY_STATUSES)
     .not('movie_id', 'is', null)
     .not('recommend', 'is', null)
     .gte('posted_at', since);

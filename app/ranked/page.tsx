@@ -1,4 +1,4 @@
-import { QUARANTINE_FILTER, displayMovieTitle } from '@/lib/data/review-integrity';
+import { PUBLIC_QUALITY_STATUSES, displayMovieTitle } from '@/lib/data/review-integrity';
 export const dynamic = 'force-dynamic';
 
 import Link from 'next/link';
@@ -54,7 +54,7 @@ async function getWeeklyChart(type: 'movie' | 'tv'): Promise<ChartEntry[]> {
 
   const { data } = await supabase
     .from('reviews')
-    .select(`${col}, recommend, ${table}(id, title, poster_path), creators(name, avatar_url)`).not('id', 'in', QUARANTINE_FILTER)
+    .select(`${col}, recommend, ${table}(id, title, poster_path), creators(name, avatar_url)`).in('quality_status', PUBLIC_QUALITY_STATUSES)
     .not(col, 'is', null)
     .gte('posted_at', monday.toISOString())
     .lte('posted_at', sunday.toISOString())

@@ -8,7 +8,8 @@ export async function GET() {
     .from('reviews')
     .select('creator_id')
     .is('recommend', null)
-    .eq('is_manual_override', false);
+    .eq('is_manual_override', false)
+    .in('quality_status', ['pending', 'legacy']);
 
   if (error) {
     return NextResponse.json({ counts: {} });

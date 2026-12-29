@@ -19,6 +19,8 @@ export async function GET(req: NextRequest) {
       score,
       recommend,
       is_manual_override,
+      quality_status,
+      quality_audit,
       posted_at,
       youtube_video_id,
       movies(id, title),
@@ -28,6 +30,7 @@ export async function GET(req: NextRequest) {
     .order('posted_at', { ascending: false })
     .range(offset, offset + limit - 1);
 
+  if (url.searchParams.get('quality') === 'needs_review') query = query.eq('quality_status', 'needs_review');
   if (search) {
     query = query.or(`title.ilike.%${search}%`);
   }
@@ -66,9 +69,10 @@ export async function PATCH(req: NextRequest) {
     return NextResponse.json({ success: false, error: 'Missing id or target' }, { status: 400 });
   }
 
-  const update = movie_id
-    ? { movie_id, show_id: null }
-    : { show_id, movie_id: null };
+  if (body.confirmIdentity !== true || (!!movie_id === !!show_id)) return NextResponse.json({success:false,error:'Confirm one correct target first'},{status:400});
+  // Reassignment is not evidence that the old verdict belongs to this target.
+  // Keep old score/quote for human review but withhold the record.
+  const update = { ...(movie_id ? {movie_id,show_id:null} : {show_id,movie_id:null}), game_id:null, season_number:null, quality_status:'needs_review', quality_audit:{engine:'manual',checkedAt:new Date().toISOString(),reason:'reassigned_verify_verdict_before_publishing'} };
 
   const { error } = await supabase.from('reviews').update(update).eq('id', id);
 

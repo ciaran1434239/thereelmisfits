@@ -1,3 +1,5 @@
+export const PUBLIC_QUALITY_STATUSES = ["legacy", "verified"];
+
 // Confirmed mismatches (and one ambiguous TV/movie match pending confirmation).
 // Preserve the original records for manual review; exclude from public totals/feed.
 export const QUARANTINE_FILTER =

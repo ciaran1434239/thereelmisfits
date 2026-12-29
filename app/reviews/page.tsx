@@ -1,4 +1,4 @@
-import { QUARANTINE_FILTER, displayMovieTitle } from '@/lib/data/review-integrity';
+import { PUBLIC_QUALITY_STATUSES, displayMovieTitle } from '@/lib/data/review-integrity';
 import { MIN_REVIEWS_FOR_VERDICT as MIN_REVIEWS } from '@/lib/utils/consensus-config';
 export const dynamic = 'force-dynamic';
 
@@ -44,8 +44,8 @@ export default async function ReviewsPage({ searchParams }: PageProps) {
   const searchQuery = params.search?.trim().toLowerCase() ?? '';
 
   const [{ data: movies }, { data: shows }] = await Promise.all([
-    supabase.from('movies').select('id, title, backdrop_path, reviews(recommend, score, posted_at)').not('reviews.id','in',QUARANTINE_FILTER).order('title'),
-    supabase.from('shows').select('id, title, backdrop_path, reviews(recommend, score, posted_at)').not('reviews.id','in',QUARANTINE_FILTER).order('title'),
+    supabase.from('movies').select('id, title, backdrop_path, reviews(recommend, score, posted_at)').in('reviews.quality_status', PUBLIC_QUALITY_STATUSES).order('title'),
+    supabase.from('shows').select('id, title, backdrop_path, reviews(recommend, score, posted_at)').in('reviews.quality_status', PUBLIC_QUALITY_STATUSES).order('title'),
   ]);
 
   const moviesWithReviews = (movies || []).filter(m => Array.isArray(m.reviews) && m.reviews.length > 0);

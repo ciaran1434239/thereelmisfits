@@ -20,6 +20,7 @@ export async function GET(req: NextRequest) {
     `)
     .is('recommend', null)
     .eq('is_manual_override', false)
+    .in('quality_status', ['pending', 'legacy'])
     .order('posted_at', { ascending: false })
     .limit(limit);
 

@@ -1,4 +1,4 @@
-import { QUARANTINE_FILTER } from '@/lib/data/review-integrity';
+import { PUBLIC_QUALITY_STATUSES } from '@/lib/data/review-integrity';
 export const dynamic = 'force-dynamic';
 
 import type { Metadata } from 'next';
@@ -30,7 +30,7 @@ export default async function GamesPage({ searchParams }: PageProps) {
   // ── Pull reviewed games from DB ───────────────────────────────────────────
   const { data: games } = await supabase
     .from('games')
-    .select('id, title, cover_image_id, reviews(recommend, score, posted_at)').not('reviews.id','in',QUARANTINE_FILTER);
+    .select('id, title, cover_image_id, reviews(recommend, score, posted_at)').in('reviews.quality_status', PUBLIC_QUALITY_STATUSES);
 
   const gamesWithReviews = (games ?? []).filter(
     g => Array.isArray(g.reviews) && g.reviews.length > 0

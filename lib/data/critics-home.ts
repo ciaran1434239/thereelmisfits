@@ -1,4 +1,4 @@
-import { QUARANTINE_FILTER, displayMovieTitle, displayQuote } from '@/lib/data/review-integrity';
+import { PUBLIC_QUALITY_STATUSES, displayMovieTitle, displayQuote } from '@/lib/data/review-integrity';
 import { unstable_cache } from 'next/cache';
 import { supabase } from '@/lib/supabase';
 import {
@@ -23,7 +23,7 @@ export const getCatalogue = unstable_cache(
         .select(
           'id,movie_id,posted_at,recommend,youtube_video_id,movies!inner(title,backdrop_path),creators(id,name,handle,avatar_url)',
           { count: 'exact' },
-        ).not('id', 'in', QUARANTINE_FILTER)
+        ).in('quality_status', PUBLIC_QUALITY_STATUSES)
         .not('recommend', 'is', null)
         .not('movie_id', 'is', null)
         .order('id')
@@ -63,7 +63,7 @@ export const getCatalogue = unstable_cache(
       critics: selectCritics(summarizeCritics(votes, now)),
     };
   },
-  ['critics-home-catalogue-v4'],
+  ['critics-home-catalogue-v5-quality'],
   { revalidate: 300 },
 );
 
@@ -87,7 +87,7 @@ export async function takes(id: number) {
     .from('reviews')
     .select(
       'id,youtube_video_id,posted_at,snippet,verdict_short,score,recommend,movie_id,movies(id,title,backdrop_path),creators(id,name,handle,avatar_url)',
-    ).not('id', 'in', QUARANTINE_FILTER)
+    ).in('quality_status', PUBLIC_QUALITY_STATUSES)
     .eq('movie_id', id)
     .not('recommend', 'is', null)
     .order('posted_at', { ascending: false, nullsFirst: false });

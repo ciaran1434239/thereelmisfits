@@ -1,4 +1,4 @@
-import { QUARANTINE_FILTER } from '@/lib/data/review-integrity';
+import { PUBLIC_QUALITY_STATUSES } from '@/lib/data/review-integrity';
 /**
  * Battle of the Critics — pair selection with 48-hour rotation.
  *
@@ -89,7 +89,7 @@ export async function computePairs(): Promise<BattlePair[]> {
     .select(
       'id, movie_id, recommend, posted_at, snippet, creator_id, ' +
         'creators(id, name, handle, avatar_url), movies(id, title)'
-    ).not('id', 'in', QUARANTINE_FILTER)
+    ).in('quality_status', PUBLIC_QUALITY_STATUSES)
     .not('movie_id', 'is', null)
     .not('recommend', 'is', null)
     .not('creator_id', 'is', null)

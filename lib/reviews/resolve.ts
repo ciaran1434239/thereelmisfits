@@ -1,0 +1,247 @@
+import {
+  identityIssue,
+  targetIssue,
+  normalizeTitle,
+  televisionCue,
+  explicitlyYear,
+  titleMention,
+  type Identity,
+  type Source,
+  type Target,
+} from "./policy.ts";
+
+type TmdbHit = {
+  id: number;
+  title?: string;
+  name?: string;
+  original_title?: string;
+  original_name?: string;
+  release_date?: string;
+  first_air_date?: string;
+  season_air_date?: string;
+  backdrop_path?: string | null;
+  poster_path?: string | null;
+};
+export type CatalogMatch = Target & {
+  backdrop_path: string | null;
+  poster_path: string | null;
+  cover_image_id?: string | null;
+  showFirstAirDate?: string;
+};
+const BLOCKED_SHOWS = new Set([321564, 101978]);
+type SearchResult = { results: TmdbHit[]; total_pages: number };
+async function tmdbSearch(
+  title: string,
+  type: "movie" | "tv",
+  key: string,
+): Promise<TmdbHit[] | null> {
+  if (!key) return null;
+  try {
+    const pages = async (page: number): Promise<SearchResult | null> => {
+      const q = new URLSearchParams({
+        api_key: key,
+        query: title,
+        language: "en-US",
+        page: String(page),
+        include_adult: "false",
+      });
+      const r = await fetch(
+        "https://api.themoviedb.org/3/search/" + type + "?" + q,
+        { next: { revalidate: 86400 }, signal: AbortSignal.timeout(10_000) },
+      );
+      if (!r.ok) return null;
+      const data = await r.json();
+      return Array.isArray(data.results) && Number.isInteger(data.total_pages)
+        ? data
+        : null;
+    };
+    const first = await pages(1);
+    // Don't silently ignore potentially competing exact-name hits.
+    if (!first || first.total_pages > 5) return null;
+    const rest = await Promise.all(
+      Array.from({ length: Math.max(0, first.total_pages - 1) }, (_, i) =>
+        pages(i + 2),
+      ),
+    );
+    if (rest.some((r) => r === null)) return null;
+    return [...first.results, ...rest.flatMap((r) => r?.results ?? [])];
+  } catch {
+    return null;
+  }
+}
+function matchHit(
+  hit: TmdbHit,
+  type: "movie" | "tv",
+  identity: Identity,
+): CatalogMatch | null {
+  const title = type === "movie" ? hit.title : hit.name;
+  const releaseDate =
+    type === "movie"
+      ? hit.release_date
+      : identity.season !== null
+        ? hit.season_air_date
+        : hit.first_air_date;
+  if (!Number.isInteger(hit.id) || !title || !releaseDate) return null;
+  const names = [
+    title,
+    type === "movie" ? hit.original_title : hit.original_name,
+  ]
+    .filter(Boolean)
+    .map((t) => normalizeTitle(t!));
+  if (!names.includes(normalizeTitle(identity.title ?? ""))) return null;
+  if (type === "tv" && BLOCKED_SHOWS.has(hit.id)) return null;
+  return {
+    id: hit.id,
+    title,
+    medium: type,
+    releaseDate,
+    season: type === "tv" ? identity.season : null,
+    showFirstAirDate: type === "tv" ? hit.first_air_date : undefined,
+    backdrop_path: hit.backdrop_path ?? null,
+    poster_path: hit.poster_path ?? null,
+  };
+}
+// Pure matching: require an exact canonical name, safe release version and
+// corroboration if the same name is also an eligible film or television show.
+export function chooseTmdbMatch(
+  identity: Identity,
+  source: Source,
+  movies: TmdbHit[],
+  shows: TmdbHit[],
+  transcript?: string,
+): CatalogMatch | null {
+  if (
+    identityIssue(identity, source, transcript) ||
+    !identity.title ||
+    !identity.medium ||
+    identity.medium === "game"
+  )
+    return null;
+  const own = identity.medium === "movie" ? movies : shows;
+  const other = identity.medium === "movie" ? shows : movies;
+  const opposite = identity.medium === "movie" ? "tv" : "movie";
+  const date = Date.parse(source.publishedAt);
+  const ownCandidates = own
+    .map((h) => matchHit(h, identity.medium as "movie" | "tv", identity))
+    .filter((h): h is CatalogMatch => !!h)
+    .filter(
+      (h) =>
+        Number.isFinite(Date.parse(h.releaseDate)) &&
+        Date.parse(h.releaseDate) <= date + 14 * 86400000,
+    );
+  const explicit = source.title.match(/\((19\d{2}|20\d{2})\)/);
+  const year = explicit ? Number(explicit[1]) : identity.year;
+  const unique = [
+    ...new Map(ownCandidates.map((h) => [h.id, h])).values(),
+  ].filter((h) => year === null || Number(h.releaseDate.slice(0, 4)) === year);
+  if (unique.length !== 1) return null;
+  const match = unique[0]!;
+  // Canonical translated title can differ from title in the source; defer rather than guess.
+  if (targetIssue(identity, source, match, transcript)) return null;
+  const crossMedium = other
+    .map((h) => matchHit(h, opposite, identity))
+    .filter((h): h is CatalogMatch => !!h)
+    .some(
+      (h) =>
+        Number.isFinite(Date.parse(h.releaseDate)) &&
+        Date.parse(h.releaseDate) <= date + 14 * 86400000,
+    );
+  if (crossMedium) {
+    const text = [
+      source.title,
+      identity.evidence ?? "",
+      identity.thumbnailText ?? "",
+    ].join(" ");
+    const titleYear = Number(match.releaseDate.slice(0, 4));
+    const filmCue =
+      /\b(?:movie|film)\s+(?:review|retrospective)\b/i.test(text) ||
+      explicitlyYear(text, titleYear);
+    const tvCue =
+      televisionCue(text) || /\b(?:tv|series|season)\s+review\b/i.test(text);
+    if (identity.medium === "movie" ? !filmCue || tvCue : !tvCue) return null;
+  }
+  return match;
+}
+export async function resolveTarget(
+  identity: Identity,
+  source: Source,
+  tmdbKey: string,
+  transcript?: string,
+): Promise<CatalogMatch | null> {
+  if (
+    identityIssue(identity, source, transcript) ||
+    !identity.title ||
+    !identity.medium
+  )
+    return null;
+  if (identity.medium === "game") {
+    try {
+      const { searchGames } = await import("@/lib/igdb");
+      const hits = await searchGames(identity.title);
+      const candidates = hits.filter(
+        (h: any) =>
+          normalizeTitle(h.name ?? "") === normalizeTitle(identity.title!) &&
+          h.first_release_date,
+      );
+      const candidatesById = [
+        ...new Map(candidates.map((h: any) => [h.id, h])).values(),
+      ];
+      if (candidatesById.length !== 1) return null;
+      const hit = candidatesById[0] as any;
+      const match: CatalogMatch = {
+        id: hit.id,
+        title: hit.name,
+        medium: "game",
+        season: null,
+        releaseDate: new Date(hit.first_release_date * 1000)
+          .toISOString()
+          .slice(0, 10),
+        backdrop_path: null,
+        poster_path: null,
+        cover_image_id: hit.cover?.image_id ?? null,
+      };
+      return targetIssue(identity, source, match, transcript) ? null : match;
+    } catch {
+      return null;
+    }
+  }
+  const [movies, shows] = await Promise.all([
+    tmdbSearch(identity.title, "movie", tmdbKey),
+    tmdbSearch(identity.title, "tv", tmdbKey),
+  ]);
+  if (!movies || !shows) return null;
+  // A later-season review must use that season's own air date, not the
+  // series premiere year. Unreleased or missing seasons cannot be assumed.
+  if (identity.medium === "tv" && identity.season !== null) {
+    const hits = shows.filter((s) =>
+      [s.name, s.original_name].some(
+        (n) => n && normalizeTitle(n) === normalizeTitle(identity.title!),
+      ),
+    );
+    await Promise.all(
+      hits.map(async (s) => {
+        try {
+          const q = new URLSearchParams({
+            api_key: tmdbKey,
+            language: "en-US",
+          });
+          const r = await fetch(
+            `https://api.themoviedb.org/3/tv/${s.id}/season/${identity.season}?${q}`,
+            { next: { revalidate: 86400 }, signal: AbortSignal.timeout(10000) },
+          );
+          if (r.ok) {
+            const data = await r.json();
+            if (
+              data.season_number === identity.season &&
+              typeof data.air_date === "string"
+            )
+              s.season_air_date = data.air_date;
+          }
+        } catch {
+          /* No verified season date: matchHit rejects. */
+        }
+      }),
+    );
+  }
+  return chooseTmdbMatch(identity, source, movies, shows, transcript);
+}
