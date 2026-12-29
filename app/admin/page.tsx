@@ -1159,11 +1159,11 @@ function SyncTab() {
             {running === 'sync24h' ? 'Syncing…' : 'Sync (last 24h)'}
           </button>
           <button
-            onClick={() => { if (confirm('Full scan checks every video ever posted — takes several minutes. Continue?')) run('syncFull', '/api/deep-sync'); }}
+            onClick={() => { if (confirm('Scan up to 200 recent uploads from each channel, within the request time limit. Continue?')) run('syncFull', '/api/deep-sync'); }}
             disabled={busy}
             className="bg-[#333] text-white text-xs font-black uppercase tracking-widest px-5 py-2.5 rounded-lg hover:bg-[#444] disabled:opacity-50"
           >
-            {running === 'syncFull' ? 'Scanning…' : '🔍 Full Scan (all time)'}
+            {running === 'syncFull' ? 'Scanning…' : '🔍 Scan recent uploads'}
           </button>
         </div>
       </div>

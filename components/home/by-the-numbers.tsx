@@ -1,4 +1,5 @@
 import { MIN_REVIEWS_FOR_VERDICT as MIN_REVIEWS } from '@/lib/utils/consensus-config';
+import { getCatalogue } from '@/lib/data/critics-home';
 import { PUBLIC_QUALITY_STATUSES } from '@/lib/data/review-integrity';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
@@ -243,7 +244,7 @@ function CriticRow({ n, standing }: { n: number; standing: any }) {
 
 export async function ByTheNumbers() {
   // ── Phase 1: all parallel ────────────────────────────────────────────────────
-  const [inCinemasData, { data: recentReviews }, rpcResult, standings] = await Promise.all([
+  const [inCinemasData, { data: recentReviews }, catalogue, standings] = await Promise.all([
     tmdb('movie/now_playing?region=GB', { cache: 'no-store' }),
     supabase
       .from('reviews')
@@ -251,35 +252,13 @@ export async function ByTheNumbers() {
       .not('movie_id', 'is', null)
       .order('posted_at', { ascending: false })
       .limit(300),   // large pool so we can find 5 scored movies
-    // Server-side aggregate — immune to row-count caps; returns one row per movie.
-    // Falls back to raw rows if the SQL function hasn't been created yet.
-    (supabase.rpc('movie_score_stats') as any),
+    getCatalogue(),
     getCriticStandings(),
   ]);
 
-  // Build score map — use RPC result if available, otherwise raw row fallback
-  const stats = new Map<number, { t: number; r: number }>();
-
-  if (rpcResult?.data?.length) {
-    // RPC path: server-aggregated, no row-cap risk
-    for (const row of rpcResult.data as any[]) {
-      stats.set(Number(row.movie_id), { t: Number(row.total_reviews), r: Number(row.recommended) });
-    }
-  } else {
-    // Fallback: fetch raw rows until RPC is deployed (run movie_score_stats SQL in Supabase)
-    const { data: reviewRows } = await supabase
-      .from('reviews')
-      .select('movie_id, recommend').in('quality_status', PUBLIC_QUALITY_STATUSES)
-      .not('movie_id', 'is', null)
-      .limit(10000);
-    for (const row of reviewRows ?? []) {
-      if (row.recommend === null) continue; // only count scored reviews, matching hero
-      const e = stats.get(row.movie_id) ?? { t: 0, r: 0 };
-      e.t++;
-      if (row.recommend) e.r++;
-      stats.set(row.movie_id, e);
-    }
-  }
+  // Reuse the same fully paginated, quality-filtered catalogue as the homepage.
+  // The legacy database RPC does not exclude withheld reviews.
+  const stats = new Map(catalogue.films.map(f => [f.id, { t: f.count, r: f.yes }]));
 
   const score = (id: number): number | null => {
     const s = stats.get(id);
