@@ -1,3 +1,5 @@
+import { MIN_REVIEWS_FOR_VERDICT as MIN_REVIEWS } from '@/lib/utils/consensus-config';
+import { QUARANTINE_FILTER } from '@/lib/data/review-integrity';
 import Link from 'next/link';
 import { SectionHeading } from '@/components/ui/section-heading';
 import { supabase } from '@/lib/supabase';
@@ -39,10 +41,10 @@ export async function TmdbRow({ title, subtitle, endpoint, variant = 'portrait',
   const poolIds = pool.map((m: any) => m.id);
   const { data: reviews } = await supabase
     .from('reviews')
-    .select('movie_id, recommend')
+    .select('movie_id, recommend').not('id', 'in', QUARANTINE_FILTER)
     .in('movie_id', poolIds);
 
-  const MIN_REVIEWS = 4;
+
   const reviewMap = new Map<number, { total: number; scored: number; recs: number }>();
   for (const r of reviews ?? []) {
     const e = reviewMap.get(r.movie_id) ?? { total: 0, scored: 0, recs: 0 };

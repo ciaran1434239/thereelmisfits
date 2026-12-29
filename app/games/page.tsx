@@ -1,3 +1,4 @@
+import { QUARANTINE_FILTER } from '@/lib/data/review-integrity';
 export const dynamic = 'force-dynamic';
 
 import type { Metadata } from 'next';
@@ -29,7 +30,7 @@ export default async function GamesPage({ searchParams }: PageProps) {
   // ── Pull reviewed games from DB ───────────────────────────────────────────
   const { data: games } = await supabase
     .from('games')
-    .select('id, title, cover_image_id, reviews(recommend, score, posted_at)');
+    .select('id, title, cover_image_id, reviews(recommend, score, posted_at)').not('reviews.id','in',QUARANTINE_FILTER);
 
   const gamesWithReviews = (games ?? []).filter(
     g => Array.isArray(g.reviews) && g.reviews.length > 0
@@ -41,7 +42,7 @@ export default async function GamesPage({ searchParams }: PageProps) {
       const igdb = await getGameById(game.id).catch(() => null);
 
       const reviews   = game.reviews as { recommend: boolean | null; score: number; posted_at: string }[];
-      const MIN       = 4;
+      const MIN       = 5;
       const scored    = reviews.filter(r => r.recommend !== null);
       const recCount  = scored.filter(r => r.recommend === true).length;
       const passCount = scored.filter(r => r.recommend === false).length;

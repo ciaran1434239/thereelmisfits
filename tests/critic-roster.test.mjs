@@ -68,3 +68,12 @@ test('no fabricated superlative for a lone eligible channel', () => {
   assert.notEqual(critic.tag, 'Most generous');
   assert.notEqual(critic.tag, 'Most active lately');
 });
+
+test('weekly picks contain genuine recent recommends and exclude previously displayed movies', async () => {
+  const { weeklyCriticPicks } = await import('../lib/data/critic-roster.ts');
+  const pool = [...rows('a',25,20), ...rows('b',25,15)];
+  const chosen = weeklyCriticPicks(pool,now,new Set([1,2]));
+  assert.ok(chosen);
+  assert.ok(chosen.picks.every(p=>p.recommend===true && p.movie_id>2 && p.creator.id===chosen.critic.id));
+  assert.equal(weeklyCriticPicks(pool,now,new Set([1,2])).critic.id,chosen.critic.id);
+});

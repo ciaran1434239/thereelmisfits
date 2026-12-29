@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { supabase } from '@/lib/supabase';
-import { isBlocklisted, extractSeason, pickSnippet, isAvailableForReview, pickBestByRelease } from '@/lib/sync-helpers';
+import { isBlocklisted, extractSeason, pickSnippet, isAvailableForReview, pickBestByRelease, hasTvEvidence } from '@/lib/sync-helpers';
 
 export const maxDuration = 300;
 export const dynamic = 'force-dynamic';
@@ -158,29 +158,13 @@ async function findOnTmdb(
       { next: { revalidate: 86400 } },
     );
     if (!res.ok) return null;
-    const hit = pickBestByRelease((await res.json()).results ?? [], videoTitle, publishedAt);
+    const hit = pickBestByRelease((await res.json()).results ?? [], videoTitle, publishedAt, q);
     return hit ? { ...hit, actualType: type } : null;
   };
 
-  // Try the AI-classified type first
-  const primary = await searchType(title, preferredType);
-  if (primary) return primary;
-
-  // Retry stripping trailing season number / year
-  const stripped = title.replace(/\s+(season\s+)?\d+$/i, '').trim();
-  if (stripped && stripped !== title) {
-    const strippedPrimary = await searchType(stripped, preferredType);
-    if (strippedPrimary) return strippedPrimary;
-  }
-
-  // For movies: never fall back to TV — a failed movie search should return null
-  // rather than misfiling the review under a promo/special with a similar name.
-  // For TV: falling back to movie is fine (handles genuine TV movies / ambiguous cases).
-  if (preferredType === 'movie') return null;
-
-  // Last resort for TV: try movie
-  const fallback = await searchType(title, 'movie');
-  return fallback;
+  // Preserve sequel numbers; only remove a clearly labelled TV season.
+  const query = preferredType === 'tv' ? title.replace(/\s+season\s+\d+$/i, '').trim() : title;
+  return searchType(query, preferredType);
 }
 
 // ── Route ─────────────────────────────────────────────────────────────────────
@@ -302,6 +286,7 @@ export async function GET(req: NextRequest) {
 
         // Find it on TMDB — multi-search returns the actual media_type so we
         // aren't locked into what the AI guessed.
+        if (classification.contentType === 'movie' && hasTvEvidence(vTitle + " " + (video.snippet.description ?? "").slice(0,600))) { skippedNoTmdb++; continue; }
         const tmdb = await findOnTmdb(classification.contentTitle, classification.contentType as 'movie' | 'tv', TMDB_KEY, vTitle, video.snippet.publishedAt);
         if (!tmdb) {
           console.log(`  ? no TMDB match for "${classification.contentTitle}" (${classification.contentType})`);

@@ -1,3 +1,5 @@
+import { headers } from 'next/headers';
+import { resolveRegion, regionalDate, type Region, type RegionalRelease } from './availability-rules';
 import { getVerdictsFeed, type VerdictFilter, type VerdictItem } from '@/lib/data/verdicts-feed';
 
 export type Availability = 'all' | 'cinemas' | 'new' | 'streaming';
@@ -17,6 +19,7 @@ interface TmdbResult {
   release_date?: string;
   genres?: { id: number; name: string }[];
   keywords?: { keywords?: { name: string }[] };
+  release_dates?: { results?: { iso_3166_1: string; release_dates: RegionalRelease[] }[] };
   "watch/providers"?: { results?: Record<string, { flatrate?: unknown[] }> };
 }
 
@@ -25,10 +28,7 @@ interface TmdbList {
 }
 
 const KEY = process.env.TMDB_API_KEY;
-// The existing cinema rows use GB. Label the region explicitly instead of
-// pretending that prices or availability apply everywhere.
-export const AVAILABILITY_REGION = 'GB';
-export const AVAILABILITY_REGION_LABEL = 'UK';
+const AVAILABILITY_REGION = 'GB'; // Legacy genre discovery only; homepage uses visitorRegion.
 
 export function filmArtwork(path: string | null | undefined, size: 'w1280' | 'w780' | 'w500' = 'w780') {
   return typeof path === 'string' && path.startsWith('/') && !path.startsWith('//')
@@ -73,24 +73,13 @@ export async function getDiscoveryFilms(filter: VerdictFilter = 'all', exclude: 
   return enriched;
 }
 
-export async function getAvailabilityIds(availability: Availability): Promise<Set<number> | null> {
+export async function getAvailabilityIds(availability: Availability, region: Region = "GB"): Promise<Set<number> | null> {
   if (availability !== 'cinemas') return null;
-  const path = `movie/now_playing?region=${AVAILABILITY_REGION}`;
+  const path = `movie/now_playing?region=${region}`;
   const first = await tmdb<TmdbList & {total_pages?:number}>(`${path}&page=1`);
   const count = Math.min(10, first?.total_pages ?? 1);
   const pages = [first, ...await Promise.all(Array.from({ length: Math.max(0, count-1) }, (_,i) => tmdb<TmdbList>(`${path}&page=${i+2}`)))];
   return new Set(pages.flatMap(p => Array.isArray(p?.results) ? p.results.map(m => m.id) : []));
-}
-
-export function matchesAvailability(film: DiscoveryFilm, availability: Availability, ids: Set<number> | null, now = new Date()): boolean {
-  if (availability === 'all') return true;
-  if (availability === 'streaming') return film.streamingInRegion === true;
-  if (availability === 'new') {
-    if (!film.releaseDate) return false;
-    const date = new Date(film.releaseDate + 'T12:00:00Z').getTime();
-    return Number.isFinite(date) && date <= now.getTime() && date >= now.getTime() - 90 * 86_400_000;
-  }
-  return ids?.has(film.movieId) ?? false;
 }
 
 export interface GenreShelf {
@@ -133,23 +122,43 @@ export async function homeArtwork(movieId:number,backdrop:string|null,hero=false
  return filmArtwork(path,hero?'w1280':'w780');
 }
 
-export async function watchSelection<T extends {id:number}>(films:T[],tab:Availability,limit=8){
- if(tab==='all')return films.slice(0,limit);
- if(tab==='cinemas'){
-   const ids=await getAvailabilityIds(tab);
-   return films.filter(f=>ids?.has(f.id)).slice(0,limit);
- }
- const selected:T[]=[];
- const now=Date.now();
- for(let i=0;i<Math.min(60,films.length)&&selected.length<limit;i+=12){
-   const batch=films.slice(i,i+12);
-   const matches=await Promise.all(batch.map(async f=>{
-     const d=await tmdb<TmdbResult>('movie/'+f.id+'?append_to_response=keywords,watch/providers');
-     if(tab==='streaming')return !!d?.['watch/providers']?.results?.[AVAILABILITY_REGION]?.flatrate?.length;
-     const date=Date.parse(d?.release_date??'');
-     return date<=now && date>=now-90*86400000;
-   }));
-   selected.push(...batch.filter((_,index)=>matches[index]));
- }
- return selected.slice(0,limit);
+
+export async function visitorRegion(requested?: string) {
+  const h = await headers();
+  // Vercel supplies this country-level header. No IP/precise location is stored.
+  return resolveRegion(requested, h.get('x-vercel-ip-country'));
+}
+
+function dateOffset(days: number) {
+  return new Date(Date.now() + days * 86400000).toISOString().slice(0, 10);
+}
+function regionalReleases(d: TmdbResult | null, region: Region) {
+  return d?.release_dates?.results?.find(r => r.iso_3166_1 === region)?.release_dates ?? [];
+}
+
+export async function watchSelection<T extends {id:number}>(films:T[],tab:Availability,limit=8,region: Region = 'GB'){
+  if (tab === 'all') return films.slice(0,limit);
+  const ids = tab === 'cinemas' ? await getAvailabilityIds(tab, region) : null;
+  const candidates = tab === 'cinemas' ? films.filter(f => ids?.has(f.id)) : films;
+  const selected: T[] = [];
+  for (let i=0; i<Math.min(120,candidates.length) && selected.length<limit; i+=12) {
+    const batch = candidates.slice(i,i+12);
+    const matches = await Promise.all(batch.map(async f => {
+      const d = await tmdb<TmdbResult>('movie/'+f.id+'?append_to_response=release_dates,watch/providers');
+      if (tab === 'streaming') return !!d?.['watch/providers']?.results?.[region]?.flatrate?.length;
+      return !!regionalDate(regionalReleases(d,region), tab==='cinemas' ? [2,3] : [2,3,4], dateOffset(tab==='cinemas' ? -45 : -30), dateOffset(0));
+    }));
+    selected.push(...batch.filter((_,index)=>matches[index]));
+  }
+  return selected.slice(0,limit);
+}
+
+export async function comingSoon(region: Region, excluded: Set<number>) {
+  const list = await tmdb<{results?: {id:number;title:string;backdrop_path:string|null}[] }>('movie/upcoming?region='+region+'&page=1');
+  const results = await Promise.all((list?.results ?? []).filter(f=>!excluded.has(f.id)).slice(0,20).map(async f => {
+    const d = await tmdb<TmdbResult>('movie/'+f.id+'?append_to_response=release_dates,watch/providers');
+    const date = regionalDate(regionalReleases(d,region),[2,3],dateOffset(1),dateOffset(60));
+    return date ? {...f,date} : null;
+  }));
+  return results.filter((f): f is NonNullable<typeof f> => !!f).sort((a,b)=>a.date.localeCompare(b.date)).slice(0,4);
 }

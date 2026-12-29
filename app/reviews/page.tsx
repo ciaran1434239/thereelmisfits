@@ -1,3 +1,5 @@
+import { QUARANTINE_FILTER, displayMovieTitle } from '@/lib/data/review-integrity';
+import { MIN_REVIEWS_FOR_VERDICT as MIN_REVIEWS } from '@/lib/utils/consensus-config';
 export const dynamic = 'force-dynamic';
 
 import type { Metadata } from 'next';
@@ -42,8 +44,8 @@ export default async function ReviewsPage({ searchParams }: PageProps) {
   const searchQuery = params.search?.trim().toLowerCase() ?? '';
 
   const [{ data: movies }, { data: shows }] = await Promise.all([
-    supabase.from('movies').select('id, title, backdrop_path, reviews(recommend, score, posted_at)').order('title'),
-    supabase.from('shows').select('id, title, backdrop_path, reviews(recommend, score, posted_at)').order('title'),
+    supabase.from('movies').select('id, title, backdrop_path, reviews(recommend, score, posted_at)').not('reviews.id','in',QUARANTINE_FILTER).order('title'),
+    supabase.from('shows').select('id, title, backdrop_path, reviews(recommend, score, posted_at)').not('reviews.id','in',QUARANTINE_FILTER).order('title'),
   ]);
 
   const moviesWithReviews = (movies || []).filter(m => Array.isArray(m.reviews) && m.reviews.length > 0);
@@ -54,7 +56,7 @@ export default async function ReviewsPage({ searchParams }: PageProps) {
       const tmdb = await getTMDBDetails(movie.id, superheroFilter);
 
       const reviews = movie.reviews as { recommend: boolean | null; score: number; posted_at: string }[];
-      const MIN_REVIEWS = 4;
+
       const scoredReviews = reviews.filter(r => r.recommend !== null);
       const recCount = scoredReviews.filter(r => r.recommend === true).length;
       const passCount = scoredReviews.filter(r => r.recommend === false).length;
@@ -73,7 +75,7 @@ export default async function ReviewsPage({ searchParams }: PageProps) {
       return {
         title: {
           id: String(movie.id),
-          title: movie.title || 'Unknown',
+          title: displayMovieTitle(movie.title || 'Unknown'),
           year,
           director: '',
           genre: genres,
@@ -102,7 +104,7 @@ export default async function ReviewsPage({ searchParams }: PageProps) {
       const tmdb = await fetch(`https://api.themoviedb.org/3/tv/${show.id}?api_key=${apiKey}`, { next: { revalidate: 86400 } }).then(r => r.ok ? r.json() : null);
 
       const reviews = show.reviews as { recommend: boolean | null; score: number; posted_at: string }[];
-      const MIN_REVIEWS = 4;
+
       const scoredReviews = reviews.filter(r => r.recommend !== null);
       const recCount = scoredReviews.filter(r => r.recommend === true).length;
       const passCount = scoredReviews.filter(r => r.recommend === false).length;

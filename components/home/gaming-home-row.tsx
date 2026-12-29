@@ -1,3 +1,5 @@
+import { MIN_REVIEWS_FOR_VERDICT as MIN_REVIEWS } from '@/lib/utils/consensus-config';
+import { QUARANTINE_FILTER } from '@/lib/data/review-integrity';
 import Link from 'next/link';
 import { SectionHeading } from '@/components/ui/section-heading';
 import { supabase } from '@/lib/supabase';
@@ -8,7 +10,7 @@ import { badgeClasses } from '@/lib/utils/score-tier';
 export async function GamingHomeRow() {
   const { data: reviewRows } = await supabase
     .from('reviews')
-    .select('game_id, recommend')
+    .select('game_id, recommend').not('id', 'in', QUARANTINE_FILTER)
     .not('game_id', 'is', null);
 
   if (!reviewRows?.length) return null;
@@ -36,7 +38,7 @@ export async function GamingHomeRow() {
   if (!games?.length) return null;
 
   const gameMap = new Map((games as any[]).map(g => [g.id, g]));
-  const MIN_REVIEWS = 4;
+
 
   const items = topIds
     .map(id => {

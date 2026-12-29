@@ -41,7 +41,7 @@ export async function FilmMosaic({ lead, leadArtwork, features }: { lead: LeadSt
             <h2>{main.headline ?? main.movieTitle}</h2>
             <span className="rm-feature-link">{main.reviewCount ? `See all ${main.reviewCount} scored ${main.reviewCount === 1 ? 'review' : 'reviews'}` : 'See film details'} ↗</span>
           </div>
-          {main.reviewCount > 0 && (
+          {main.reviewCount >= 5 && (
             <div className={`rm-feature-score ${main.pctPositive >= 60 ? 'rm-feature-score-positive' : ''}`}>
               <strong>{main.pctPositive}%</strong>
               <span>Recommend</span>
@@ -56,7 +56,7 @@ export async function FilmMosaic({ lead, leadArtwork, features }: { lead: LeadSt
             <div className="rm-tile-copy">
               <span className="rm-tile-kicker">{label}</span>
               <h3>{film.movieTitle}</h3>
-              {film.scoredCount >= 4 && <p>{Math.round(film.recCount / film.scoredCount * 100)}% recommend</p>}
+              {film.scoredCount >= 5 && <p>{Math.round(film.recCount / film.scoredCount * 100)}% recommend</p>}
             </div>
           </Link>
         ))}

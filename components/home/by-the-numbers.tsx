@@ -1,3 +1,5 @@
+import { MIN_REVIEWS_FOR_VERDICT as MIN_REVIEWS } from '@/lib/utils/consensus-config';
+import { QUARANTINE_FILTER } from '@/lib/data/review-integrity';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 import { pillCls } from '@/lib/utils/score-tier';
@@ -6,7 +8,7 @@ import { getCriticStandings } from '@/lib/data/critic-standings';
 import { SmartTinyPoster } from '@/components/ui/smart-poster';
 
 const TMDB = process.env.TMDB_API_KEY;
-const MIN_REVIEWS = 4;  // match hero: show score once at least 4 critics have given a verdict
+
 
 // ── Title case ───────────────────────────────────────────────────────────────
 // Some movies are stored in the DB as ALL CAPS. Convert to title case for display.
@@ -245,7 +247,7 @@ export async function ByTheNumbers() {
     tmdb('movie/now_playing?region=GB', { cache: 'no-store' }),
     supabase
       .from('reviews')
-      .select('movie_id, posted_at, movies(id, title)')
+      .select('movie_id, posted_at, movies(id, title)').not('id', 'in', QUARANTINE_FILTER)
       .not('movie_id', 'is', null)
       .order('posted_at', { ascending: false })
       .limit(300),   // large pool so we can find 5 scored movies
@@ -267,7 +269,7 @@ export async function ByTheNumbers() {
     // Fallback: fetch raw rows until RPC is deployed (run movie_score_stats SQL in Supabase)
     const { data: reviewRows } = await supabase
       .from('reviews')
-      .select('movie_id, recommend')
+      .select('movie_id, recommend').not('id', 'in', QUARANTINE_FILTER)
       .not('movie_id', 'is', null)
       .limit(10000);
     for (const row of reviewRows ?? []) {

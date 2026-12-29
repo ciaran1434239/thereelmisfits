@@ -1,10 +1,11 @@
+import { QUARANTINE_FILTER } from '@/lib/data/review-integrity';
 import { supabase } from '@/lib/supabase';
 import { Film, MessageSquare, Users } from 'lucide-react';
 
 export async function StatsBar() {
   const [{ count: movieCount }, { count: reviewCount }, { count: channelCount }] = await Promise.all([
     supabase.from('movies').select('*', { count: 'exact', head: true }),
-    supabase.from('reviews').select('*', { count: 'exact', head: true }),
+    supabase.from('reviews').select('*', { count: 'exact', head: true }).not('id', 'in', QUARANTINE_FILTER),
     supabase.from('creators').select('*', { count: 'exact', head: true }),
   ]);
 

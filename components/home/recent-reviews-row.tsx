@@ -158,7 +158,7 @@ export function RecentReviewsRow({
           const { content, href, reviews, latestDate } = group;
           const scored = reviews.filter((r: any) => r.recommend !== null);
           const recCount = scored.filter((r: any) => r.recommend).length;
-          const pct = scored.length < 4 ? null : Math.round((recCount / scored.length) * 100);
+          const pct = scored.length < 5 ? null : Math.round((recCount / scored.length) * 100);
           const badgeColor = pct !== null ? badgeClasses(pct) : null;
           const avatarReviews = reviews.slice(0, 3);
           const extraCount = reviews.length - avatarReviews.length;

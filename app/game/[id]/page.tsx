@@ -1,3 +1,5 @@
+import { MIN_REVIEWS_FOR_VERDICT as MIN_REVIEWS } from '@/lib/utils/consensus-config';
+import { QUARANTINE_FILTER } from '@/lib/data/review-integrity';
 export const dynamic = 'force-dynamic';
 
 import { notFound } from 'next/navigation';
@@ -41,7 +43,7 @@ export default async function GamePage({ params }: { params: Promise<{ id: strin
     getGameById(gameId),
     supabase
       .from('reviews')
-      .select('*, creators(id, name, handle, avatar_url)')
+      .select('*, creators(id, name, handle, avatar_url)').not('id', 'in', QUARANTINE_FILTER)
       .eq('game_id', gameId)
       .order('posted_at', { ascending: false }),
   ]);
@@ -61,7 +63,7 @@ export default async function GamePage({ params }: { params: Promise<{ id: strin
     : null;
 
   const totalReviews = reviews?.length ?? 0;
-  const MIN_REVIEWS  = 4;
+
   const scored       = (reviews ?? []).filter(r => r.recommend !== null);
   const recCount     = scored.filter(r => r.recommend === true).length;
   const recPct       = scored.length >= MIN_REVIEWS ? Math.round((recCount / scored.length) * 100) : null;

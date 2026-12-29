@@ -1,3 +1,5 @@
+import { MIN_REVIEWS_FOR_VERDICT as MIN_REVIEWS } from '@/lib/utils/consensus-config';
+import { QUARANTINE_FILTER } from '@/lib/data/review-integrity';
 import Link from 'next/link';
 import { SectionHeading } from '@/components/ui/section-heading';
 import { supabase } from '@/lib/supabase';
@@ -29,11 +31,11 @@ export async function NowPlayingRow({ excludeMovieId }: { excludeMovieId?: numbe
 
   if (!movies.length) return null;
 
-  const MIN_REVIEWS = 4;
+
   const movieIds = movies.map((m: any) => m.id);
   const { data: reviews } = await supabase
     .from('reviews')
-    .select('movie_id, recommend')
+    .select('movie_id, recommend').not('id', 'in', QUARANTINE_FILTER)
     .in('movie_id', movieIds)
     .not('recommend', 'is', null);
 

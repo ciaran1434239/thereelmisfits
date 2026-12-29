@@ -1,3 +1,4 @@
+import { pickBestByRelease, hasTvEvidence } from '@/lib/sync-helpers';
 import { NextRequest, NextResponse } from 'next/server';
 import { supabase } from '@/lib/supabase';
 import { pickSnippet, extractSeason, isAvailableForReview } from '@/lib/sync-helpers';
@@ -74,7 +75,7 @@ Return ONLY valid JSON: {"isReview": boolean, "contentTitle": string | null, "co
   }
 }
 
-async function findOnTmdb(title: string, type: 'movie' | 'tv', tmdbKey: string) {
+async function findOnTmdb(title: string, type: 'movie' | 'tv', tmdbKey: string, videoTitle: string, publishedAt: string) {
   const endpoint = type === 'movie' ? 'search/movie' : 'search/tv';
   const search = async (q: string) => {
     const res = await fetch(
@@ -82,11 +83,11 @@ async function findOnTmdb(title: string, type: 'movie' | 'tv', tmdbKey: string) 
       { next: { revalidate: 86400 } },
     );
     if (!res.ok) return null;
-    return ((await res.json()).results ?? [])[0] ?? null;
+    return pickBestByRelease((await res.json()).results ?? [], videoTitle, publishedAt, q);
   };
   const result = await search(title);
   if (result) return result;
-  const stripped = title.replace(/\s+(season\s+)?\d+$/i, '').trim();
+  const stripped = type === 'tv' ? title.replace(/\s+season\s+\d+$/i, '').trim() : title;
   if (stripped && stripped !== title) return search(stripped);
   return null;
 }
@@ -132,7 +133,9 @@ export async function GET(req: NextRequest) {
 
   let tmdbMatch: any = null;
   if (classification.isReview && classification.contentTitle && classification.contentType) {
-    tmdbMatch = await findOnTmdb(classification.contentTitle, classification.contentType, TMDB_KEY);
+    if (classification.contentType !== 'movie' || !hasTvEvidence(title + " " + description.slice(0,600))) {
+      tmdbMatch = await findOnTmdb(classification.contentTitle, classification.contentType, TMDB_KEY, title, publishedAt);
+    }
   }
 
   return NextResponse.json({

@@ -1,3 +1,4 @@
+import { QUARANTINE_FILTER } from '@/lib/data/review-integrity';
 import Link from 'next/link';
 import { ArrowRight, Star } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
@@ -8,7 +9,7 @@ export async function CriticPicksRow() {
 
   const { data: allReviews } = await supabase
     .from('reviews')
-    .select('movie_id, recommend, movies(id, title)');
+    .select('movie_id, recommend, movies(id, title)').not('id', 'in', QUARANTINE_FILTER);
 
   if (!allReviews?.length) return null;
 
@@ -24,7 +25,7 @@ export async function CriticPicksRow() {
   }
 
   const picks = Array.from(movieMap.entries())
-    .filter(([, v]) => v.total >= 3 && Math.round((v.recs / v.total) * 100) >= 75)
+    .filter(([, v]) => v.total >= 5 && Math.round((v.recs / v.total) * 100) >= 75)
     .sort((a, b) => {
       const pctA = Math.round((a[1].recs / a[1].total) * 100);
       const pctB = Math.round((b[1].recs / b[1].total) * 100);

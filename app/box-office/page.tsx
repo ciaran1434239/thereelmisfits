@@ -1,3 +1,5 @@
+import { MIN_REVIEWS_FOR_VERDICT as MIN_REVIEWS } from '@/lib/utils/consensus-config';
+import { QUARANTINE_FILTER } from '@/lib/data/review-integrity';
 export const dynamic = 'force-dynamic';
 
 import Link from 'next/link';
@@ -7,7 +9,7 @@ import { sanityClient, urlFor } from '@/lib/sanity';
 import { BoxOfficeBoard, type BOREntry } from '@/components/boxoffice/box-office-board';
 
 const TMDB_KEY = process.env.TMDB_API_KEY;
-const MIN_REVIEWS = 4;
+
 
 // ── Sanity articles ───────────────────────────────────────────────────────────
 
@@ -85,7 +87,7 @@ async function enrichRows(rows: any[]): Promise<BOREntry[]> {
   const { data: reviewRows } = movieIds.length
     ? await supabase
         .from('reviews')
-        .select('movie_id, recommend')
+        .select('movie_id, recommend').not('id', 'in', QUARANTINE_FILTER)
         .in('movie_id', movieIds)
         .not('recommend', 'is', null)
     : { data: [] };

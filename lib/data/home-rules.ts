@@ -1,5 +1,5 @@
 export function headline(title: string, pct: number, count: number) {
-  if (count < 5 && (pct < 25 || pct === 100)) return 'Early verdicts: ' + title;
+  if (count < 5) return 'Early verdicts: ' + title;
   if (pct === 0) return 'Not one like: ' + title;
   if (pct < 25) return 'Dead on upload: ' + title;
   if (pct < 40) return 'Thumbs down for ' + title;
@@ -114,7 +114,7 @@ export function charts(films: Film[], pin?: number) {
     [hero, ...best, ...clash.slice(0, 3)].map((f) => f?.id),
   );
   const picks = films.filter(
-    (f) => !excluded.has(f.id) && f.count >= 4 && f.pct >= 70,
+    (f) => !excluded.has(f.id) && f.count >= 5 && f.pct >= 70,
   );
   return { popular: popular.slice(0, 5), best, hero, clash, picks };
 }
@@ -160,4 +160,13 @@ export function excerptScore(text: string | null, recommend?: boolean) {
       (text.length <= 115 ? 2 : 0) +
       (/\bin awe\b/i.test(text) ? 2 : 0),
   );
+}
+
+export function hiddenGems(films: Film[], used: Set<number>, limit = 4) {
+  return films.filter(f => !used.has(f.id) && f.count >= 5 && f.count <= 10 && f.pct >= 80)
+    .sort((a,b) => b.pct-a.pct || b.count-a.count || b.latest-a.latest).slice(0,limit);
+}
+export function deadOnUpload(films: Film[], used: Set<number>, limit = 4) {
+  return films.filter(f => !used.has(f.id) && f.recentCount >= 5 && f.recentPct < 40)
+    .sort((a,b) => a.recentPct-b.recentPct || b.recentCount-a.recentCount || b.recentLatest-a.recentLatest).slice(0,limit);
 }

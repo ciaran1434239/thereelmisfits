@@ -29,7 +29,7 @@ export async function PosterRail({ films: suppliedFilms }: { films?: PosterFilm[
               <p className="mt-2 line-clamp-2 text-base font-bold leading-snug text-[#111] group-hover:underline underline-offset-2">
                 {tidyTitle(f.movieTitle)}
               </p>
-              {f.reviewCount >= 4 && <p title={`${f.reviewCount} scored reviews this month`} className="mt-1.5 text-xs font-semibold" style={{ color: f.pctPositive >= 50 ? '#16733b' : '#bd2026' }}>{f.pctPositive}% recommend</p>}
+              {f.reviewCount >= 5 && <p title={`${f.reviewCount} scored reviews this month`} className="mt-1.5 text-xs font-semibold" style={{ color: f.pctPositive >= 50 ? '#16733b' : '#bd2026' }}>{f.pctPositive}% recommend</p>}
             </Link>
           ))}
         </div>

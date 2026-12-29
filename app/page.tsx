@@ -1,3 +1,6 @@
+import { weeklyCriticPicks } from '@/lib/data/critic-roster';
+import { displayQuote, displayMovieTitle } from '@/lib/data/review-integrity';
+import { REGIONS, type Region } from '@/lib/data/availability-rules';
 import { Chart } from '@/components/home/film-chart-rail';
 import Link from 'next/link';
 import { Avatar } from '@/components/home/avatar';
@@ -7,12 +10,16 @@ import { getHomeCharts, takes } from '@/lib/data/critics-home';
 import {
   headline,
   videoId,
-  excerptScore,
+  hiddenGems,
+  deadOnUpload,
   type Film,
 } from '@/lib/data/home-rules';
 import {
   homeArtwork,
   watchSelection,
+  visitorRegion,
+  comingSoon,
+  filmArtwork,
   type Availability,
 } from '@/lib/data/home-discovery';
 import {
@@ -59,7 +66,7 @@ function Verdict({ yes }: { yes: boolean }) {
 }
 function Quote({ review: r }: { review: VerdictItem }) {
   const video = videoId(r.youtubeVideoId);
-  const snippet = r.snippet?.trim();
+  const snippet = displayQuote(r.snippet, r.recommend, 180);
   return (
     <a
       className="critic-quote"
@@ -75,7 +82,7 @@ function Quote({ review: r }: { review: VerdictItem }) {
           <strong>{r.creatorName}</strong>
           <Verdict yes={r.recommend} />
         </div>
-        {snippet && excerptScore(snippet) > 0 && (
+        {snippet && (
           <blockquote>“{snippet.replace(/^[“"]|[”"]$/g, '')}”</blockquote>
         )}
         <span className="quote-watch">
@@ -109,10 +116,10 @@ async function Feature({ film: f }: { film: Film }) {
             See the verdicts
           </span>
         </div>
-        <div className={'hero-stamp ' + getScoreTier(f.pct)}>
+        {f.count >= 5 ? <div className={'hero-stamp ' + getScoreTier(f.pct)}>
           <strong>{f.pct}%</strong>
           <span>Recommend</span>
-        </div>
+        </div> : <div className="hero-pending">Score pending</div>}
       </Link>
       <div className="debate">
         <h2>
@@ -124,7 +131,7 @@ async function Feature({ film: f }: { film: Film }) {
           <span className="positive">{f.yes} recommend</span>
           <span className="negative">{f.count - f.yes} skip it</span>
         </div>
-        <Bar pct={f.pct} />
+        {f.count >= 5 && <Bar pct={f.pct} />}
         <div className="opposing-reviews">
           {reviews.map((r) => (
             <Quote key={r.reviewId} review={r} />
@@ -137,7 +144,7 @@ async function Feature({ film: f }: { film: Film }) {
 async function Review({ review: r }: { review: VerdictItem }) {
   const video = videoId(r.youtubeVideoId);
   const still = await homeArtwork(r.movieId, r.movieBackdropPath ?? null);
-  const snippet = r.snippet?.trim();
+  const snippet = displayQuote(r.snippet, r.recommend, 95);
   const verdict = r.recommend ? 'Recommends' : 'Skip it';
   return (
     <article className="review-card">
@@ -187,7 +194,7 @@ async function Review({ review: r }: { review: VerdictItem }) {
       <Link className="review-title" href={`/movie/${r.movieId}`}>
         {r.movieTitle}
       </Link>
-      {snippet && excerptScore(snippet) > 0 && (
+      {snippet && (
         <blockquote className="review-excerpt" title={snippet}>
           “{snippet.replace(/^[“"]|[”"]$/g, '')}”
         </blockquote>
@@ -211,8 +218,10 @@ async function ClashCard({ film: f }: { film: Film }) {
     </article>
   );
 }
-async function FilmCard({ film: f }: { film: Film }) {
-  const pending = f.count < 4;
+async function FilmCard({ film: f, recent = false }: { film: Film; recent?: boolean }) {
+  const count = recent ? f.recentCount : f.count;
+  const pct = recent ? f.recentPct : f.pct;
+  const pending = count < 5;
   return (
     <Link
       className={pending ? 'radar-card' : 'watch-card'}
@@ -230,12 +239,12 @@ async function FilmCard({ film: f }: { film: Film }) {
           {pending ? (
             <strong>Score pending</strong>
           ) : (
-            <span className={'film-score ' + getScoreTier(f.pct)}>
-              {f.pct}% <small>recommend</small>
+            <span className={'film-score ' + getScoreTier(pct)}>
+              {pct}% <small>recommend</small>
             </span>
           )}
           <span className="film-count">
-            {f.count} scored {f.count === 1 ? 'review' : 'reviews'}
+            {count} scored {count === 1 ? 'review' : 'reviews'}
           </span>
         </div>
       </div>
@@ -246,16 +255,17 @@ async function FilmCard({ film: f }: { film: Film }) {
 export default async function HomePage({
   searchParams,
 }: {
-  searchParams: Promise<{ filter?: string; availability?: string }>;
+  searchParams: Promise<{ filter?: string; availability?: string; region?: string }>;
 }) {
   const params = await searchParams;
+  const region = await visitorRegion(params.region);
   const tab = tabs.find(([id]) => id === params.availability)?.[0] ?? 'all';
   const filter: VerdictFilter =
     filters.find(([id]) => id === params.filter)?.[0] ??
     (typeof params.filter === 'string' && params.filter.startsWith('channel:')
       ? (params.filter as VerdictFilter)
       : 'all');
-  const { films, critics, hero, clash, popular, best, picks } =
+  const { films, critics, votes, hero, clash, popular, best, picks } =
     await getHomeCharts();
   const featured = new Set(
     [hero, ...clash.slice(0, 3)]
@@ -265,18 +275,26 @@ export default async function HomePage({
   const reviews = await getVerdictsFeed(filter, 6, [...featured], {
     excludeShorts: true,
   });
-  const used = new Set([...featured, ...reviews.map((r) => r.movieId)]);
+  const used = new Set([...featured, ...best.map(f => f.id), ...reviews.map((r) => r.movieId)]);
+  const dead = deadOnUpload(films, used);
+  dead.forEach(f => used.add(f.id));
+  const gems = hiddenGems(films, used);
+  gems.forEach(f => used.add(f.id));
   const watchList = await watchSelection(
     picks.filter((f) => !used.has(f.id)),
     tab,
     8,
+    region,
   );
   watchList.forEach((f) => used.add(f.id));
-  const radar = films.filter((f) => f.count < 4 && !used.has(f.id)).slice(0, 3);
-  function url(nextFilter: string, nextTab: string) {
+  const weekly = weeklyCriticPicks(votes, Date.now(), used);
+  weekly?.picks.forEach(v=>used.add(v.movie_id));
+  const upcoming = await comingSoon(region, used);
+  function url(nextFilter: string, nextTab: string, nextRegion: Region = region) {
     const q = new URLSearchParams();
     if (nextFilter !== 'all') q.set('filter', nextFilter);
     if (nextTab !== 'all') q.set('availability', nextTab);
+    q.set('region', nextRegion);
     return q.size ? (`/?${q.toString()}` as const) : ('/' as const);
   }
   return (
@@ -384,13 +402,18 @@ export default async function HomePage({
               </Link>
             ))}
           </nav>
-          {tab !== 'all' && (
-            <p className="availability">
-              {tab === 'new'
-                ? 'Released in the last 90 days'
-                : 'UK availability via TMDB'}
-            </p>
-          )}
+          <div className="availability-control">
+            <p className="availability">{tab === 'new' ? 'Local cinema or digital release in the last 30 days' : tab === 'cinemas' ? 'Listed as now playing, with a local theatrical release in the last 45 days' : tab === 'streaming' ? 'Included with a streaming subscription (not rental)' : 'All recommendations, regardless of availability'} · {REGIONS[region]}{tab !== 'all' && ' · TMDB'}</p>
+            <form action="/" method="get" className="region-form">
+              {filter !== 'all' && <input type="hidden" name="filter" value={filter} />}
+              {tab !== 'all' && <input type="hidden" name="availability" value={tab} />}
+              <label htmlFor="availability-region">Country</label>
+              <select id="availability-region" name="region" defaultValue={region}>
+                {Object.entries(REGIONS).map(([code, name]) => <option key={code} value={code}>{name}</option>)}
+              </select>
+              <button type="submit">Apply</button>
+            </form>
+          </div>
           <div className="film-grid">
             {watchList.map((f) => (
               <FilmCard key={f.id} film={f} />
@@ -406,18 +429,47 @@ export default async function HomePage({
           )}
         </section>
         <MeetCritics critics={critics} />
-        {!!radar.length && (
-          <section className="under-radar">
+        {!!dead.length && (
+          <section className="dead-shelf">
+            <div className="section-heading"><h2>Dead on <em>upload</em></h2></div>
+            <p className="shelf-note">Below 40% recommended · 5+ scored reviews in the last 90 days</p>
+            <div className="film-grid">{dead.map(f => <FilmCard key={f.id} film={f} recent />)}</div>
+          </section>
+        )}
+        {!!gems.length && (
+          <section className="hidden-gems">
+            <div className="section-heading"><h2>Hidden <em>gems</em></h2></div>
+            <p className="shelf-note">80%+ recommended · 5–10 scored reviews, all time</p>
+            <div className="film-grid">{gems.map(f => <FilmCard key={f.id} film={f} />)}</div>
+          </section>
+        )}
+        {weekly && (
+          <section className="weekly-shelf">
             <div className="section-heading">
-              <h2>
-                Under the <em>radar</em>
-              </h2>
+              <h2>{weekly.critic.name}’s <em>picks</em></h2>
+              {weekly.critic.handle && <Link className="text-link" href={`/channel/${encodeURIComponent(weekly.critic.handle)}`}>More from this critic</Link>}
             </div>
-            <div className="radar-grid">
-              {radar.map((f) => (
-                <FilmCard key={f.id} film={f} />
-              ))}
-            </div>
+            <div className="weekly-credit"><Avatar size={44} name={weekly.critic.name} src={weekly.critic.avatarUrl} /><p className="shelf-note">One critic, different each week · Recent recommendations</p></div>
+            <div className="film-grid">{weekly.picks.map(v => (
+              <Link key={v.movie_id} className="watch-card" href={`/movie/${v.movie_id}`}>
+                <div className="film-image"><ReviewArtwork src={filmArtwork(v.backdrop)} title={v.title} /></div>
+                <h3 className="film-name">{v.title}</h3>
+                <Verdict yes />
+              </Link>
+            ))}</div>
+          </section>
+        )}
+        {!!upcoming.length && (
+          <section className="upcoming-shelf">
+            <div className="section-heading"><h2>Coming <em>soon</em></h2></div>
+            <p className="shelf-note">Upcoming theatrical releases · {REGIONS[region]} · TMDB</p>
+            <div className="film-grid">{upcoming.map(f => (
+              <Link key={f.id} className="watch-card" href={`/movie/${f.id}`}>
+                <div className="film-image"><ReviewArtwork src={filmArtwork(f.backdrop_path)} title={displayMovieTitle(f.title)} /></div>
+                <h3 className="film-name">{displayMovieTitle(f.title)}</h3>
+                <p className="film-count">{new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'}).format(new Date(f.date+'T00:00:00Z'))}</p>
+              </Link>
+            ))}</div>
           </section>
         )}
       </div>

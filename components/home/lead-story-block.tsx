@@ -62,11 +62,11 @@ export async function LeadStoryBlock({ story }: { story: LeadStoryFilm | null })
                 <h2 className="text-2xl font-black leading-[1.05] tracking-tight text-[#111] lg:text-[clamp(2rem,3vw,3rem)]">{story.headline ?? story.movieTitle}</h2>
               </Link>
               <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
-                {story.reviewCount > 0 ? (
+                {story.reviewCount >= 5 ? (
                   <span className="-rotate-3 text-[3.55rem] font-black italic leading-none tracking-[-0.09em] tabular-nums sm:text-[4.25rem]" style={{ color: story.pctPositive >= 50 ? GREEN : RED }}>{story.pctPositive}%</span>
                 ) : <span className="text-2xl font-bold text-[#555]">Unscored</span>}
                 <div className="text-sm leading-snug text-[#555]">
-                  {story.reviewCount > 0 && <p className="font-bold text-[#111]">recommend it</p>}
+                  {story.reviewCount >= 5 && <p className="font-bold text-[#111]">recommend it</p>}
                   <p>{story.reviewCount} scored {story.reviewCount === 1 ? 'review' : 'reviews'}</p>
                 </div>
               </div>

@@ -1,3 +1,4 @@
+import { QUARANTINE_FILTER, displayMovieTitle, displayQuote } from '@/lib/data/review-integrity';
 import { unstable_cache } from 'next/cache';
 import { supabase } from '@/lib/supabase';
 import {
@@ -22,7 +23,7 @@ export const getCatalogue = unstable_cache(
         .select(
           'id,movie_id,posted_at,recommend,youtube_video_id,movies!inner(title,backdrop_path),creators(id,name,handle,avatar_url)',
           { count: 'exact' },
-        )
+        ).not('id', 'in', QUARANTINE_FILTER)
         .not('recommend', 'is', null)
         .not('movie_id', 'is', null)
         .order('id')
@@ -38,7 +39,7 @@ export const getCatalogue = unstable_cache(
             movie_id: row.movie_id,
             posted_at: row.posted_at,
             recommend: row.recommend,
-            title: movie.title,
+            title: displayMovieTitle(movie.title),
             backdrop: movie.backdrop_path,
             reviewId: String(row.id),
             youtubeVideoId: row.youtube_video_id ?? null,
@@ -58,15 +59,16 @@ export const getCatalogue = unstable_cache(
     const now = Date.now();
     return {
       films: summarize(votes, now),
+      votes,
       critics: selectCritics(summarizeCritics(votes, now)),
     };
   },
-  ['critics-home-catalogue-v2'],
+  ['critics-home-catalogue-v4'],
   { revalidate: 300 },
 );
 
 export async function getHomeCharts() {
-  const [{ films, critics }, { data: pin }] = await Promise.all([
+  const [{ films, critics, votes }, { data: pin }] = await Promise.all([
     getCatalogue(),
     supabase
       .from('editorial_pins')
@@ -77,7 +79,7 @@ export async function getHomeCharts() {
     pin?.pinned_until && Date.parse(pin.pinned_until) > Date.now()
       ? pin.movie_id
       : undefined;
-  return { films, critics, ...charts(films, active) };
+  return { films, critics, votes, ...charts(films, active) };
 }
 
 export async function takes(id: number) {
@@ -85,14 +87,14 @@ export async function takes(id: number) {
     .from('reviews')
     .select(
       'id,youtube_video_id,posted_at,snippet,verdict_short,score,recommend,movie_id,movies(id,title,backdrop_path),creators(id,name,handle,avatar_url)',
-    )
+    ).not('id', 'in', QUARANTINE_FILTER)
     .eq('movie_id', id)
     .not('recommend', 'is', null)
     .order('posted_at', { ascending: false, nullsFirst: false });
   if (error) throw error;
   const rows: VerdictItem[] = data.map(mapRow).filter((r) => !!r.creatorId);
   const rank = (r: VerdictItem) =>
-    excerptScore(r.snippet, r.recommend) + (videoId(r.youtubeVideoId) ? 2 : 0);
+    excerptScore(displayQuote(r.snippet, r.recommend, 180), r.recommend) + (videoId(r.youtubeVideoId) ? 2 : 0);
   rows.sort((a, b) => rank(b) - rank(a));
   const first = rows.find((r) => r.recommend) ?? rows[0];
   if (!first) return [];

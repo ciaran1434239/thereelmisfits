@@ -1,3 +1,5 @@
+import { MIN_REVIEWS_FOR_VERDICT as MIN_REVIEWS } from '@/lib/utils/consensus-config';
+import { QUARANTINE_FILTER } from '@/lib/data/review-integrity';
 import Link from 'next/link';
 import { ArrowUpRight } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
@@ -22,14 +24,14 @@ export async function FeaturedReviewCard({ excludeMovieId }: { excludeMovieId?: 
 
   const { data: reviews } = await supabase
     .from('reviews')
-    .select('movie_id, recommend, snippet, movies(id, title, backdrop_path, release_date), creators(id, name, avatar_url)')
+    .select('movie_id, recommend, snippet, movies(id, title, backdrop_path, release_date), creators(id, name, avatar_url)').not('id', 'in', QUARANTINE_FILTER)
     .not('movies', 'is', null)
     .gte('posted_at', sixtyDaysAgo);
 
   if (!reviews?.length) return null;
 
   // Aggregate to find the most-reviewed recent movie
-  const MIN_REVIEWS = 4;
+
 
   const movieMap = new Map<number, {
     movie: any;

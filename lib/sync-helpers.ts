@@ -15,13 +15,6 @@ const STOP_WORDS = new Set([
   'this','that','with','from','my','me','we','our','as','by','be','are','was','were',
 ]);
 
-// Subtitle words reviewers commonly drop from long official titles.
-const SUBTITLE_DROPS = new Set([
-  'part','one','two','three','four','five','chapter','volume','vol',
-  'reckoning','awakens','rises','strikes','returns','reloaded',
-  'revolutions','resurrection','legacy',
-]);
-
 function normalize(s: string): string {
   return s.toLowerCase().replace(/[^\w\s]/g, ' ').replace(/\s+/g, ' ').trim();
 }
@@ -32,30 +25,21 @@ function tokenize(title: string): string[] {
     .filter(w => (w.length >= 3 || /^\d+$/.test(w)) && !STOP_WORDS.has(w));
 }
 
-/**
- * All significant tokens from the content title must appear in the video title.
- *
- * Intentionally permissive — it only answers "could this video be about this content?",
- * not "is this a review?". The AI classifies intent; this just prevents mismatches.
- *
- * Single-token titles (e.g. "Her", "It", "Us") are always rejected as too ambiguous.
- * Also tries a "core-only" match after stripping common subtitle words.
- */
+export function hasTvEvidence(text: string) {
+  return /\b(?:season\s+\d+|episodes?\s+\d+|s\d+e\d+|HBO\s+(?:original\s+)?(?:series|show)|(?:series|show)\s+on\s+HBO)\b/i.test(text);
+}
+
 export function titleMatchesContent(videoTitle: string, contentTitle: string): boolean {
-  const tokens = tokenize(contentTitle);
-  if (tokens.length === 0) return false;
-  // Single-token titles are too ambiguous — "it" matches everything
-  if (tokens.length === 1) return false;
-
-  const videoNorm = normalize(videoTitle);
-
-  // Full token match — every significant word from the content title must appear
-  if (tokens.every(t => videoNorm.includes(t))) return true;
-
-  // Core match — drop subtitle filler words (e.g. "Part Two", "Awakens"), still need ≥2
-  const coreTokens = tokens.filter(t => !SUBTITLE_DROPS.has(t));
-  if (coreTokens.length < 2) return false;
-  return coreTokens.every(t => videoNorm.includes(t));
+  const title = normalize(contentTitle);
+  const video = normalize(videoTitle);
+  if (!title) return false;
+  const index = (' ' + video + ' ').indexOf(' ' + title + ' ');
+  if (index < 0) return false;
+  const remainder = video.slice(index + title.length).trim();
+  if (/^(?:part|chapter|volume|vol)\s+\w+|^(?:[2-9]|ii|iii|iv|vi|vii|viii)\b/i.test(remainder)) return false;
+  // A single word needs title-like framing, not a random mention.
+  if (!title.includes(' ')) return video.startsWith(title + ' ') && /\breview\b/i.test(videoTitle);
+  return true;
 }
 
 // ── AI review analysis ────────────────────────────────────────────────────────
@@ -117,12 +101,12 @@ Return ONLY valid JSON: {"isReview": boolean, "score": number, "recommend": bool
 
     const data = await res.json();
     const content = data.choices?.[0]?.message?.content;
-    if (!content) return { isReview: true, score: 0, recommend: null, snippet: null };
+    if (!content) return { isReview: false, score: 0, recommend: null, snippet: null };
     return JSON.parse(content);
   } catch (e) {
     console.error('AI Analysis Error:', e);
-    // Let it through so backfill can try later
-    return { isReview: true, score: 0, recommend: null, snippet: null };
+    // Fail closed: never attach an unclassified video to a guessed title.
+    return { isReview: false, score: 0, recommend: null, snippet: null };
   }
 }
 
@@ -257,43 +241,25 @@ export function pickSnippet(rawDesc: string): string | null {
 interface TmdbHit {
   title?: string;
   name?: string;
+  original_title?: string;
+  original_name?: string;
   release_date?: string;
   first_air_date?: string;
-  popularity?: number;
 }
 
-const normTitle = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
-
-/**
- * TMDB title searches return old and new versions of the same name ("Sense and
- * Sensibility" 1995 and 2026). Picking result #1 files new reviews under whichever
- * ranks first. Instead, among same-titled hits:
- *   1. a year in the video title wins ("Dune (1984) review");
- *   2. otherwise the most recent real version already out (or ≤14 days from release)
- *      when the video was published. Tiny shorts/fan films are ignored by requiring
- *      ≥25% of the best hit's popularity.
- * Falls back to the top result when there is nothing to disambiguate.
- */
-export function pickBestByRelease<T extends TmdbHit>(results: T[], videoTitle: string, publishedAt: string | Date): T | null {
-  const top = results[0];
-  if (!top) return null;
-
-  const topName = normTitle(top.title ?? top.name ?? '');
-  const dateOf = (r: T) => new Date(r.release_date ?? r.first_air_date ?? '').getTime();
-  const same = results.filter(r => normTitle(r.title ?? r.name ?? '') === topName && !Number.isNaN(dateOf(r)));
-  if (same.length < 2) return top;
-
-  const yearInTitle = videoTitle.match(/\b(19\d{2}|20\d{2})\b/);
-  if (yearInTitle) {
-    const hit = same.find(r => new Date(dateOf(r)).getUTCFullYear() === Number(yearInTitle[1]));
-    if (hit) return hit;
-  }
-
-  const maxPop = Math.max(...same.map(r => r.popularity ?? 0));
-  const real = same.filter(r => (r.popularity ?? 0) >= maxPop * 0.25);
+export function pickBestByRelease<T extends TmdbHit>(results: T[], videoTitle: string, publishedAt: string | Date, expectedTitle: string): T | null {
+  const expected = normalize(expectedTitle);
+  if (!expected || !titleMatchesContent(videoTitle, expectedTitle)) return null;
   const published = new Date(publishedAt).getTime();
-  const outByThen = real.filter(r => dateOf(r) <= published + 14 * 86_400_000);
-  if (!outByThen.length) return top;
-
-  return outByThen.reduce((best, r) => (dateOf(r) > dateOf(best) ? r : best));
+  if (!Number.isFinite(published)) return null;
+  const year = videoTitle.match(/\((19\d{2}|20\d{2})\)|\b(?:movie|film|series)\s+(19\d{2}|20\d{2})\b/i);
+  const explicit = year ? Number(year[1] ?? year[2]) : null;
+  const candidates = results.filter(r => {
+    const names = [r.title,r.name,r.original_title,r.original_name].filter(Boolean).map(n=>normalize(n!));
+    const date = Date.parse(r.release_date ?? r.first_air_date ?? '');
+    return names.includes(expected) && Number.isFinite(date) && date <= published + 14*86400000 &&
+      (!explicit || new Date(date).getUTCFullYear()===explicit);
+  });
+  // An exact title can still be a remake. Do not rank ambiguous versions by popularity.
+  return candidates.length === 1 ? candidates[0] ?? null : null;
 }

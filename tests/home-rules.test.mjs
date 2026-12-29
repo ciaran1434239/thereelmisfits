@@ -23,7 +23,7 @@ test('headline boundaries and low-volume exceptions', () => {
       assert.equal(headline('Film', pct, 5), expected);
       assert.equal(
         headline('Film', pct, 4),
-        pct < 25 || pct === 100 ? 'Early verdicts: Film' : expected,
+        'Early verdicts: Film',
       );
     }
 });
@@ -66,7 +66,7 @@ test('Best reviewed ranks all eligible movies before limiting and leaves distinc
   );
   assert.deepEqual(
     picks.map((f) => f.id),
-    [6],
+    [],
   );
 });
 test('Clash excludes hero, sparse results and out-of-range scores', () => {

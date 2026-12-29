@@ -7,6 +7,8 @@ import {
   pickSnippet,
   snippetFromTitle,
   titleMatchesContent,
+  hasTvEvidence,
+  pickBestByRelease,
   isBlocklisted,
 } from '@/lib/sync-helpers';
 
@@ -74,13 +76,13 @@ export async function GET() {
           backdrop_path: movie.backdrop_path,
         });
 
-        const matches = recentVideos.filter((v: any) => titleMatchesContent(v.snippet.title, movie.title));
+        const matches = recentVideos.filter((v: any) => titleMatchesContent(v.snippet.title, movie.title) && !!movie.release_date && Math.abs(Date.parse(v.snippet.publishedAt)-Date.parse(movie.release_date))<=45*86400000 && !!pickBestByRelease([movie],v.snippet.title,v.snippet.publishedAt,movie.title));
 
         for (const match of matches) {
           const videoId = match.snippet.resourceId.videoId;
           if (processedVideoIds.has(videoId)) continue;
 
-          if (/season\s+\d+|episode\s+\d+|\bs\d+e\d+\b/i.test(match.snippet.title)) {
+          if (hasTvEvidence(match.snippet.title + ' ' + (match.snippet.description ?? '').slice(0,600))) {
             continue; 
           }
 
@@ -134,7 +136,7 @@ export async function GET() {
           poster_path: show.poster_path,
         });
 
-        const matches = recentVideos.filter((v: any) => titleMatchesContent(v.snippet.title, show.name));
+        const matches = recentVideos.filter((v: any) => titleMatchesContent(v.snippet.title, show.name) && hasTvEvidence(v.snippet.title));
 
         for (const match of matches) {
           const videoId = match.snippet.resourceId.videoId;

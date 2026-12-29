@@ -97,6 +97,19 @@ export function selectCritics(critics: Critic[], limit = 6): FeaturedCritic[] {
     add(highest, 'Most generous');
   }
   if (activity.length > 1) add(activity[0], 'Most active lately');
-  for (const c of activity) add(c, c.recent >= 20 ? 'Frequent reviewer' : null);
+  for (const c of activity) add(c, null);
   return selected;
+}
+
+export function weeklyCriticPicks(votes: Vote[], now: number, excluded: Set<number>) {
+  const active = summarizeCritics(votes, now).filter(c => c.count >= CRITIC_MINIMUM && c.recent > 0);
+  const candidates = active.map(critic => {
+    const recent = votes.filter(v => v.creator?.id === critic.id && v.recommend === true && !excluded.has(v.movie_id)
+      && Date.parse(v.posted_at ?? '') >= now - WINDOW_MS && Date.parse(v.posted_at ?? '') <= now)
+      .sort((a,b) => Date.parse(b.posted_at ?? '') - Date.parse(a.posted_at ?? '') || a.movie_id-b.movie_id);
+    const picks = [...new Map(recent.map(v => [v.movie_id,v])).values()].slice(0,4);
+    return {critic,picks};
+  }).filter(c => c.picks.length >= 3).sort((a,b)=>a.critic.id.localeCompare(b.critic.id));
+  const week = Math.floor((now + 3*86400000)/(7*86400000)); // UTC Monday
+  return candidates.length ? candidates[week % candidates.length] ?? null : null;
 }

@@ -1,3 +1,4 @@
+import { QUARANTINE_FILTER } from '@/lib/data/review-integrity';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 import { AvatarImg } from '@/components/ui/avatar-img';
@@ -10,7 +11,7 @@ export default async function ChannelsPage() {
 
   const { data: reviewCounts } = await supabase
     .from('reviews')
-    .select('creator_id');
+    .select('creator_id').not('id', 'in', QUARANTINE_FILTER);
 
   const countMap = new Map<string, number>();
   for (const r of reviewCounts || []) {

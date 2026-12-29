@@ -1276,3 +1276,37 @@
     gap: 8px;
   }
 }
+
+/* Review copy is a complete stored quotation or absent; never line-clamp it. */
+.rm-home :is(.review-excerpt, .quote-copy blockquote) {
+  display: block;
+  -webkit-line-clamp: unset;
+  overflow: visible;
+}
+.rm-home .hero-pending {
+  position: absolute;
+  bottom: 24px;
+  right: 24px;
+  padding: 8px 12px;
+  background: #191919;
+  font-weight: 700;
+}
+.rm-home .availability-control {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 0 0 24px;
+}
+.rm-home .availability-control .availability { margin: 0; flex: 1 1 280px; }
+.rm-home .region-form { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 13px; font-weight: 700; }
+.rm-home .region-form select, .rm-home .region-form button { border: 1px solid #b8b2a7; padding: 6px 8px; border-radius: 3px; background: transparent; color: var(--ink); }
+.rm-home .region-form button { background: var(--ink); color: white; cursor: pointer; border-color: var(--ink); }
+.rm-home .discovery :is(.dead-shelf,.hidden-gems,.upcoming-shelf) { margin-top: var(--section-gap); }
+.rm-home .shelf-note { font-size: 14px; color: var(--muted); margin: -12px 0 24px; }
+.rm-home .roster-rate { margin-top: 6px; }
+.rm-home .roster-tag { order: 2; min-height: 0; margin-top: 10px; }
+.rm-home .weekly-shelf { margin-top: var(--section-gap); }
+.rm-home .weekly-credit { display: flex; align-items: center; gap: 12px; margin: -8px 0 24px; }
+.rm-home .weekly-credit .shelf-note { margin: 0; }

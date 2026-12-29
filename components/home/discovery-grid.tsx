@@ -8,7 +8,7 @@ export function MovieReviewGrid({ films, showCritics = true }: { films: Discover
     <div className={`rm-film-grid ${films.length === 2 ? 'rm-film-grid-pair' : ''}`}>
       {films.map(film => {
         const videoId = film.youtubeVideoId && /^[A-Za-z0-9_-]{11}$/.test(film.youtubeVideoId) ? film.youtubeVideoId : null;
-        const pct = film.scoredCount >= 4 ? Math.round(film.recCount / film.scoredCount * 100) : null;
+        const pct = film.scoredCount >= 5 ? Math.round(film.recCount / film.scoredCount * 100) : null;
         return (
           <article className="rm-movie" key={film.movieId}>
             <Link href={`/movie/${film.movieId}`} className="rm-movie-image" aria-label={`Read reviews of ${film.movieTitle}`}>

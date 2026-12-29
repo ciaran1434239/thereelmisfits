@@ -1,3 +1,4 @@
+import { QUARANTINE_FILTER } from '@/lib/data/review-integrity';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 import { SectionHeading } from '@/components/ui/section-heading';
@@ -13,7 +14,7 @@ export async function TheSplit() {
   // Fetch all scored reviews + posted_at so we can weight toward recent coverage
   const { data: reviews } = await supabase
     .from('reviews')
-    .select('movie_id, recommend, posted_at, movies(id, title)')
+    .select('movie_id, recommend, posted_at, movies(id, title)').not('id', 'in', QUARANTINE_FILTER)
     .not('movie_id', 'is', null)
     .not('recommend', 'is', null);
 

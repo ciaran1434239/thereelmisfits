@@ -1,3 +1,4 @@
+import { QUARANTINE_FILTER } from '@/lib/data/review-integrity';
 import Link from 'next/link';
 import { SectionHeading } from '@/components/ui/section-heading';
 import { supabase } from '@/lib/supabase';
@@ -28,7 +29,7 @@ export async function TopOfChartRow({
 
   const { data: allReviews } = await supabase
     .from('reviews')
-    .select('movie_id, recommend, posted_at, movies(id, title, release_date)')
+    .select('movie_id, recommend, posted_at, movies(id, title, release_date)').not('id', 'in', QUARANTINE_FILTER)
     .gte('posted_at', cutoff);
 
   if (!allReviews || allReviews.length === 0) {
@@ -97,7 +98,7 @@ export async function TopOfChartRow({
       <SectionHeading label={subtitle} title={title} viewAllHref="/reviews" viewAllLabel="All reviews" />
       <div className="grid grid-cols-7 gap-x-2">
         {enriched.map(({ id, title: movieTitle, posterPath, year, pct, total }) => {
-          const showBadge = pct !== null && total >= 4;
+          const showBadge = pct !== null && total >= 5;
           const badgeColor = showBadge ? badgeClasses(pct!) : null;
           return (
             <Link key={id} href={`/movie/${id}`} className="group flex flex-col">

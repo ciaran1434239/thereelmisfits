@@ -1,3 +1,4 @@
+import { verifiedQuote } from '@/lib/data/review-integrity';
 import { NextRequest, NextResponse } from 'next/server';
 import { supabase } from '@/lib/supabase';
 
@@ -288,39 +289,6 @@ function detectContradiction(snippet: string, recommend: boolean): boolean {
   return false;
 }
 
-async function resolveSnippetSentiment(
-  snippet: string,
-  openaiKey: string,
-): Promise<boolean | null> {
-  try {
-    const res = await fetch('https://api.openai.com/v1/chat/completions', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${openaiKey}` },
-      body: JSON.stringify({
-        model: 'gpt-4o-mini',
-        temperature: 0,
-        response_format: { type: 'json_object' },
-        messages: [
-          {
-            role: 'system',
-            content: `Read this film/TV review quote and determine if the reviewer is recommending the film (positive) or not (negative).
-Handle double negatives correctly: "I don't see how this doesn't end up in my top films" = positive.
-Handle qualified praise: "Give it a chance" or "I recommend you give it a chance" = positive.
-Return ONLY: {"positive": true} or {"positive": false}`,
-          },
-          { role: 'user', content: snippet },
-        ],
-      }),
-    });
-    if (!res.ok) return null;
-    const data = await res.json();
-    const parsed = JSON.parse(data.choices?.[0]?.message?.content ?? '{}');
-    return typeof parsed.positive === 'boolean' ? parsed.positive : null;
-  } catch {
-    return null;
-  }
-}
-
 // ── Route handler ─────────────────────────────────────────────────────────────
 
 export async function GET(req: NextRequest) {
@@ -402,50 +370,23 @@ export async function GET(req: NextRequest) {
       continue;
     }
 
-    // ── Not a review — delete the row ────────────────────────────────────────
+    // Do not permanently delete a record based on one model response.
     if (!result.isReview) {
-      console.log(`  [backfill] ❌ not a review — deleting`);
-      const { error: deleteError } = await supabase
-        .from('reviews')
-        .delete()
-        .eq('id', review.id);
-      if (deleteError) {
-        console.log(`  [backfill] delete failed: ${deleteError.message}`);
-        failed++;
-      } else {
-        removed++;
-      }
+      failed++;
       continue;
     }
-
-    // ── Genuine review — update with verdict ──────────────────────────────────
     const rawSnippet = typeof result.snippet === 'string' ? result.snippet.trim() : null;
-    const snippet = rawSnippet && rawSnippet.length > 20 && !isBoilerplate(rawSnippet)
-      ? rawSnippet.slice(0, 180)
-      : null;
-
-    const score = result.score ?? 0;
-    // null = no signal found — excluded from % calculation (never guess)
-    let recommend: boolean | null = typeof result.recommend === 'boolean' ? result.recommend
-      : score > 0 ? score >= 5
-      : null;
-
-    // ── Consistency check: does the snippet contradict the verdict? ────────────
-    if (snippet && typeof recommend === 'boolean' && detectContradiction(snippet, recommend)) {
-      console.log(`  [consistency] ⚠️  snippet contradicts recommend=${recommend} — resolving…`);
-      const snippetSentiment = await resolveSnippetSentiment(snippet, OPENAI_KEY);
-      if (snippetSentiment !== null && snippetSentiment !== recommend) {
-        console.log(`  [consistency] flipping recommend: ${recommend} → ${snippetSentiment}`);
-        recommend = snippetSentiment;
-      } else {
-        console.log(`  [consistency] snippet sentiment confirmed or inconclusive — keeping recommend=${recommend}`);
-      }
-    }
+    const score = typeof result.score === 'number' && Number.isFinite(result.score) ? result.score : 0;
+    const recommend = typeof result.recommend === 'boolean' ? result.recommend : null;
+    // A quote is evidence, not a second vote. Never flip a verdict based on it.
+    const snippet = rawSnippet && !isBoilerplate(rawSnippet) &&
+      (recommend === null || !detectContradiction(rawSnippet,recommend))
+      ? verifiedQuote(rawSnippet,content,recommend) : null;
 
     const { error: updateError } = await supabase
       .from('reviews')
       .update({ score, snippet, recommend })
-      .eq('id', review.id);
+      .eq('id', review.id).eq('is_manual_override', false);
 
     if (updateError) {
       console.log(`  [backfill] DB update failed: ${updateError.message}`);

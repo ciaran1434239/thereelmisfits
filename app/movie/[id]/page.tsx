@@ -1,3 +1,5 @@
+import { MIN_REVIEWS_FOR_VERDICT as MIN_REVIEWS } from '@/lib/utils/consensus-config';
+import { QUARANTINE_FILTER, displayMovieTitle, displayQuote } from '@/lib/data/review-integrity';
 export const dynamic = 'force-dynamic';
 
 import { notFound } from 'next/navigation';
@@ -120,7 +122,7 @@ export default async function MoviePage({ params }: { params: Promise<{ id: stri
     getTMDBDetails(id),
     supabase
       .from('reviews')
-      .select('*, creators(id, name, handle, avatar_url)')
+      .select('*, creators(id, name, handle, avatar_url)').not('id', 'in', QUARANTINE_FILTER)
       .eq('movie_id', parseInt(id))
       .order('posted_at', { ascending: false }),
     supabase
@@ -130,8 +132,9 @@ export default async function MoviePage({ params }: { params: Promise<{ id: stri
   ]);
 
   if (!tmdb) notFound();
+  tmdb.title = displayMovieTitle(tmdb.title);
 
-  const MIN_REVIEWS = 4;
+
   const totalReviews = reviews?.length ?? 0;
   const scoredReviews = reviews?.filter(r => r.recommend !== null) ?? [];
   const recCount = scoredReviews.filter(r => r.recommend).length;
@@ -273,9 +276,8 @@ export default async function MoviePage({ params }: { params: Promise<{ id: stri
               ) : (
                 <div className="mt-8">
                   {reviews!.map((review) => {
-                    const snippet = isUsefulSnippet(review.snippet) ? review.snippet : null;
-                    const titleQuote = isOpinionatedTitle(review.title) ? review.title : null;
-                    const displayText = snippet ?? titleQuote;
+                    const snippet = isUsefulSnippet(review.snippet) ? displayQuote(review.snippet, review.recommend, 180) : null;
+                    const displayText = snippet;
                     const isRec = review.recommend === true;
                     const isPass = review.recommend === false;
 
@@ -293,7 +295,7 @@ export default async function MoviePage({ params }: { params: Promise<{ id: stri
                           </div>
 
                           {displayText ? (
-                            <p className="text-[16px] leading-relaxed line-clamp-3 max-w-[70ch] italic" style={{ fontFamily: HEADLINE, color: '#333' }}>
+                            <p className="text-[16px] leading-relaxed max-w-[70ch] italic" style={{ fontFamily: HEADLINE, color: '#333' }}>
                               &ldquo;{displayText}&rdquo;
                             </p>
                           ) : (

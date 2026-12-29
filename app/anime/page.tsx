@@ -1,3 +1,5 @@
+import { QUARANTINE_FILTER } from '@/lib/data/review-integrity';
+import { MIN_REVIEWS_FOR_VERDICT as MIN_REVIEWS } from '@/lib/utils/consensus-config';
 export const dynamic = 'force-dynamic';
 
 import type { Metadata } from 'next';
@@ -44,8 +46,8 @@ export default async function AnimePage({ searchParams }: PageProps) {
 
   // ── Pull every reviewed show + movie from DB ────────────────────────────────
   const [{ data: shows }, { data: movies }] = await Promise.all([
-    supabase.from('shows').select('id, title, backdrop_path, reviews(recommend, score, posted_at)').order('title'),
-    supabase.from('movies').select('id, title, backdrop_path, reviews(recommend, score, posted_at)').order('title'),
+    supabase.from('shows').select('id, title, backdrop_path, reviews(recommend, score, posted_at)').not('reviews.id','in',QUARANTINE_FILTER).order('title'),
+    supabase.from('movies').select('id, title, backdrop_path, reviews(recommend, score, posted_at)').not('reviews.id','in',QUARANTINE_FILTER).order('title'),
   ]);
 
   const showsWithReviews  = (shows  ?? []).filter(s => Array.isArray(s.reviews) && s.reviews.length > 0);
@@ -63,7 +65,7 @@ export default async function AnimePage({ searchParams }: PageProps) {
       if (!isJpAnime(tmdb)) return null;
 
       const reviews = show.reviews as { recommend: boolean | null; score: number; posted_at: string }[];
-      const MIN_REVIEWS = 4;
+
       const scored   = reviews.filter(r => r.recommend !== null);
       const recCount = scored.filter(r => r.recommend === true).length;
       const passCount = scored.filter(r => r.recommend === false).length;
@@ -102,7 +104,7 @@ export default async function AnimePage({ searchParams }: PageProps) {
       if (!isJpAnime(tmdb)) return null;
 
       const reviews = movie.reviews as { recommend: boolean | null; score: number; posted_at: string }[];
-      const MIN_REVIEWS = 4;
+
       const scored   = reviews.filter(r => r.recommend !== null);
       const recCount = scored.filter(r => r.recommend === true).length;
       const passCount = scored.filter(r => r.recommend === false).length;

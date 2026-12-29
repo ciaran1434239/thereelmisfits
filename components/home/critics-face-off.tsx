@@ -23,7 +23,7 @@ function Take({ review, positive }: { review: ReviewDigest; positive: boolean })
 
 export async function CriticsFaceOff({ films, excludeMovieIds }: { films: PosterFilm[]; excludeMovieIds: number[] }) {
   const eligible = films
-    .filter(f => !excludeMovieIds.includes(f.movieId) && f.reviewCount >= 4 && f.pctPositive >= 30 && f.pctPositive <= 70)
+    .filter(f => !excludeMovieIds.includes(f.movieId) && f.reviewCount >= 5 && f.pctPositive >= 30 && f.pctPositive <= 70)
     .sort((a, b) => Math.abs(a.pctPositive - 50) - Math.abs(b.pctPositive - 50) || b.reviewCount - a.reviewCount)
     .slice(0, 6);
 

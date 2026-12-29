@@ -1,3 +1,4 @@
+import { QUARANTINE_FILTER } from '@/lib/data/review-integrity';
 export const dynamic = 'force-dynamic';
 
 import { HomeHero }          from '@/components/home/home-hero';
@@ -18,7 +19,7 @@ export default async function MoviesPage() {
   const [{ data: allReviews }, heroMovieId] = await Promise.all([
     supabase
       .from('reviews')
-      .select('*, movies(*), shows(*), creators(*)')
+      .select('*, movies(*), shows(*), creators(*)').not('id', 'in', QUARANTINE_FILTER)
       .order('posted_at', { ascending: false }),
     getFeaturedMovieId(),
   ]);

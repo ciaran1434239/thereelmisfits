@@ -1,3 +1,4 @@
+import { QUARANTINE_FILTER } from '@/lib/data/review-integrity';
 /**
  * Battle of the Critics — pair selection with 48-hour rotation.
  *
@@ -88,7 +89,7 @@ export async function computePairs(): Promise<BattlePair[]> {
     .select(
       'id, movie_id, recommend, posted_at, snippet, creator_id, ' +
         'creators(id, name, handle, avatar_url), movies(id, title)'
-    )
+    ).not('id', 'in', QUARANTINE_FILTER)
     .not('movie_id', 'is', null)
     .not('recommend', 'is', null)
     .not('creator_id', 'is', null)
@@ -138,7 +139,7 @@ export async function computePairs(): Promise<BattlePair[]> {
     const agg = aggMap.get(movieId);
     if (!agg) continue;
     const total = agg.pros + agg.cons;
-    if (total < 4) continue;
+    if (total < 5) continue;
 
     // Both sides must have a valid, non-promo snippet
     const prosWithQuotes = pros.filter((r: any) => safeSnippet(r.snippet).length > 0);

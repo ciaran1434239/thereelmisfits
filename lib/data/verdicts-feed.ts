@@ -1,3 +1,4 @@
+import { QUARANTINE_FILTER, displayMovieTitle } from '@/lib/data/review-integrity';
 import { supabase } from '@/lib/supabase';
 import { durationSeconds, isShortReview } from './review-format';
 import { videoId } from './home-rules';
@@ -124,7 +125,7 @@ async function withTotals(items: VerdictItem[]): Promise<VerdictItem[]> {
   if (!items.length) return items;
   const { data } = await supabase
     .from('reviews')
-    .select('movie_id, recommend')
+    .select('movie_id, recommend').not('id', 'in', QUARANTINE_FILTER)
     .in(
       'movie_id',
       items.map((i) => i.movieId),
@@ -180,7 +181,7 @@ async function fetchVerdicts(
     .from('reviews')
     .select(
       'id, youtube_video_id, title, runtime, posted_at, snippet, verdict_short, score, recommend, movie_id, movies(id, title, backdrop_path), creators(id, name, handle, avatar_url)',
-    )
+    ).not('id', 'in', QUARANTINE_FILTER)
     .not('recommend', 'is', null)
     .not('movie_id', 'is', null)
     .order('posted_at', { ascending: false, nullsFirst: false })
@@ -211,7 +212,7 @@ export function mapRow(r: any): VerdictItem {
     score: r.score ?? null,
     recommend: !!r.recommend,
     movieId: r.movie_id,
-    movieTitle: movie?.title ?? 'Unknown',
+    movieTitle: displayMovieTitle(movie?.title ?? 'Unknown'),
     movieBackdropPath: movie?.backdrop_path ?? null,
     creatorId: String(creator?.id ?? ''),
     creatorName: creator?.name ?? 'Unknown',
@@ -230,7 +231,7 @@ export async function getPosterRailFilms(limit = 6): Promise<PosterFilm[]> {
 
   const { data } = await supabase
     .from('reviews')
-    .select('movie_id, recommend, movies(id, title)')
+    .select('movie_id, recommend, movies(id, title)').not('id', 'in', QUARANTINE_FILTER)
     .not('movie_id', 'is', null)
     .not('recommend', 'is', null)
     .gte('posted_at', since);
@@ -252,7 +253,7 @@ export async function getPosterRailFilms(limit = 6): Promise<PosterFilm[]> {
       if (r.recommend) b.recs++;
     } else
       byFilm.set(r.movie_id, {
-        title: movie?.title ?? 'Unknown',
+        title: displayMovieTitle(movie?.title ?? 'Unknown'),
         count: 1,
         recs: r.recommend ? 1 : 0,
       });

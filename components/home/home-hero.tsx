@@ -1,3 +1,4 @@
+import { QUARANTINE_FILTER } from '@/lib/data/review-integrity';
 import { Play } from 'lucide-react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
@@ -20,17 +21,17 @@ async function getFeaturedMovie() {
 
   const { data: movieReviews } = await supabase
     .from('reviews')
-    .select('recommend')
+    .select('recommend').not('id', 'in', QUARANTINE_FILTER)
     .eq('movie_id', movieId);
 
   const total  = movieReviews?.length ?? 0;
   const scored = (movieReviews ?? []).filter(r => r.recommend !== null).length;
   const recs   = (movieReviews ?? []).filter(r => r.recommend === true).length;
-  const recPct = scored >= 4 ? Math.round((recs / scored) * 100) : null;
+  const recPct = scored >= 5 ? Math.round((recs / scored) * 100) : null;
 
   const { data: topReviews } = await supabase
     .from('reviews')
-    .select('id, recommend, creators(id, name, avatar_url)')
+    .select('id, recommend, creators(id, name, avatar_url)').not('id', 'in', QUARANTINE_FILTER)
     .eq('movie_id', movieId)
     .not('recommend', 'is', null)
     .order('posted_at', { ascending: false })

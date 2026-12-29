@@ -1,3 +1,4 @@
+import { QUARANTINE_FILTER, displayMovieTitle } from '@/lib/data/review-integrity';
 export const dynamic = 'force-dynamic';
 
 import Link from 'next/link';
@@ -53,7 +54,7 @@ async function getWeeklyChart(type: 'movie' | 'tv'): Promise<ChartEntry[]> {
 
   const { data } = await supabase
     .from('reviews')
-    .select(`${col}, recommend, ${table}(id, title, poster_path), creators(name, avatar_url)`)
+    .select(`${col}, recommend, ${table}(id, title, poster_path), creators(name, avatar_url)`).not('id', 'in', QUARANTINE_FILTER)
     .not(col, 'is', null)
     .gte('posted_at', monday.toISOString())
     .lte('posted_at', sunday.toISOString())
@@ -68,7 +69,7 @@ async function getWeeklyChart(type: 'movie' | 'tv'): Promise<ChartEntry[]> {
     const id = content.id as number;
     const e = map.get(id) ?? {
       id,
-      title: content.title as string,
+      title: displayMovieTitle(content.title as string),
       poster_path: (content.poster_path ?? null) as string | null,
       reviewCount: 0,
       scoredCount: 0,
@@ -87,7 +88,7 @@ async function getWeeklyChart(type: 'movie' | 'tv'): Promise<ChartEntry[]> {
   }
 
   return Array.from(map.values())
-    .map(e => ({ ...e, pct: e.scoredCount < 4 ? null : Math.round((e.recCount / e.scoredCount) * 100) }))
+    .map(e => ({ ...e, pct: e.scoredCount < 5 ? null : Math.round((e.recCount / e.scoredCount) * 100) }))
     .sort((a, b) => b.reviewCount - a.reviewCount)
     .slice(0, 10);
 }

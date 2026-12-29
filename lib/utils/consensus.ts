@@ -20,8 +20,8 @@ export function computeConsensus(reviews: Review[]): Consensus {
 
   return {
     // Score is 0-100 (the average score on a 0-10 scale, scaled up).
-    score: Math.round(avgScore * 10),
-    recPct,
+    score: reviews.length < MIN_REVIEWS_FOR_VERDICT ? null : Math.round(avgScore * 10),
+    recPct: reviews.length < MIN_REVIEWS_FOR_VERDICT ? null : recPct,
     recCount,
     passCount,
     total: reviews.length,

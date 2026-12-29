@@ -35,4 +35,4 @@ export const CONSENSUS_THRESHOLDS = {
  * Minimum scored reviews before a verdict badge is shown at all.
  * Prevents one outlier from giving an obscure film a 100% badge.
  */
-export const MIN_REVIEWS_FOR_VERDICT = 3;
+export const MIN_REVIEWS_FOR_VERDICT = 5;

@@ -1,3 +1,4 @@
+import { QUARANTINE_FILTER } from '@/lib/data/review-integrity';
 import { supabase } from '@/lib/supabase';
 import { unstable_cache } from 'next/cache';
 import { getFeaturedMovieId } from '@/lib/data/featured-movie';
@@ -88,7 +89,7 @@ async function findFightFilm(windowDays: number): Promise<LeadStoryFilm | null> 
 
   const { data: rows } = await supabase
     .from('reviews')
-    .select('movie_id, recommend, posted_at, movies(id, title)')
+    .select('movie_id, recommend, posted_at, movies(id, title)').not('id', 'in', QUARANTINE_FILTER)
     .not('movie_id', 'is', null)
     .not('recommend', 'is', null)
     .gte('posted_at', since);
@@ -111,7 +112,7 @@ async function findFightFilm(windowDays: number): Promise<LeadStoryFilm | null> 
   let best: { movieId: number; title: string; fightScore: number; pctPositive: number; reviewCount: number } | null = null;
 
   for (const [movieId, b] of byFilm) {
-    if (b.total < 4) continue;
+    if (b.total < 5) continue;
     const pct = b.recs / b.total;
     const spread = 1 - Math.abs(pct - 0.5) * 2;
     const daysOld = (Date.now() - b.latestAt) / 86_400_000;
@@ -142,7 +143,7 @@ async function findConsensusFilm(): Promise<LeadStoryFilm | null> {
 
   const { data: rows } = await supabase
     .from('reviews')
-    .select('movie_id, recommend, movies(id, title)')
+    .select('movie_id, recommend, movies(id, title)').not('id', 'in', QUARANTINE_FILTER)
     .not('movie_id', 'is', null)
     .not('recommend', 'is', null)
     .gte('posted_at', since);
@@ -184,7 +185,7 @@ async function findConsensusFilm(): Promise<LeadStoryFilm | null> {
 export async function getReviewDigest(movieId: number) {
   const { data } = await supabase
     .from('reviews')
-    .select('recommend, snippet, creators(name, avatar_url, handle)')
+    .select('recommend, snippet, creators(name, avatar_url, handle)').not('id', 'in', QUARANTINE_FILTER)
     .eq('movie_id', movieId)
     .not('recommend', 'is', null)
     .order('posted_at', { ascending: false })

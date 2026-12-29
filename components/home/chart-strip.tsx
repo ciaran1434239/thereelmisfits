@@ -1,3 +1,5 @@
+import { MIN_REVIEWS_FOR_VERDICT as MIN_REVIEWS } from '@/lib/utils/consensus-config';
+import { QUARANTINE_FILTER } from '@/lib/data/review-integrity';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 import { pillCls } from '@/lib/utils/score-tier';
@@ -33,13 +35,13 @@ async function fetchTmdb(endpoint: string): Promise<any[]> {
   return (data?.results ?? []).slice(0, 5);
 }
 
-const MIN_REVIEWS = 4;
+
 
 async function getMovieScores(ids: number[]) {
   if (!ids.length) return new Map<number, number>();
   const { data } = await supabase
     .from('reviews')
-    .select('movie_id, recommend')
+    .select('movie_id, recommend').not('id', 'in', QUARANTINE_FILTER)
     .in('movie_id', ids)
     .not('recommend', 'is', null);
   const agg = new Map<number, { t: number; r: number }>();
@@ -57,7 +59,7 @@ async function getShowScores(ids: number[]) {
   if (!ids.length) return new Map<number, number>();
   const { data } = await supabase
     .from('reviews')
-    .select('show_id, recommend')
+    .select('show_id, recommend').not('id', 'in', QUARANTINE_FILTER)
     .in('show_id', ids)
     .not('recommend', 'is', null);
   const agg = new Map<number, { t: number; r: number }>();
@@ -176,7 +178,7 @@ export async function MovieChartStrip() {
   // Most reviewed movies
   const { data: reviewRows } = await supabase
     .from('reviews')
-    .select('movie_id, recommend')
+    .select('movie_id, recommend').not('id', 'in', QUARANTINE_FILTER)
     .not('movie_id', 'is', null);
 
   const movieCountMap = new Map<number, { t: number; r: number }>();
@@ -267,7 +269,7 @@ export async function TvChartStrip() {
 
   const { data: showReviewRows } = await supabase
     .from('reviews')
-    .select('show_id, recommend')
+    .select('show_id, recommend').not('id', 'in', QUARANTINE_FILTER)
     .not('show_id', 'is', null);
 
   const showCountMap = new Map<number, { total: number; scored: number; recs: number }>();
