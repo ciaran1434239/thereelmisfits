@@ -74,7 +74,7 @@ export async function takes(id: number) {
   if (error) throw error;
   const rows: VerdictItem[] = data.map(mapRow).filter((r) => !!r.creatorId);
   const rank = (r: VerdictItem) =>
-    excerptScore(r.snippet) + (videoId(r.youtubeVideoId) ? 2 : 0);
+    excerptScore(r.snippet, r.recommend) + (videoId(r.youtubeVideoId) ? 2 : 0);
   rows.sort((a, b) => rank(b) - rank(a));
   const first = rows.find((r) => r.recommend) ?? rows[0];
   if (!first) return [];

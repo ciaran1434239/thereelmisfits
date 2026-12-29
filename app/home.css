@@ -24,6 +24,13 @@
   --amber: #956000;
   --muted: #595959;
   --dark: #161616;
+  --section-gap: 72px;
+  --heading-gap: 24px;
+  --card-gap-x: 24px;
+  --card-gap-y: 40px;
+  --rail-gap: 56px;
+  --clash-padding: 64px;
+  --mascot-gap: 32px;
 }
 .rm-home em {
   font-style: normal;
@@ -50,7 +57,7 @@
 }
 .rm-home .top-content {
   padding-top: 25px;
-  padding-bottom: 34px;
+  padding-bottom: var(--section-gap);
 }
 .rm-home .lead-grid {
   display: grid;
@@ -74,11 +81,7 @@
   position: absolute;
   inset: 0;
   object-fit: cover;
-  object-position: 50% 43%;
-  transition: transform 0.35s ease;
-}
-.rm-home .hero-image:hover > img {
-  transform: scale(1.025);
+  object-position: center top;
 }
 .rm-home .hero-gradient {
   position: absolute;
@@ -243,16 +246,16 @@
 .rm-home .main-columns {
   display: grid;
   grid-template-columns: minmax(0, 2.06fr) minmax(0, 1fr);
-  gap: clamp(25px, 3vw, 45px);
+  gap: var(--rail-gap);
   align-items: start;
-  margin-top: 35px;
+  margin-top: var(--section-gap);
 }
 .rm-home .section-heading {
   display: flex;
   justify-content: space-between;
   align-items: baseline;
   gap: 15px;
-  margin-bottom: 13px;
+  margin-bottom: var(--heading-gap);
 }
 .rm-home .section-heading h2,
 .rm-home .charts-heading h2 {
@@ -278,7 +281,7 @@
   align-items: center;
   gap: 5px 9px;
   flex-wrap: wrap;
-  margin-bottom: 17px;
+  margin-bottom: var(--heading-gap);
 }
 .rm-home .tabs a {
   font-weight: 700;
@@ -297,7 +300,7 @@
 .rm-home .reviews-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 22px 18px;
+  gap: var(--card-gap-y) var(--card-gap-x);
   align-items: start;
 }
 .rm-home .review-card {
@@ -321,7 +324,12 @@
   object-fit: cover;
   transition: transform 0.25s ease;
 }
-.rm-home .review-thumb:hover img,
+.rm-home .review-thumb {
+  background: #191919;
+}
+.rm-home .review-thumb img.youtube-thumbnail {
+  object-fit: contain;
+}
 .rm-home .film-image:hover img {
   transform: scale(1.035);
 }
@@ -398,7 +406,7 @@
   margin-top: -17px;
   gap: 6px;
   min-height: 63px;
-  margin-bottom: 12px;
+  margin-bottom: var(--heading-gap);
 }
 .rm-home .charts-heading img {
   width: clamp(110px, 11vw, 148px);
@@ -457,11 +465,25 @@
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
+.rm-home .chart-result {
+  display: grid;
+  justify-items: end;
+  gap: 2px;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+.rm-home .chart-count {
+  font-size: 12px;
+  color: var(--muted);
+}
+.rm-home .best-chart .chart-item a {
+  min-height: 42px;
+}
 .rm-home .chart-item a:hover .chart-title {
   color: var(--red);
 }
 .rm-home .best-chart {
-  margin-top: 19px;
+  margin-top: 28px;
 }
 .rm-home .chart-rail > .text-link {
   margin-top: 13px;
@@ -469,12 +491,12 @@
 .rm-home .clash-band {
   background: #191919;
   color: white;
-  padding: 25px 0 32px;
+  padding: var(--clash-padding) 0;
 }
 .rm-home .clash-heading {
   max-width: 500px;
   position: relative;
-  margin: 0 auto 6px;
+  margin: 0 auto var(--mascot-gap);
 }
 .rm-home .clash-heading > img {
   width: 100%;
@@ -507,7 +529,7 @@
   justify-content: space-between;
   align-items: baseline;
   gap: 12px;
-  margin-bottom: 16px;
+  margin-bottom: var(--heading-gap);
 }
 .rm-home .clash-intro p {
   font-size: 17px;
@@ -520,7 +542,7 @@
 .rm-home .clash-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 26px;
+  gap: var(--card-gap-y) var(--card-gap-x);
 }
 .rm-home .clash-card {
   min-width: 0;
@@ -528,7 +550,7 @@
 .rm-home .clash-film {
   position: relative;
   width: 100%;
-  height: clamp(155px, 14vw, 213px);
+  aspect-ratio: 16/9;
   border-radius: 4px;
   overflow: hidden;
   isolation: isolate;
@@ -540,11 +562,7 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: center center;
-  transition: transform 0.3s ease;
-}
-.rm-home .clash-film:hover > img {
-  transform: scale(1.03);
+  object-position: center top;
 }
 .rm-home .clash-film::after {
   content: '';
@@ -588,13 +606,12 @@
   font-size: 13px;
 }
 .rm-home .discovery {
-  padding-top: 34px;
-  padding-bottom: 45px;
+  padding-block: var(--section-gap);
 }
 .rm-home .film-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 22px;
+  gap: var(--card-gap-y) var(--card-gap-x);
 }
 .rm-home .film-name {
   display: block;
@@ -633,12 +650,12 @@
   color: #555;
 }
 .rm-home .under-radar {
-  margin-top: 39px;
+  margin-top: var(--section-gap);
 }
 .rm-home .radar-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 21px;
+  gap: var(--card-gap-y) var(--card-gap-x);
 }
 .rm-home .radar-card {
   display: grid;
@@ -663,6 +680,13 @@
   }
 }
 @media (max-width: 1150px) {
+  .rm-home {
+    --section-gap: 56px;
+    --rail-gap: 32px;
+    --card-gap-x: 18px;
+    --card-gap-y: 32px;
+    --clash-padding: 48px;
+  }
   .rm-home .wrap {
     width: min(100% - 42px, 1640px);
   }
@@ -699,10 +723,6 @@
   }
   .rm-home .main-columns {
     grid-template-columns: minmax(0, 1.92fr) minmax(0, 1fr);
-    gap: 26px;
-  }
-  .rm-home .reviews-grid {
-    gap: 19px 13px;
   }
   .rm-home .review-title {
     font-size: 17px;
@@ -748,13 +768,9 @@
   }
   .rm-home .main-columns {
     grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
-    gap: 22px;
   }
   .rm-home .reviews-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .rm-home .clash-grid {
-    gap: 15px;
   }
   .rm-home .clash-film h3 {
     font-size: 27px;
@@ -771,12 +787,20 @@
   }
 }
 @media (max-width: 680px) {
+  .rm-home {
+    --section-gap: 44px;
+    --heading-gap: 18px;
+    --rail-gap: 40px;
+    --card-gap-x: 14px;
+    --card-gap-y: 28px;
+    --clash-padding: 40px;
+    --mascot-gap: 24px;
+  }
   .rm-home .wrap {
     width: calc(100% - 30px);
   }
   .rm-home .top-content {
     padding-top: 16px;
-    padding-bottom: 25px;
   }
   .rm-home .lead-grid {
     grid-template-columns: 1fr;
@@ -829,8 +853,6 @@
   }
   .rm-home .main-columns {
     grid-template-columns: 1fr;
-    gap: 27px;
-    margin-top: 30px;
   }
   .rm-home .section-heading h2,
   .rm-home .charts-heading h2 {
@@ -846,9 +868,6 @@
     padding: 7px 10px;
     font-size: 13px;
   }
-  .rm-home .reviews-grid {
-    gap: 20px 13px;
-  }
   .rm-home .review-title {
     font-size: 16px;
   }
@@ -859,7 +878,7 @@
     display: grid;
     grid-template-columns: 1fr 1fr;
     align-items: start;
-    gap: 14px 20px;
+    gap: 20px;
   }
   .rm-home .charts-heading {
     grid-column: span 2;
@@ -896,9 +915,6 @@
     margin: 0;
     grid-column: span 2;
   }
-  .rm-home .clash-band {
-    padding: 20px 0 25px;
-  }
   .rm-home .clash-heading {
     width: min(95%, 420px);
   }
@@ -910,24 +926,12 @@
   }
   .rm-home .clash-grid {
     grid-template-columns: 1fr;
-    gap: 20px;
-  }
-  .rm-home .clash-film {
-    height: auto;
-    aspect-ratio: 2.08/1;
   }
   .rm-home .clash-film h3 {
     font-size: 31px;
   }
   .rm-home .clash-bar-labels {
     font-size: 14px;
-  }
-  .rm-home .discovery {
-    padding-top: 25px;
-    padding-bottom: 30px;
-  }
-  .rm-home .film-grid {
-    gap: 20px 13px;
   }
   .rm-home .film-name {
     font-size: 17px;
@@ -944,12 +948,8 @@
   .rm-home .film-meta {
     gap: 5px;
   }
-  .rm-home .under-radar {
-    margin-top: 31px;
-  }
   .rm-home .radar-grid {
     grid-template-columns: 1fr;
-    gap: 17px;
   }
   .rm-home .radar-card {
     grid-template-columns: 37% 1fr;

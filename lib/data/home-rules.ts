@@ -57,7 +57,7 @@ export function charts(films: Film[], pin?: number) {
     .filter((f) => f.month > 0)
     .sort((a, b) => b.month - a.month || b.latest - a.latest);
   const best = films
-    .filter((f) => f.count >= 4 && f.pct >= 70)
+    .filter((f) => f.count >= 5 && f.pct >= 70)
     .sort((a, b) => b.pct - a.pct || b.count - a.count)
     .slice(0, 5);
   const debate = (f: Film) => f.count >= 5 && f.yes > 0 && f.yes < f.count;
@@ -92,7 +92,7 @@ export function videoId(id: string | null) {
 }
 
 // Rank existing excerpts without rewriting a critic's words or changing the verdict.
-export function excerptScore(text: string | null) {
+export function excerptScore(text: string | null, recommend?: boolean) {
   if (
     !text ||
     text.length < 18 ||
@@ -101,13 +101,31 @@ export function excerptScore(text: string | null) {
     return 0;
   if (/^I did enjoy myself[.!]? I had a good time[.!]?$/i.test(text.trim()))
     return 0;
-  return (
+  const base =
     (text.length <= 165 ? 3 : 1) +
     (/\b(performance|ending|action|script|cast|pacing|story|best|worst|brilliant|hilarious|thrilling|awful|spectacular|disaster|funniest|fantastic|loved|hated)\b/i.test(
       text,
     )
       ? 4
       : 0) +
-    (text.length >= 45 ? 1 : 0)
+    (text.length >= 45 ? 1 : 0);
+  if (!recommend) return base;
+  // Favor clear, unqualified praise on the positive side of the debate.
+  // Keep the original excerpt and the negative-side ranking unchanged.
+  const enthusiastic =
+    /\b(finest|in awe|incredible achievement|extraordinary|phenomenal|extremely happy|masterpiece|absolutely loved|magnificent|outstanding|brilliant)\b/i.test(
+      text,
+    );
+  const qualified =
+    /\b(but|however|although|weakest|least favorite|least favourite|not perfect|disappoint\w*|flaws?|problems?|issues?)\b/i.test(
+      text,
+    );
+  return Math.max(
+    1,
+    base +
+      (enthusiastic ? 8 : 0) -
+      (qualified ? 8 : 0) +
+      (text.length <= 115 ? 2 : 0) +
+      (/\bin awe\b/i.test(text) ? 2 : 0),
   );
 }

@@ -11,7 +11,7 @@ const isLight = (path: string) => path === '/' || path.startsWith('/movie/');
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname() ?? '/';
   const light = isLight(pathname);
-  const bg = pathname === '/' ? '#fffbed' : light ? '#FFFFFF' : '#181818';
+  const bg = pathname === '/' ? '#F8F5EE' : light ? '#FFFFFF' : '#181818';
 
   return (
     <div

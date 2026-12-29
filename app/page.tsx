@@ -237,7 +237,7 @@ export default async function HomePage({
       .filter((id): id is number => id !== undefined),
   );
   const [reviews, watchList] = await Promise.all([
-    getVerdictsFeed(filter, 6, [...featured]),
+    getVerdictsFeed(filter, 6, [...featured], { excludeShorts: true }),
     watchSelection(picks, tab),
   ]);
   const used = new Set([...featured, ...reviews.map((r) => r.movieId)]);
