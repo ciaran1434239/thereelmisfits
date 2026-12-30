@@ -519,3 +519,14 @@ test("lower-end matinee wording is never a strong positive price tier", async ()
     assert.equal(namedRating(text), "borderline", text);
   assert.equal(namedRating("high matinee"), "positive");
 });
+
+test("whole-film verification does not require separate TV scope evidence", () => {
+  const p = {...proposal, identity: {...identity, medium: "movie", scope: "whole", season: null, episode: null, scopeEvidence: null}, verdictEvidence: "I have mixed feelings about this movie."};
+  const v = {...verifier, medium: "movie", scope: "whole", season: null, episode: null, scopeEvidenceSupported: false};
+  const t = p.verdictEvidence;
+  assert.equal(adjudicateScoped(p, v, t, source.channelId).status, "verified");
+  for (const change of [{identity:"uncertain"}, {medium:"tv"}, {scope:"episode"}, {season:1}, {episode:1}]) {
+    assert.equal(adjudicateScoped(p, {...v,...change}, t, source.channelId).reason, "independent_scope_not_confirmed");
+  }
+  assert.equal(adjudicateScoped(proposal, {...verifier, scopeEvidenceSupported:false}, transcript, source.channelId).reason, "independent_scope_not_confirmed");
+});
