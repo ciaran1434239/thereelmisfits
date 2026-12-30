@@ -1,0 +1,673 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Reel Misfits | Review benchmark</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #f8f5ee;
+        color: #171717;
+        font:
+          15px/1.5 system-ui,
+          sans-serif;
+      }
+      header {
+        background: #171717;
+        color: #fff;
+        padding: 22px max(24px, calc((100vw - 1300px) / 2));
+      }
+      h1 {
+        font-size: 26px;
+        margin: 0;
+        font-weight: 850;
+      }
+      em {
+        color: #c8201f;
+        font-style: normal;
+      }
+      main {
+        max-width: 1300px;
+        margin: auto;
+        padding: 28px 20px;
+      }
+      button,
+      select,
+      textarea {
+        font: inherit;
+      }
+      button {
+        border: 0;
+        background: #1a1a1a;
+        color: white;
+        padding: 10px 15px;
+        border-radius: 4px;
+        cursor: pointer;
+        font-weight: 650;
+      }
+      button.red {
+        background: #c8201f;
+      }
+      button:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+      }
+      button.secondary {
+        background: #e8e4da;
+        color: #202020;
+      }
+      select,
+      textarea {
+        border: 1px solid #c9c4ba;
+        border-radius: 4px;
+        padding: 8px;
+        background: white;
+        color: #171717;
+      }
+      .top {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        flex-wrap: wrap;
+        margin-bottom: 12px;
+      }
+      .progress {
+        font-size: 21px;
+        font-weight: 800;
+      }
+      .muted {
+        color: #625e57;
+        font-size: 14px;
+      }
+      .workspace {
+        display: grid;
+        grid-template-columns: minmax(230px, 315px) minmax(0, 1fr);
+        gap: 30px;
+        margin-top: 30px;
+      }
+      .items {
+        height: 74vh;
+        overflow-y: auto;
+        border-top: 2px solid #191919;
+      }
+      .item {
+        display: block;
+        width: 100%;
+        text-align: left;
+        background: transparent;
+        color: #191919;
+        border-radius: 0;
+        border-bottom: 1px solid #ddd6cc;
+        padding: 10px 7px;
+      }
+      .item.active {
+        background: #282828;
+        color: #fff;
+      }
+      .item span {
+        display: block;
+        font-size: 12px;
+        font-weight: 500;
+        opacity: 0.8;
+      }
+      .judge {
+        display: grid;
+        grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+        gap: 24px;
+      }
+      .source {
+        white-space: pre-wrap;
+        max-height: 420px;
+        overflow: auto;
+        background: white;
+        border: 1px solid #d5cfc4;
+        padding: 14px;
+        font-size: 15px;
+        line-height: 1.55;
+      }
+      .target {
+        border-left: 4px solid #c8201f;
+        padding: 8px 12px;
+        background: #eeeae2;
+      }
+      h2 {
+        font-size: 25px;
+        line-height: 1.15;
+        margin: 0 0 12px;
+      }
+      h3 {
+        margin: 12px 0 8px;
+      }
+      fieldset {
+        border: 0;
+        padding: 0;
+        margin: 13px 0;
+      }
+      legend {
+        font-weight: 750;
+        margin-bottom: 7px;
+      }
+      fieldset label {
+        display: block;
+        margin: 4px 0;
+      }
+      textarea {
+        width: 100%;
+        min-height: 75px;
+      }
+      a {
+        color: #b2181c;
+        font-weight: 700;
+      }
+      #log {
+        max-height: 145px;
+        overflow: auto;
+        background: #ede9e0;
+        font-size: 12px;
+        padding: 10px;
+        white-space: pre-wrap;
+      }
+      #error {
+        color: #aa1818;
+        font-weight: 650;
+        min-height: 1.2em;
+      }
+      .quote {
+        background: #fff;
+        border-left: 3px solid #c8201f;
+        margin: 14px 0;
+        padding: 13px;
+      }
+      .quote blockquote {
+        margin: 6px 0;
+        font-size: 18px;
+        font-weight: 650;
+      }
+      .quote button {
+        font-size: 13px;
+        margin: 4px 4px 0 0;
+      }
+      .current {
+        outline: 2px solid #16713a;
+        background: #16713a !important;
+        color: white !important;
+      }
+      table {
+        border-collapse: collapse;
+        width: 100%;
+        margin-top: 16px;
+        font-size: 13px;
+      }
+      th,
+      td {
+        text-align: left;
+        padding: 7px 8px;
+        border-bottom: 1px solid #ddd6cc;
+      }
+      th {
+        font-weight: 750;
+      }
+      #metrics {
+        overflow-x: auto;
+      }
+      .score {
+        color: #16713a;
+        font-weight: 800;
+      }
+      @media (max-width: 850px) {
+        .workspace,
+        .judge {
+          grid-template-columns: 1fr;
+        }
+        .items {
+          max-height: 210px;
+        }
+        .source {
+          max-height: 330px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>THE REEL <em>MISFITS</em> · Review benchmark</h1>
+    </header>
+    <main>
+      <div class="top">
+        <strong class="progress" id="progress">0 / 50 judged</strong
+        ><button class="red" id="prepare">Prepare sources</button
+        ><label
+          >Candidate
+          <select id="model">
+            <option value="gpt-6-luna">GPT-6 Luna (cost-efficient)</option>
+            <option value="gpt-6.2-sol">GPT-6.2 Sol (higher cost)</option>
+          </select></label
+        ><button id="compare">Compare models</button
+        ><button class="secondary" id="next">Next unjudged</button
+        ><button class="secondary" id="nextQuote">Next quote check</button>
+      </div>
+      <p class="muted" id="status">
+        Prepare retrieves source metadata and captions using your local API
+        keys. Comparison starts only after 50 independent judgments; each action
+        may incur API charges.
+      </p>
+      <div id="error" role="alert"></div>
+      <details>
+        <summary>Activity log</summary>
+        <pre id="log"></pre>
+      </details>
+      <div id="metrics"></div>
+      <div class="workspace">
+        <aside>
+          <h3>Source cases</h3>
+          <div id="items" class="items"></div>
+        </aside>
+        <section id="panel">
+          <h2>Start with the original videos</h2>
+          <p>
+            Prepare the source material, then judge each case without looking at
+            the site's existing verdicts. If a source is unusable, document why
+            and use a reserve. Once 50 are ready, compare the models and check
+            quoted passages in context.
+          </p>
+        </section>
+      </div>
+    </main>
+    <script>
+      const $ = (id) => document.getElementById(id);
+      let state = null,
+        current = null;
+      const el = (tag, text, cls) => {
+        const n = document.createElement(tag);
+        if (text != null) n.textContent = text;
+        if (cls) n.className = cls;
+        return n;
+      };
+      const api = async (path, data) => {
+        const join = path.includes("?") ? "&" : "?";
+        const resp = await fetch(
+          path + join + "model=" + encodeURIComponent($("model").value),
+          data
+            ? {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(data),
+              }
+            : {},
+        );
+        const result = await resp.json();
+        if (!resp.ok) throw Error(result.error || "Request failed");
+        return result;
+      };
+      function error(e) {
+        $("error").textContent = e?.message || String(e || "");
+      }
+      function metricTable(metrics) {
+        const box = $("metrics");
+        box.replaceChildren();
+        if (!metrics) return;
+        const table = el("table");
+        const names = Object.keys(metrics);
+        const hdr = el("tr");
+        hdr.append(el("th", "Metric"));
+        names.forEach((n) => hdr.append(el("th", n)));
+        table.append(hdr);
+        for (const [key, label] of [
+          ["correctPublished", "Correct published"],
+          ["wrongVerdict", "Wrong verdict"],
+          ["unsafePublication", "Unsafe publication"],
+          ["wrongTargetPublished", "Wrong title or creator published"],
+          ["eligibleHeld", "Valid reviews held"],
+          ["correctlyHeld", "Correctly held"],
+          ["errors", "Errors / unavailable"],
+          ["precision", "Published verdict precision"],
+          ["usefulCoverage", "Correct coverage of eligible reviews"],
+          ["publishedQuotes", "Published excerpts"],
+          ["nonVerbatimQuotes", "Non-verbatim excerpts"],
+          ["contextAccurate", "Contextually accurate"],
+          ["contextMisleading", "Misleading excerpts"],
+          ["contextUnverifiable", "Unverifiable excerpts"],
+          ["contextUnreviewed", "Excerpt checks remaining"],
+        ]) {
+          const row = el("tr");
+          row.append(el("td", label));
+          for (const n of names) {
+            let v = metrics[n][key];
+            row.append(
+              el(
+                "td",
+                v == null
+                  ? "—"
+                  : key === "precision" || key === "usefulCoverage"
+                    ? (v * 100).toFixed(1) + "%"
+                    : v,
+              ),
+            );
+          }
+          table.append(row);
+        }
+        box.append(table);
+      }
+      async function refresh() {
+        try {
+          const old = state?.job;
+          state = await api("/api/state");
+          $("progress").textContent =
+            state.judged + " / 50 judged · " + state.prepared + " sources";
+          $("status").textContent = state.job
+            ? "Running " + state.job + "…"
+            : state.ready
+              ? "Gold set ready. Comparison is read-only."
+              : state.blocker;
+          $("log").textContent = state.log;
+          $("prepare").disabled = !!state.job || state.locked;
+          $("compare").disabled = !!state.job || !state.ready;
+          $("model").disabled = !!state.job;
+          $("nextQuote").disabled = !state.rows.some((r) => r.quotes);
+          metricTable(state.comparison?.metrics);
+          const list = $("items");
+          const scroll = list.scrollTop;
+          list.replaceChildren();
+          for (const r of state.rows) {
+            const b = el(
+              "button",
+              r.video,
+              "item" + (r.id === current ? " active" : ""),
+            );
+            b.disabled = !r.usable;
+            b.append(
+              el(
+                "span",
+                r.critic +
+                  " · " +
+                  (r.slot === "reserve" ? "Reserve · " : "") +
+                  (r.judged
+                    ? "Judged"
+                    : r.excluded
+                      ? "Excluded"
+                      : r.usable
+                        ? "Ready"
+                        : "Source unavailable") +
+                  (r.quotes ? " · " + r.quotes + " quotes to check" : ""),
+              ),
+            );
+            b.onclick = () => loadRow(r.id);
+            list.append(b);
+          }
+          list.scrollTop = scroll;
+          if (old && !state.job && current) await loadRow(current);
+        } catch (e) {
+          error(e);
+        }
+      }
+      function options(parent, name, label, values, selected) {
+        const f = el("fieldset");
+        f.append(el("legend", label));
+        for (const [value, title] of values) {
+          const l = el("label");
+          const i = document.createElement("input");
+          i.type = "radio";
+          i.name = name;
+          i.value = value;
+          i.checked = selected === value;
+          l.append(i, document.createTextNode(" " + title));
+          f.append(l);
+        }
+        parent.append(f);
+      }
+      const val = (name) =>
+        document.querySelector('input[name="' + name + '"]:checked')?.value;
+      async function loadRow(id) {
+        try {
+          error("");
+          current = id;
+          const row = await api("/api/row?id=" + encodeURIComponent(id));
+          const panel = $("panel");
+          panel.replaceChildren();
+          panel.append(
+            el("h2", row.metadata?.title || row.video),
+            el("p", row.critic, "muted"),
+          );
+          const link = el("a", "Watch original video ↗");
+          link.href =
+            "https://www.youtube.com/watch?v=" +
+            encodeURIComponent(row.youtube_video_id);
+          link.target = "_blank";
+          link.rel = "noopener noreferrer";
+          panel.append(link);
+          const target = el("div", null, "target");
+          target.append(
+            el("strong", "Stored match: " + row.matched_title),
+            el(
+              "div",
+              row.kind +
+                " · " +
+                (row.storedReleaseDate || "date unknown") +
+                (row.storedSeason != null
+                  ? " · Season " + row.storedSeason
+                  : ""),
+            ),
+          );
+          panel.append(target);
+          const grid = el("div", null, "judge");
+          const left = el("div");
+          if (
+            /^https:\/\/(i\.ytimg\.com|img\.youtube\.com)\/vi\//.test(
+              row.metadata?.thumbnailUrl || "",
+            )
+          ) {
+            const thumbnail = el("img");
+            thumbnail.src = row.metadata.thumbnailUrl;
+            thumbnail.alt = "Original YouTube video thumbnail";
+            thumbnail.style.cssText =
+              "display:block;width:240px;max-width:100%;height:auto;margin:8px 0 16px";
+            left.append(thumbnail);
+          }
+          left.append(
+            el("h3", "Source transcript"),
+            el(
+              "p",
+              "Read the context around the final recommendation or watch the source.",
+              "muted",
+            ),
+            el("div", row.source, "source"),
+          );
+          const right = el("div");
+          grid.append(left, right);
+          panel.append(grid);
+          if (row.quotes.length) {
+            right.append(
+              el("h3", "Blind quote checks"),
+              el(
+                "p",
+                "Is this the critic’s own representative, contextually accurate statement for this title?",
+                "muted",
+              ),
+            );
+            for (const q of row.quotes) {
+              const c = el("div", null, "quote");
+              c.append(
+                el(
+                  "strong",
+                  q.label + " · " + (q.recommend ? "Recommends" : "Skip it"),
+                ),
+                el("blockquote", "“" + q.quote + "”"),
+              );
+              for (const [v, t] of [
+                ["accurate", "Accurate"],
+                ["misleading", "Misleading"],
+                ["unverifiable", "Cannot verify"],
+              ]) {
+                const b = el(
+                  "button",
+                  t,
+                  "secondary" + (q.judgment === v ? " current" : ""),
+                );
+                b.onclick = async () => {
+                  try {
+                    await api("/api/quote", { id, key: q.key, judgment: v });
+                    await refresh();
+                    await loadRow(id);
+                  } catch (e) {
+                    error(e);
+                  }
+                };
+                c.append(b);
+              }
+              right.append(c);
+            }
+            return;
+          }
+          if (state.locked) {
+            right.append(
+              el("h3", "Gold judgment frozen"),
+              el("p", row.expected?.note || "Not part of this comparison."),
+            );
+            return;
+          }
+          const e = row.expected || {};
+          options(
+            right,
+            "review",
+            "1. Is this a review of a single film or complete show/season?",
+            [
+              ["yes", "Yes"],
+              ["no", "No (episode, trailer, discussion, multi-topic, etc.)"],
+            ],
+            e.isReview === true ? "yes" : e.isReview === false ? "no" : null,
+          );
+          options(
+            right,
+            "match",
+            "2. Is the stored title, version, medium and season confirmed?",
+            [
+              ["yes", "Yes"],
+              ["no", "No / cannot establish exact target"],
+            ],
+            e.correctTitle === true
+              ? "yes"
+              : e.correctTitle === false
+                ? "no"
+                : null,
+          );
+          options(
+            right,
+            "verdict",
+            "3. What is the actual overall verdict?",
+            [
+              ["yes", "Recommends"],
+              ["no", "Skips it"],
+              ["null", "Mixed, unclear, wrong subject or not a review"],
+            ],
+            e.judged
+              ? e.recommend === null
+                ? "null"
+                : e.recommend
+                  ? "yes"
+                  : "no"
+              : null,
+          );
+          const evidence = el("textarea");
+          evidence.placeholder =
+            "Short exact source evidence for a clear verdict";
+          evidence.value = e.evidence || "";
+          right.append(el("label", "Verdict evidence"), evidence);
+          const note = el("textarea");
+          note.placeholder =
+            "Why this is the right judgment (speaker, title/version, surrounding context)";
+          note.value = e.note || "";
+          right.append(el("label", "Reason / source context"), note);
+          const actions = el("div", null, "top");
+          const save = el("button", "Save judgment", "red"),
+            skip = el("button", "Source unusable", "secondary");
+          actions.append(save, skip);
+          right.append(actions);
+          async function record(excluded) {
+            try {
+              if (
+                !excluded &&
+                (!val("review") || !val("match") || !val("verdict"))
+              )
+                throw Error("Answer all three questions.");
+              await api("/api/judge", {
+                id,
+                excluded,
+                isReview: val("review") === "yes",
+                correctTitle: val("match") === "yes",
+                recommend:
+                  val("verdict") === "null" ? null : val("verdict") === "yes",
+                evidence: evidence.value,
+                note: note.value,
+              });
+              await refresh();
+              nextCase();
+            } catch (e) {
+              error(e);
+            }
+          }
+          save.onclick = () => record(false);
+          skip.onclick = () => record(true);
+        } catch (e) {
+          error(e);
+        }
+      }
+      function nextCase() {
+        if (state.ready && !state.locked) {
+          error(
+            "All 50 gold judgments are ready. Compare the models when you are ready.",
+          );
+          return;
+        }
+        const r = state.rows.find((r) => r.usable && !r.judged && !r.excluded);
+        if (r) loadRow(r.id);
+        else
+          error(
+            "No more usable unjudged cases. Prepare sources again if needed.",
+          );
+      }
+      $("next").onclick = nextCase;
+      $("nextQuote").onclick = () => {
+        const r = state.rows.find((r) => r.quotes);
+        if (r) loadRow(r.id);
+      };
+      $("model").onchange = async () => {
+        await refresh();
+        if (current) await loadRow(current);
+      };
+      $("prepare").onclick = async () => {
+        try {
+          if (
+            confirm(
+              "Fetch source metadata and captions for the benchmark pool? This uses your YouTube and RapidAPI quotas.",
+            )
+          ) {
+            await api("/api/prepare", {});
+            await refresh();
+          }
+        } catch (e) {
+          error(e);
+        }
+      };
+      $("compare").onclick = async () => {
+        try {
+          if (
+            confirm(
+              "Run the two models against the 50 judged cases? This may incur OpenAI API charges. It will not change Supabase or publish any review.",
+            )
+          ) {
+            await api("/api/compare", {});
+            await refresh();
+          }
+        } catch (e) {
+          error(e);
+        }
+      };
+      refresh();
+      setInterval(refresh, 2000);
+    </script>
+  </body>
+</html>

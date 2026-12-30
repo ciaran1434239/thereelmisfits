@@ -48,3 +48,6 @@ next-env.d.ts
 
 # Accidental duplicate npm lockfiles
 package-lock (*).json
+
+# Local review benchmark (private source captions and judging data)
+.benchmark-private/

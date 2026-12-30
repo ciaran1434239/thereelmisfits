@@ -1,0 +1,93 @@
+// One read-only evaluator for production backfill, audit and the benchmark.
+// Database writes belong to the caller, never this module.
+import { extractReview, verifyReview } from "./model.ts";
+import {
+  adjudicate,
+  identityIssue,
+  targetIssue,
+  type Source,
+  type Medium,
+} from "./policy.ts";
+import { resolveTarget, type CatalogMatch } from "./resolve.ts";
+
+export type StoredReview = {
+  id: number;
+  medium: Medium;
+  season: number | null;
+  channelId: string;
+};
+type Result = ReturnType<typeof adjudicate>;
+export type Evaluation =
+  | {
+      kind: "verified";
+      target: CatalogMatch;
+      result: Extract<Result, { status: "verified" }>;
+    }
+  | {
+      kind: "held" | "error" | "missing";
+      reason: string;
+      target: CatalogMatch | null;
+    };
+
+export async function evaluateReview(
+  source: Source,
+  transcript: string,
+  stored: StoredReview,
+  keys: { ai: string; tmdb: string },
+  model?: string,
+  ops = { extractReview, resolveTarget, verifyReview },
+): Promise<Evaluation> {
+  const stop = (
+    kind: "held" | "error" | "missing",
+    reason: string,
+    target: CatalogMatch | null = null,
+  ): Evaluation => ({ kind, reason, target });
+  if (!Number.isSafeInteger(stored.id) || stored.id <= 0 || !stored.channelId)
+    return stop("held", "stored_target_or_creator_invalid");
+  if (source.channelId !== stored.channelId)
+    return stop("held", "wrong_creator");
+  if (!source.thumbnailUrl) return stop("missing", "thumbnail_unavailable");
+  if (!transcript)
+    return stop("missing", "transcript_missing_unusable_or_too_long");
+  const proposal = await ops.extractReview(source, transcript, keys.ai, model);
+  if (!proposal) return stop("error", "extraction_unavailable");
+  const issue = identityIssue(proposal.identity, source, transcript);
+  if (issue) return stop("held", issue);
+  const target = await ops.resolveTarget(
+    proposal.identity,
+    source,
+    keys.tmdb,
+    transcript,
+  );
+  if (!target) return stop("held", "catalogue_match_unconfirmed");
+  if (
+    target.id !== stored.id ||
+    target.medium !== stored.medium ||
+    (target.medium === "tv" && target.season !== stored.season)
+  )
+    return stop("held", "stored_target_mismatch", target);
+  const targetProblem = targetIssue(
+    proposal.identity,
+    source,
+    target,
+    transcript,
+  );
+  if (targetProblem) return stop("held", targetProblem, target);
+  const verification = await ops.verifyReview(
+    source,
+    transcript,
+    target,
+    proposal,
+    keys.ai,
+    model,
+  );
+  if (!verification) return stop("error", "verification_unavailable", target);
+  const result = adjudicate(
+    proposal,
+    verification,
+    transcript,
+    source.channelId,
+  );
+  if (result.status !== "verified") return stop("held", result.reason, target);
+  return { kind: "verified", target, result };
+}

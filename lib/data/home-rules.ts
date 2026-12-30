@@ -1,7 +1,6 @@
 export function verdictKicker(pct: number, count: number) {
   if (count < 5) return "Early verdicts";
   if (pct === 0) return "Not one like";
-  if (pct < 25) return "Panned by the critics";
   if (pct < 40) return "Thumbs down";
   if (pct < 60) return "Comments section broken";
   if (pct < 75) return "Thumbs up";
@@ -13,7 +12,7 @@ export function headline(title: string, pct: number, count: number) {
   const kicker = verdictKicker(pct, count);
   if (count >= 5 && pct >= 40 && pct < 60)
     return title + " breaks the comments section";
-  if (count >= 5 && ((pct >= 25 && pct < 40) || (pct >= 60 && pct < 75)))
+  if (count >= 5 && ((pct >= 1 && pct < 40) || (pct >= 60 && pct < 75)))
     return kicker + " for " + title;
   return kicker + ": " + title;
 }
@@ -123,7 +122,7 @@ export function charts(films: Film[], pin?: number) {
     [hero, ...best, ...clash.slice(0, 3)].map((f) => f?.id),
   );
   const picks = films.filter(
-    (f) => !excluded.has(f.id) && f.count >= 5 && f.pct >= 70,
+    (f) => !excluded.has(f.id) && f.count >= 5 && f.pct >= 75,
   );
   return { popular: popular.slice(0, 5), best, hero, clash, picks };
 }

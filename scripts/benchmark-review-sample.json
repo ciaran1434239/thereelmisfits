@@ -7,7 +7,10 @@
     "kind": "movie",
     "storedId": 1227877,
     "storedSeason": null,
-    "storedReleaseDate": "2026-05-21"
+    "storedReleaseDate": "2026-05-21",
+    "critic": "Film Threat",
+    "storedChannelId": "UCTRVvNebe--lFOjVBKU6GFQ",
+    "slot": "primary"
   },
   {
     "id": "c848a4a4-7771-43a6-a74d-ffed10f57f19",
@@ -17,7 +20,10 @@
     "kind": "movie",
     "storedId": 87,
     "storedSeason": null,
-    "storedReleaseDate": "1984-05-23"
+    "storedReleaseDate": "1984-05-23",
+    "critic": "RedLetterMedia",
+    "storedChannelId": "UCrTNhL_yO3tPTdQ5XgmmWjA",
+    "slot": "primary"
   },
   {
     "id": "5968042d-6e59-417e-9ee7-bfde337d359a",
@@ -27,7 +33,10 @@
     "kind": "tv",
     "storedId": 76479,
     "storedSeason": 5,
-    "storedReleaseDate": "2019-07-25"
+    "storedReleaseDate": "2019-07-25",
+    "critic": "Movie Files",
+    "storedChannelId": "UCqD7CXlHe1jNemKzFjkOUlQ",
+    "slot": "primary"
   },
   {
     "id": "78818333-dec1-40a4-9cbf-2465e611fccb",
@@ -37,7 +46,10 @@
     "kind": "tv",
     "storedId": 270572,
     "storedSeason": null,
-    "storedReleaseDate": "2026-02-08"
+    "storedReleaseDate": "2026-02-08",
+    "critic": "Movies And Munchies",
+    "storedChannelId": "UCQhHCq1Xyj3pVEx1ebf49HQ",
+    "slot": "primary"
   },
   {
     "id": "a93fc636-eea9-4b6f-b63d-7f91cb754366",
@@ -47,7 +59,10 @@
     "kind": "movie",
     "storedId": 1284465,
     "storedSeason": null,
-    "storedReleaseDate": "2026-06-18"
+    "storedReleaseDate": "2026-06-18",
+    "critic": "Double Toasted",
+    "storedChannelId": "UCp4cuWZKxR5ZNbcWrP1DozA",
+    "slot": "primary"
   },
   {
     "id": "b0d56a2b-322f-4c94-af43-8eab7007c0d4",
@@ -57,7 +72,10 @@
     "kind": "tv",
     "storedId": 85552,
     "storedSeason": 3,
-    "storedReleaseDate": "2019-06-16"
+    "storedReleaseDate": "2019-06-16",
+    "critic": "ScreenRant",
+    "storedChannelId": "UC2iUwfYi_1FCGGqhOUNx-iA",
+    "slot": "primary"
   },
   {
     "id": "7dfd5417-bc92-4f35-92ff-20368825745c",
@@ -67,7 +85,10 @@
     "kind": "movie",
     "storedId": 1455247,
     "storedSeason": null,
-    "storedReleaseDate": "2026-12-04"
+    "storedReleaseDate": "2026-12-04",
+    "critic": "Kermode and Mayo",
+    "storedChannelId": "UCErmMCK1sHF-kCtyHpuSXtQ",
+    "slot": "primary"
   },
   {
     "id": "bb785df1-41fe-4a03-b4bf-c1113092267a",
@@ -77,7 +98,10 @@
     "kind": "movie",
     "storedId": 1314481,
     "storedSeason": null,
-    "storedReleaseDate": "2026-04-29"
+    "storedReleaseDate": "2026-04-29",
+    "critic": "Breakfast All Day movie reviews",
+    "storedChannelId": "UCPobrqqzq3qH3P40t49rcJg",
+    "slot": "primary"
   },
   {
     "id": "0652a1d1-75fb-405a-94cc-6a4e4e6f5d71",
@@ -87,7 +111,10 @@
     "kind": "movie",
     "storedId": 1124142,
     "storedSeason": null,
-    "storedReleaseDate": "2026-08-13"
+    "storedReleaseDate": "2026-08-13",
+    "critic": "Film Threat",
+    "storedChannelId": "UCTRVvNebe--lFOjVBKU6GFQ",
+    "slot": "primary"
   },
   {
     "id": "066defb3-5cd8-4a4d-97d2-b51f6d7f2b37",
@@ -97,7 +124,10 @@
     "kind": "movie",
     "storedId": 192139,
     "storedSeason": null,
-    "storedReleaseDate": "2026-08-14"
+    "storedReleaseDate": "2026-08-14",
+    "critic": "Film Threat",
+    "storedChannelId": "UCTRVvNebe--lFOjVBKU6GFQ",
+    "slot": "primary"
   },
   {
     "id": "fa7a07a4-ceab-425e-bfd6-d00241d6d63b",
@@ -107,7 +137,10 @@
     "kind": "movie",
     "storedId": 1195803,
     "storedSeason": null,
-    "storedReleaseDate": "2026-10-21"
+    "storedReleaseDate": "2026-10-21",
+    "critic": "Luke Hearfield",
+    "storedChannelId": "UCisizMfJfDuTOWOmQZhCzAg",
+    "slot": "primary"
   },
   {
     "id": "76a321f7-9da6-486b-a8be-e263635968bd",
@@ -117,7 +150,88 @@
     "kind": "movie",
     "storedId": 11133,
     "storedSeason": null,
-    "storedReleaseDate": "1986-05-23"
+    "storedReleaseDate": "1986-05-23",
+    "critic": "Oliver Harper",
+    "storedChannelId": "UC4zKSynEH_sLA1TC8_kU0gQ",
+    "slot": "primary"
+  },
+  {
+    "id": "13889a39-ab0f-4206-98e6-ef0bb8cba68d",
+    "youtube_video_id": "E8FwmXSSNfY",
+    "video": "The Hunger Games: Sunrise on the Reaping Movie Review",
+    "matched_title": "The Hunger Games: Sunrise on the Reaping",
+    "kind": "movie",
+    "storedId": 1300968,
+    "storedSeason": null,
+    "storedReleaseDate": "2026-11-18",
+    "critic": "Double Toasted",
+    "storedChannelId": "UCp4cuWZKxR5ZNbcWrP1DozA",
+    "slot": "primary"
+  },
+  {
+    "id": "1913324d-68dc-4477-af76-4186e413f028",
+    "youtube_video_id": "IO1kKvesokw",
+    "video": "Review - HUNGER GAMES: SUNRISE ON THE REAPING (2026)",
+    "matched_title": "The Hunger Games: Sunrise on the Reaping",
+    "kind": "movie",
+    "storedId": 1300968,
+    "storedSeason": null,
+    "storedReleaseDate": "2026-11-18",
+    "critic": "moviebob",
+    "storedChannelId": "UCy92fXa6yBrLnKdW1pYJlMw",
+    "slot": "primary"
+  },
+  {
+    "id": "3e640e42-cc8a-40d1-98b7-a673dab0cd8c",
+    "youtube_video_id": "1-0wdC0UMd4",
+    "video": "The Hunger Games: Sunrise on the Reaping Review! Plus Madden | The Merri Hour",
+    "matched_title": "The Hunger Games: Sunrise on the Reaping",
+    "kind": "movie",
+    "storedId": 1300968,
+    "storedSeason": null,
+    "storedReleaseDate": "2026-11-18",
+    "critic": "Perri Nemiroff",
+    "storedChannelId": "UCfAbP-5o1PfYwbUqdX-ay1w",
+    "slot": "primary"
+  },
+  {
+    "id": "6b0a1af6-b338-4a7e-a720-a33c5dad8135",
+    "youtube_video_id": "tlVALkGk9-o",
+    "video": "DUNE PART 3 - Movie Review",
+    "matched_title": "Dune: Part Three",
+    "kind": "movie",
+    "storedId": 1170608,
+    "storedSeason": null,
+    "storedReleaseDate": "2026-12-15",
+    "critic": "Double Toasted",
+    "storedChannelId": "UCp4cuWZKxR5ZNbcWrP1DozA",
+    "slot": "primary"
+  },
+  {
+    "id": "89aa12e1-54b4-404c-9541-aec5d0e348a6",
+    "youtube_video_id": "KBgG6E0ZgPs",
+    "video": "The Hunger Games: Sunrise on the Reaping | Movie Review",
+    "matched_title": "The Hunger Games: Sunrise on the Reaping",
+    "kind": "movie",
+    "storedId": 1300968,
+    "storedSeason": null,
+    "storedReleaseDate": "2026-11-18",
+    "critic": "Sean Chandler Talks About",
+    "storedChannelId": "UCQxTL5uhg3jYRakna8CvJ5g",
+    "slot": "primary"
+  },
+  {
+    "id": "f04fa12e-0fd2-404e-ab80-51faf4e59196",
+    "youtube_video_id": "o-lGMP9fHhU",
+    "video": "The Hunger Games: Sunrise on the Reaping | Mark Kermode Review",
+    "matched_title": "The Hunger Games: Sunrise on the Reaping",
+    "kind": "movie",
+    "storedId": 1300968,
+    "storedSeason": null,
+    "storedReleaseDate": "2026-11-18",
+    "critic": "Kermode and Mayo",
+    "storedChannelId": "UCErmMCK1sHF-kCtyHpuSXtQ",
+    "slot": "primary"
   },
   {
     "id": "d6c7c168-2614-409d-bc34-636f9bd81bc4",
@@ -127,7 +241,10 @@
     "kind": "movie",
     "storedId": 1292695,
     "storedSeason": null,
-    "storedReleaseDate": "2026-03-25"
+    "storedReleaseDate": "2026-03-25",
+    "critic": "Austin Burke",
+    "storedChannelId": "UCqGjEbwn6wGz1QYCtKV2yig",
+    "slot": "primary"
   },
   {
     "id": "135984ce-0c8c-47ee-9318-14bacbd5c059",
@@ -137,7 +254,10 @@
     "kind": "tv",
     "storedId": 224819,
     "storedSeason": null,
-    "storedReleaseDate": "2025-05-16"
+    "storedReleaseDate": "2025-05-16",
+    "critic": "TheReviewGeek",
+    "storedChannelId": "UC6_r_sOkUiu8LzbqwZsrucA",
+    "slot": "primary"
   },
   {
     "id": "57f3598e-538f-4ab8-ad6b-f925d724eaf1",
@@ -147,7 +267,10 @@
     "kind": "movie",
     "storedId": 365177,
     "storedSeason": null,
-    "storedReleaseDate": "2024-08-07"
+    "storedReleaseDate": "2024-08-07",
+    "critic": "Luke Hearfield",
+    "storedChannelId": "UCisizMfJfDuTOWOmQZhCzAg",
+    "slot": "primary"
   },
   {
     "id": "a84c6361-fa20-4b1b-b047-1ac164bc4441",
@@ -157,7 +280,10 @@
     "kind": "movie",
     "storedId": 1159559,
     "storedSeason": null,
-    "storedReleaseDate": "2026-02-25"
+    "storedReleaseDate": "2026-02-25",
+    "critic": "Sean Chandler Talks About",
+    "storedChannelId": "UCQxTL5uhg3jYRakna8CvJ5g",
+    "slot": "primary"
   },
   {
     "id": "4907f036-9f96-4f4c-8feb-e145e0fa570a",
@@ -167,7 +293,10 @@
     "kind": "movie",
     "storedId": 1204680,
     "storedSeason": null,
-    "storedReleaseDate": "2026-08-20"
+    "storedReleaseDate": "2026-08-20",
+    "critic": "Cody Leach",
+    "storedChannelId": "UCcrkZ_zDZPRwDj--qoxm9cw",
+    "slot": "primary"
   },
   {
     "id": "80355186-23b4-491b-b6c5-fd96ec58de7e",
@@ -177,7 +306,10 @@
     "kind": "movie",
     "storedId": 1123447,
     "storedSeason": null,
-    "storedReleaseDate": "2022-01-26"
+    "storedReleaseDate": "2022-01-26",
+    "critic": "Fish Jelly Film Reviews",
+    "storedChannelId": "UChVV6ezEYnPv9XaLZtUlZdw",
+    "slot": "primary"
   },
   {
     "id": "f42ddbd6-7620-4f13-a6b6-c1ea15b4c241",
@@ -187,7 +319,10 @@
     "kind": "movie",
     "storedId": 967847,
     "storedSeason": null,
-    "storedReleaseDate": "2024-03-20"
+    "storedReleaseDate": "2024-03-20",
+    "critic": "Luke Hearfield",
+    "storedChannelId": "UCisizMfJfDuTOWOmQZhCzAg",
+    "slot": "primary"
   },
   {
     "id": "edecc480-9433-40ba-b62f-9054825bba8a",
@@ -197,17 +332,10 @@
     "kind": "movie",
     "storedId": 1422011,
     "storedSeason": null,
-    "storedReleaseDate": "2026-08-21"
-  },
-  {
-    "id": "5cc8f19c-3262-48f3-a71c-ef1eff41f73f",
-    "youtube_video_id": "_yYAuz5xL0o",
-    "video": "TOY STORY 5 Movie Review | Tom Hanks | Joan Cusack | Conan O'Brien | Disney Pixar",
-    "matched_title": "Toy Story 5",
-    "kind": "movie",
-    "storedId": 1084244,
-    "storedSeason": null,
-    "storedReleaseDate": "2026-06-17"
+    "storedReleaseDate": "2026-08-21",
+    "critic": "Movies And Munchies",
+    "storedChannelId": "UCQhHCq1Xyj3pVEx1ebf49HQ",
+    "slot": "primary"
   },
   {
     "id": "38e950e2-6297-4501-ad79-3876435ddbe7",
@@ -217,7 +345,10 @@
     "kind": "movie",
     "storedId": 1477712,
     "storedSeason": null,
-    "storedReleaseDate": "2026-08-03"
+    "storedReleaseDate": "2026-08-03",
+    "critic": "Cody Leach",
+    "storedChannelId": "UCcrkZ_zDZPRwDj--qoxm9cw",
+    "slot": "primary"
   },
   {
     "id": "6d27f750-9395-4e13-8fc6-0dc9386f954f",
@@ -227,17 +358,10 @@
     "kind": "movie",
     "storedId": 1101383,
     "storedSeason": null,
-    "storedReleaseDate": "2026-08-12"
-  },
-  {
-    "id": "fa6e6ae4-84bc-40d4-99aa-2b1e264f65cf",
-    "youtube_video_id": "BGSndWBIGkg",
-    "video": "I PLAY ROCKY Movie Review | Anthony Ippolito | Sylvester Stallone | Peter Farrelly",
-    "matched_title": "I Play Rocky",
-    "kind": "movie",
-    "storedId": 1286656,
-    "storedSeason": null,
-    "storedReleaseDate": "2026-11-06"
+    "storedReleaseDate": "2026-08-12",
+    "critic": "Beyond The Trailer",
+    "storedChannelId": "UCAXR2zenCwvRIyQd9ydtfaA",
+    "slot": "primary"
   },
   {
     "id": "25d5658b-49e9-4d9e-9699-402f6f7189cc",
@@ -247,7 +371,10 @@
     "kind": "tv",
     "storedId": 288673,
     "storedSeason": null,
-    "storedReleaseDate": "2026-10-07"
+    "storedReleaseDate": "2026-10-07",
+    "critic": "Austin Burke",
+    "storedChannelId": "UCqGjEbwn6wGz1QYCtKV2yig",
+    "slot": "primary"
   },
   {
     "id": "857bcc93-8ff1-4fca-9acb-b1b407b5e3a0",
@@ -257,7 +384,10 @@
     "kind": "tv",
     "storedId": 331616,
     "storedSeason": null,
-    "storedReleaseDate": "2026-08-26"
+    "storedReleaseDate": "2026-08-26",
+    "critic": "Rama's Screen",
+    "storedChannelId": "UC7R-q74uuLgUZlQQ7pT4PzA",
+    "slot": "primary"
   },
   {
     "id": "c4a9d5b6-6159-4941-bdd8-56d8b1df23b0",
@@ -267,7 +397,10 @@
     "kind": "movie",
     "storedId": 558449,
     "storedSeason": null,
-    "storedReleaseDate": "2024-11-13"
+    "storedReleaseDate": "2024-11-13",
+    "critic": "The Critical Drinker",
+    "storedChannelId": "UCSJPFQdZwrOutnmSFYtbstA",
+    "slot": "primary"
   },
   {
     "id": "f2a231c5-3eed-416d-bbbc-ead83ce40294",
@@ -277,7 +410,10 @@
     "kind": "movie",
     "storedId": 1368337,
     "storedSeason": null,
-    "storedReleaseDate": "2026-07-15"
+    "storedReleaseDate": "2026-07-15",
+    "critic": "The Critical Drinker",
+    "storedChannelId": "UCSJPFQdZwrOutnmSFYtbstA",
+    "slot": "primary"
   },
   {
     "id": "55edd92b-d4a4-4843-8b5b-7fe8b9797cc9",
@@ -287,7 +423,10 @@
     "kind": "movie",
     "storedId": 842924,
     "storedSeason": null,
-    "storedReleaseDate": "2025-06-05"
+    "storedReleaseDate": "2025-06-05",
+    "critic": "Luke Hearfield",
+    "storedChannelId": "UCisizMfJfDuTOWOmQZhCzAg",
+    "slot": "primary"
   },
   {
     "id": "ab7a935f-cee9-4394-9563-d642de558169",
@@ -297,7 +436,10 @@
     "kind": "movie",
     "storedId": 1011477,
     "storedSeason": null,
-    "storedReleaseDate": "2025-05-08"
+    "storedReleaseDate": "2025-05-08",
+    "critic": "Jeremy Jahns",
+    "storedChannelId": "UC7v3-2K1N84V67IF-WTRG-Q",
+    "slot": "primary"
   },
   {
     "id": "a12d822a-40e3-4f79-88c2-4969dc70a169",
@@ -307,7 +449,10 @@
     "kind": "tv",
     "storedId": 213375,
     "storedSeason": null,
-    "storedReleaseDate": "2026-10-13"
+    "storedReleaseDate": "2026-10-13",
+    "critic": "3C Films",
+    "storedChannelId": "UCkFbAywlXz4W0BCle2eFyUw",
+    "slot": "primary"
   },
   {
     "id": "f71dd5a8-81ab-4cb9-8a6a-a9b067e8eb30",
@@ -317,7 +462,10 @@
     "kind": "movie",
     "storedId": 936075,
     "storedSeason": null,
-    "storedReleaseDate": "2026-04-22"
+    "storedReleaseDate": "2026-04-22",
+    "critic": "The Awards Contender",
+    "storedChannelId": "UCKEDLtf6xeD38t_Jr3eGhfA",
+    "slot": "primary"
   },
   {
     "id": "fb66ca4a-286d-4acc-bb2c-2b64d4c606ae",
@@ -327,7 +475,10 @@
     "kind": "movie",
     "storedId": 1176962,
     "storedSeason": null,
-    "storedReleaseDate": "2026-04-17"
+    "storedReleaseDate": "2026-04-17",
+    "critic": "Breakfast All Day movie reviews",
+    "storedChannelId": "UCPobrqqzq3qH3P40t49rcJg",
+    "slot": "primary"
   },
   {
     "id": "65ac7202-ea1d-4f6e-bf97-3f1da388094a",
@@ -337,17 +488,10 @@
     "kind": "movie",
     "storedId": 767,
     "storedSeason": null,
-    "storedReleaseDate": "2009-07-15"
-  },
-  {
-    "id": "5c395e39-1d37-4800-9fb0-763df4712d77",
-    "youtube_video_id": "9LGd8xm7CZQ",
-    "video": "Avengers: Doomsday - Spoiler Review",
-    "matched_title": "Avengers: Doomsday",
-    "kind": "movie",
-    "storedId": 1003596,
-    "storedSeason": null,
-    "storedReleaseDate": "2026-12-16"
+    "storedReleaseDate": "2009-07-15",
+    "critic": "Rama's Screen",
+    "storedChannelId": "UC7R-q74uuLgUZlQQ7pT4PzA",
+    "slot": "primary"
   },
   {
     "id": "5424df90-a53e-4398-95ec-f93680906304",
@@ -357,7 +501,10 @@
     "kind": "movie",
     "storedId": 1437511,
     "storedSeason": null,
-    "storedReleaseDate": "2026-11-10"
+    "storedReleaseDate": "2026-11-10",
+    "critic": "Double Toasted",
+    "storedChannelId": "UCp4cuWZKxR5ZNbcWrP1DozA",
+    "slot": "primary"
   },
   {
     "id": "d0c465eb-9f00-427c-b270-f9df2a02bf64",
@@ -367,7 +514,10 @@
     "kind": "movie",
     "storedId": 1306368,
     "storedSeason": null,
-    "storedReleaseDate": "2026-01-13"
+    "storedReleaseDate": "2026-01-13",
+    "critic": "Adam Does Movies",
+    "storedChannelId": "UCmuP70--NYoqgyo3N0ZwDCA",
+    "slot": "primary"
   },
   {
     "id": "fe372c34-626b-42d4-bbf6-7fc22ca55a6d",
@@ -377,7 +527,10 @@
     "kind": "movie",
     "storedId": 675,
     "storedSeason": null,
-    "storedReleaseDate": "2007-07-08"
+    "storedReleaseDate": "2007-07-08",
+    "critic": "Luke Hearfield",
+    "storedChannelId": "UCisizMfJfDuTOWOmQZhCzAg",
+    "slot": "primary"
   },
   {
     "id": "4e0d83c8-2c71-4b85-a805-f8edf3568c0d",
@@ -387,17 +540,10 @@
     "kind": "movie",
     "storedId": 1260649,
     "storedSeason": null,
-    "storedReleaseDate": "2026-12-23"
-  },
-  {
-    "id": "f45a5585-3b7b-46cc-b6de-dc99013f2fd9",
-    "youtube_video_id": "hsBKSmp58V8",
-    "video": "Review - AVENGERS DOOMSDAY #avengersdoomsday",
-    "matched_title": "Avengers: Doomsday",
-    "kind": "movie",
-    "storedId": 1003596,
-    "storedSeason": null,
-    "storedReleaseDate": "2026-12-16"
+    "storedReleaseDate": "2026-12-23",
+    "critic": "Double Toasted",
+    "storedChannelId": "UCp4cuWZKxR5ZNbcWrP1DozA",
+    "slot": "primary"
   },
   {
     "id": "738ffba4-503b-4ba0-83f0-895264f5b031",
@@ -407,17 +553,10 @@
     "kind": "movie",
     "storedId": 1302904,
     "storedSeason": null,
-    "storedReleaseDate": "2026-09-09"
-  },
-  {
-    "id": "b02c2c0e-3efd-4ce5-8e40-c8c78373ea21",
-    "youtube_video_id": "wtvrOFf70yo",
-    "video": "Avengers Doomsday Non-Spoiler Review",
-    "matched_title": "Avengers: Doomsday",
-    "kind": "movie",
-    "storedId": 1003596,
-    "storedSeason": null,
-    "storedReleaseDate": "2026-12-16"
+    "storedReleaseDate": "2026-09-09",
+    "critic": "Breakfast All Day movie reviews",
+    "storedChannelId": "UCPobrqqzq3qH3P40t49rcJg",
+    "slot": "primary"
   },
   {
     "id": "46104dbb-2c90-4e20-ac39-c19821c930f8",
@@ -427,17 +566,10 @@
     "kind": "movie",
     "storedId": 1119449,
     "storedSeason": null,
-    "storedReleaseDate": "2026-02-13"
-  },
-  {
-    "id": "7d887746-bd55-484d-b675-6bb18a7d63e7",
-    "youtube_video_id": "LBuMtLjFlCo",
-    "video": "Avengers Doomsday SPOILER Review - Ending Explained, Post Credit Scene - Full Movie Breakdown!",
-    "matched_title": "Avengers: Doomsday",
-    "kind": "movie",
-    "storedId": 1003596,
-    "storedSeason": null,
-    "storedReleaseDate": "2026-12-16"
+    "storedReleaseDate": "2026-02-13",
+    "critic": "Beyond The Trailer",
+    "storedChannelId": "UCAXR2zenCwvRIyQd9ydtfaA",
+    "slot": "primary"
   },
   {
     "id": "886c97b9-142b-491a-b42c-f43766897b65",
@@ -447,7 +579,10 @@
     "kind": "movie",
     "storedId": 11707,
     "storedSeason": null,
-    "storedReleaseDate": "1984-08-17"
+    "storedReleaseDate": "1984-08-17",
+    "critic": "Fish Jelly Film Reviews",
+    "storedChannelId": "UChVV6ezEYnPv9XaLZtUlZdw",
+    "slot": "primary"
   },
   {
     "id": "cf9d1dba-5f4d-474a-810a-863a49bb9d23",
@@ -457,7 +592,10 @@
     "kind": "tv",
     "storedId": 954,
     "storedSeason": null,
-    "storedReleaseDate": "1974-09-13"
+    "storedReleaseDate": "1974-09-13",
+    "critic": "Rama's Screen",
+    "storedChannelId": "UC7R-q74uuLgUZlQQ7pT4PzA",
+    "slot": "primary"
   },
   {
     "id": "15e52c96-4e2d-41fc-9068-49688074d220",
@@ -467,7 +605,10 @@
     "kind": "movie",
     "storedId": 671,
     "storedSeason": null,
-    "storedReleaseDate": "2001-11-16"
+    "storedReleaseDate": "2001-11-16",
+    "critic": "Nerdrotic",
+    "storedChannelId": "UC5T0tXJN5CrMZUEJuz4oovw",
+    "slot": "primary"
   },
   {
     "id": "506cf16f-d03c-4adb-86ae-985459b7950e",
@@ -477,7 +618,10 @@
     "kind": "movie",
     "storedId": 1154730,
     "storedSeason": null,
-    "storedReleaseDate": "2026-10-21"
+    "storedReleaseDate": "2026-10-21",
+    "critic": "Breakfast All Day movie reviews",
+    "storedChannelId": "UCPobrqqzq3qH3P40t49rcJg",
+    "slot": "primary"
   },
   {
     "id": "bde82a49-54e7-4c93-b428-687a58011a9f",
@@ -487,7 +631,10 @@
     "kind": "movie",
     "storedId": 1240889,
     "storedSeason": null,
-    "storedReleaseDate": "2026-08-06"
+    "storedReleaseDate": "2026-08-06",
+    "critic": "Kermode and Mayo",
+    "storedChannelId": "UCErmMCK1sHF-kCtyHpuSXtQ",
+    "slot": "primary"
   },
   {
     "id": "b2e6191d-e868-4299-9544-331c3a05f578",
@@ -497,6 +644,269 @@
     "kind": "movie",
     "storedId": 1159559,
     "storedSeason": null,
-    "storedReleaseDate": "2026-02-25"
+    "storedReleaseDate": "2026-02-25",
+    "critic": "Fish Jelly Film Reviews",
+    "storedChannelId": "UChVV6ezEYnPv9XaLZtUlZdw",
+    "slot": "primary"
+  },
+  {
+    "id": "5cc8f19c-3262-48f3-a71c-ef1eff41f73f",
+    "youtube_video_id": "_yYAuz5xL0o",
+    "video": "TOY STORY 5 Movie Review | Tom Hanks | Joan Cusack | Conan O'Brien | Disney Pixar",
+    "matched_title": "Toy Story 5",
+    "kind": "movie",
+    "storedId": 1084244,
+    "storedSeason": null,
+    "storedReleaseDate": "2026-06-17",
+    "critic": "Breakfast All Day movie reviews",
+    "storedChannelId": "UCPobrqqzq3qH3P40t49rcJg",
+    "slot": "reserve"
+  },
+  {
+    "id": "fa6e6ae4-84bc-40d4-99aa-2b1e264f65cf",
+    "youtube_video_id": "BGSndWBIGkg",
+    "video": "I PLAY ROCKY Movie Review | Anthony Ippolito | Sylvester Stallone | Peter Farrelly",
+    "matched_title": "I Play Rocky",
+    "kind": "movie",
+    "storedId": 1286656,
+    "storedSeason": null,
+    "storedReleaseDate": "2026-11-06",
+    "critic": "Breakfast All Day movie reviews",
+    "storedChannelId": "UCPobrqqzq3qH3P40t49rcJg",
+    "slot": "reserve"
+  },
+  {
+    "id": "5c395e39-1d37-4800-9fb0-763df4712d77",
+    "youtube_video_id": "9LGd8xm7CZQ",
+    "video": "Avengers: Doomsday - Spoiler Review",
+    "matched_title": "Avengers: Doomsday",
+    "kind": "movie",
+    "storedId": 1003596,
+    "storedSeason": null,
+    "storedReleaseDate": "2026-12-16",
+    "critic": "Dan Murrell",
+    "storedChannelId": "UCbiOAho0h23IMInURiESx1w",
+    "slot": "reserve"
+  },
+  {
+    "id": "f45a5585-3b7b-46cc-b6de-dc99013f2fd9",
+    "youtube_video_id": "hsBKSmp58V8",
+    "video": "Review - AVENGERS DOOMSDAY #avengersdoomsday",
+    "matched_title": "Avengers: Doomsday",
+    "kind": "movie",
+    "storedId": 1003596,
+    "storedSeason": null,
+    "storedReleaseDate": "2026-12-16",
+    "critic": "moviebob",
+    "storedChannelId": "UCy92fXa6yBrLnKdW1pYJlMw",
+    "slot": "reserve"
+  },
+  {
+    "id": "b02c2c0e-3efd-4ce5-8e40-c8c78373ea21",
+    "youtube_video_id": "wtvrOFf70yo",
+    "video": "Avengers Doomsday Non-Spoiler Review",
+    "matched_title": "Avengers: Doomsday",
+    "kind": "movie",
+    "storedId": 1003596,
+    "storedSeason": null,
+    "storedReleaseDate": "2026-12-16",
+    "critic": "John Campea",
+    "storedChannelId": "UCYyDbdaja1UDNdFSwUrYVGA",
+    "slot": "reserve"
+  },
+  {
+    "id": "7d887746-bd55-484d-b675-6bb18a7d63e7",
+    "youtube_video_id": "LBuMtLjFlCo",
+    "video": "Avengers Doomsday SPOILER Review - Ending Explained, Post Credit Scene - Full Movie Breakdown!",
+    "matched_title": "Avengers: Doomsday",
+    "kind": "movie",
+    "storedId": 1003596,
+    "storedSeason": null,
+    "storedReleaseDate": "2026-12-16",
+    "critic": "Beyond The Trailer",
+    "storedChannelId": "UCAXR2zenCwvRIyQd9ydtfaA",
+    "slot": "reserve"
+  },
+  {
+    "id": "2e55235b-3ced-4468-8612-7723bd320f86",
+    "youtube_video_id": "YSUSftJKWJ4",
+    "video": "Netflix Finally Made A Good Movie!",
+    "matched_title": "The Mosquito Bowl",
+    "kind": "movie",
+    "storedId": 1458300,
+    "storedSeason": null,
+    "storedReleaseDate": "2026-10-29",
+    "critic": "Adam Does Movies",
+    "storedChannelId": "UCmuP70--NYoqgyo3N0ZwDCA",
+    "slot": "reserve"
+  },
+  {
+    "id": "8eefdcb4-3f93-4c66-9882-7f0190126572",
+    "youtube_video_id": "TFPRr3D4F0w",
+    "video": "Carrie Review: Has Mike Flanagan Done It Again? - The Merri Hour",
+    "matched_title": "Carrie",
+    "kind": "movie",
+    "storedId": 7340,
+    "storedSeason": null,
+    "storedReleaseDate": "1976-11-03",
+    "critic": "Perri Nemiroff",
+    "storedChannelId": "UCfAbP-5o1PfYwbUqdX-ay1w",
+    "slot": "reserve"
+  },
+  {
+    "id": "b53cff2d-cb7b-44b6-89d1-8b6cf3dca525",
+    "youtube_video_id": "tBYf2jDJkCw",
+    "video": "FURIOSA: A MAD MAX SAGA - Movie Review",
+    "matched_title": "Furiosa: A Mad Max Saga",
+    "kind": "movie",
+    "storedId": 786892,
+    "storedSeason": null,
+    "storedReleaseDate": "2024-05-22",
+    "critic": "deepfocuslens",
+    "storedChannelId": "UCg7MJSwLTsa3gBy_k4Wu63A",
+    "slot": "reserve"
+  },
+  {
+    "id": "ec1564c1-9a11-4217-85de-0afe8131ba19",
+    "youtube_video_id": "ibqb_OrPoqc",
+    "video": "Steal - Episode 1 Recap & Review",
+    "matched_title": "Steal",
+    "kind": "tv",
+    "storedId": 254071,
+    "storedSeason": null,
+    "storedReleaseDate": "2026-01-21",
+    "critic": "TheReviewGeek",
+    "storedChannelId": "UC6_r_sOkUiu8LzbqwZsrucA",
+    "slot": "reserve"
+  },
+  {
+    "id": "da29a0f5-3de0-42f4-87bf-f1c937c014c4",
+    "youtube_video_id": "3I8_a4UUqhg",
+    "video": "Michael - The Critics Were WRONG - Reaction!",
+    "matched_title": "Michael",
+    "kind": "movie",
+    "storedId": 936075,
+    "storedSeason": null,
+    "storedReleaseDate": "2026-04-22",
+    "critic": "Tyrone Magnus",
+    "storedChannelId": "UCs95gwav7frv5HTVqAGa7uQ",
+    "slot": "reserve"
+  },
+  {
+    "id": "c7cd909d-3da3-4cac-817d-84cb971eba5a",
+    "youtube_video_id": "18hJQTDogNI",
+    "video": "28 Years Later: The Bone Temple - This One Surprised Me!",
+    "matched_title": "28 Years Later: The Bone Temple",
+    "kind": "movie",
+    "storedId": 1272837,
+    "storedSeason": null,
+    "storedReleaseDate": "2026-01-14",
+    "critic": "The Critical Drinker",
+    "storedChannelId": "UCSJPFQdZwrOutnmSFYtbstA",
+    "slot": "reserve"
+  },
+  {
+    "id": "753a2a57-51b4-4e2e-a7a9-f5f238c55a7b",
+    "youtube_video_id": "IzhaktzLQ9E",
+    "video": "Run Hide Fight: Infidels | Daily Wire Movie Review (2026)",
+    "matched_title": "Run Hide Fight: Infidels",
+    "kind": "movie",
+    "storedId": 1643135,
+    "storedSeason": null,
+    "storedReleaseDate": "2026-09-15",
+    "critic": "Rama's Screen",
+    "storedChannelId": "UC7R-q74uuLgUZlQQ7pT4PzA",
+    "slot": "reserve"
+  },
+  {
+    "id": "c21099d2-c3c9-445a-9b56-4860d57ab5b0",
+    "youtube_video_id": "2DbaR57nvbE",
+    "video": "Cold Storage (2026) Movie Review",
+    "matched_title": "Cold Storage",
+    "kind": "movie",
+    "storedId": 696393,
+    "storedSeason": null,
+    "storedReleaseDate": "2026-01-22",
+    "critic": "Movies And Munchies",
+    "storedChannelId": "UCQhHCq1Xyj3pVEx1ebf49HQ",
+    "slot": "reserve"
+  },
+  {
+    "id": "c4fe9a0c-99b1-44fa-acf6-2f1b47f34f71",
+    "youtube_video_id": "_uA4kHSWxBg",
+    "video": "#261 - The Devil Wears Prada",
+    "matched_title": "The Devil Wears Prada",
+    "kind": "movie",
+    "storedId": 350,
+    "storedSeason": null,
+    "storedReleaseDate": "2006-06-29",
+    "critic": "Fish Jelly Film Reviews",
+    "storedChannelId": "UChVV6ezEYnPv9XaLZtUlZdw",
+    "slot": "reserve"
+  },
+  {
+    "id": "eb0a75de-b77e-459b-9d85-eb083f889094",
+    "youtube_video_id": "w8rBrjwx34c",
+    "video": "I Watched Rings of Power Season 3 and all You Got Was this Lousy Video!",
+    "matched_title": "The Lord of the Rings: The Rings of Power",
+    "kind": "tv",
+    "storedId": 84773,
+    "storedSeason": 3,
+    "storedReleaseDate": "2022-09-01",
+    "critic": "HeelvsBabyface",
+    "storedChannelId": "UC_zmPqauxanOAGszXfdipEA",
+    "slot": "reserve"
+  },
+  {
+    "id": "59fcb26a-8e5e-40bf-a36a-41384a875eec",
+    "youtube_video_id": "13loW7C5CcI",
+    "video": "Am I Racist? REVIEW",
+    "matched_title": "Am I Racist?",
+    "kind": "movie",
+    "storedId": 1320637,
+    "storedSeason": null,
+    "storedReleaseDate": "2024-09-13",
+    "critic": "Nerdrotic",
+    "storedChannelId": "UC5T0tXJN5CrMZUEJuz4oovw",
+    "slot": "reserve"
+  },
+  {
+    "id": "6fe53073-73ff-4263-aa17-c12fbce921d5",
+    "youtube_video_id": "lWLnm1RCg_g",
+    "video": "Send Help - Movie Review",
+    "matched_title": "Send Help",
+    "kind": "movie",
+    "storedId": 1198994,
+    "storedSeason": null,
+    "storedReleaseDate": "2026-01-22",
+    "critic": "Jeremy Jahns",
+    "storedChannelId": "UC7v3-2K1N84V67IF-WTRG-Q",
+    "slot": "reserve"
+  },
+  {
+    "id": "aec8d218-c28e-42f7-b0ea-b990c106f630",
+    "youtube_video_id": "2DQmo9JCyw4",
+    "video": "DON'T SAY GOOD LUCK Movie Review | Sunny Sandler | Melanie Lynskey | Netflix",
+    "matched_title": "Don't Say Good Luck",
+    "kind": "movie",
+    "storedId": 1504358,
+    "storedSeason": null,
+    "storedReleaseDate": "2026-08-13",
+    "critic": "Breakfast All Day movie reviews",
+    "storedChannelId": "UCPobrqqzq3qH3P40t49rcJg",
+    "slot": "reserve"
+  },
+  {
+    "id": "ce9631b1-b326-49de-a244-57b4a0165269",
+    "youtube_video_id": "exdrZa-k0GY",
+    "video": "Avengers: Infinity War: An Unbridled Praise",
+    "matched_title": "Avengers: Infinity War",
+    "kind": "movie",
+    "storedId": 299536,
+    "storedSeason": null,
+    "storedReleaseDate": "2018-04-25",
+    "critic": "MauLer",
+    "storedChannelId": "UCXX1iQGufHujuIvQ38MPKMA",
+    "slot": "reserve"
   }
 ]

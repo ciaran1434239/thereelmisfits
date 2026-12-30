@@ -12,7 +12,7 @@ import {
 test("headline boundaries and low-volume exceptions", () => {
   for (const [bounds, expected] of [
     [[0], "Not one like: Film"],
-    [[1, 24], "Panned by the critics: Film"],
+    [[1, 24], "Thumbs down for Film"],
     [[25, 39], "Thumbs down for Film"],
     [[40, 59], "Film breaks the comments section"],
     [[60, 74], "Thumbs up for Film"],

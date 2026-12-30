@@ -1,14 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
-import { extractReview, verifyReview } from "@/lib/reviews/model";
+import { evaluateReview } from "@/lib/reviews/evaluate";
 import { fetchTranscript, fetchVideoSource } from "@/lib/reviews/source";
-import {
-  identityIssue,
-  adjudicate,
-  targetIssue,
-  type Medium,
-} from "@/lib/reviews/policy";
-import { resolveTarget, type CatalogMatch } from "@/lib/reviews/resolve";
+import { type Medium } from "@/lib/reviews/policy";
+import { type CatalogMatch } from "@/lib/reviews/resolve";
 import { qualityFields } from "@/lib/reviews/quality";
 
 export const maxDuration = 300;
@@ -173,57 +168,29 @@ export async function GET(req: NextRequest) {
       report("transcript_missing_unusable_or_too_long");
       continue;
     }
-    const proposed = await extractReview(source, transcript, ai);
-    if (!proposed) {
-      failed++;
-      report("extraction_unavailable");
-      continue;
-    }
-    const problem = identityIssue(proposed.identity, source, transcript);
-    if (problem) {
-      await hold(problem, transcript);
-      continue;
-    }
-    target = await resolveTarget(proposed.identity, source, tmdb, transcript);
-    if (!target) {
-      await hold("catalogue_match_unconfirmed", transcript);
-      continue;
-    }
-    if (
-      target.id !== Number(oldId) ||
-      target.medium !== oldType ||
-      (oldType === "tv" && target.season !== (row.season_number ?? null))
-    ) {
-      await hold("stored_target_mismatch", transcript);
-      continue;
-    }
-    const identityProblem = targetIssue(
-      proposed.identity,
-      source,
-      target,
-      transcript,
-    );
-    if (identityProblem) {
-      await hold(identityProblem, transcript);
-      continue;
-    }
-    const verification = await verifyReview(
+    const evaluation = await evaluateReview(
       source,
       transcript,
-      target,
-      proposed,
-      ai,
+      {
+        id: Number(oldId),
+        medium: oldType!,
+        season: row.season_number ?? null,
+        channelId: creator.youtube_channel_id,
+      },
+      { ai, tmdb },
     );
-    if (!verification) {
-      failed++;
-      report("verification_unavailable");
+    target = evaluation.target;
+    if (evaluation.kind !== "verified") {
+      if (evaluation.kind === "held") await hold(evaluation.reason, transcript);
+      else {
+        if (evaluation.kind === "missing") noContent++;
+        else failed++;
+        report(evaluation.reason);
+      }
       continue;
     }
-    const result = adjudicate(proposed, verification, transcript, source.channelId);
-    if (result.status !== "verified") {
-      await hold(result.reason, transcript);
-      continue;
-    }
+    const result = evaluation.result;
+    target = evaluation.target;
     report("verified", {
       candidate: { id: target.id, title: target.title, medium: target.medium },
       proposedRecommend: result.recommend,

@@ -144,7 +144,8 @@ async function request<T>(
           text: {
             format: { type: "json_schema", name, strict: true, schema: format },
           },
-          max_output_tokens: 2400,
+          reasoning: { effort: "low" },
+          max_output_tokens: 6000,
         };
     const response = await fetch(
       "https://api.openai.com/v1/" +
@@ -156,7 +157,7 @@ async function request<T>(
           "Content-Type": "application/json",
         },
         body: JSON.stringify(body),
-        signal: AbortSignal.timeout(35_000),
+        signal: AbortSignal.timeout(baseline ? 35_000 : 90_000),
       },
     );
     if (!response.ok) return null;

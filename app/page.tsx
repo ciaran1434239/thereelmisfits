@@ -500,7 +500,7 @@ export default async function HomePage({
           <section id="watch" className="watch-shelf">
             <div className="section-heading">
               <h2>
-                What to <em>watch</em>
+                Smash that <em>like button</em>
               </h2>
               <Link className="text-link" href={movies}>
                 Browse all movies
@@ -518,7 +518,7 @@ export default async function HomePage({
           <section className="panned-shelf">
             <div className="section-heading">
               <h2>
-                Panned by <em>the critics</em>
+                Thumbs <em>down</em>
               </h2>
             </div>
             <p className="shelf-note">

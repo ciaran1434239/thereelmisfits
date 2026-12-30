@@ -9,7 +9,8 @@
     "start": "next start",
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
-    "format": "prettier --write \"**/*.{ts,tsx,md,json}\""
+    "format": "prettier --write \"**/*.{ts,tsx,md,json}\"",
+    "benchmark": "node --env-file=.env.local scripts/benchmark-workbench.mjs"
   },
   "dependencies": {
     "@sanity/image-url": "^2.1.1",
