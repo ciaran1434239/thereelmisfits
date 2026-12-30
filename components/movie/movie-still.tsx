@@ -1,69 +1,56 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 
-// Film-specific editorial choices. Only use an identified still from the
-// film's official promotional material; the catalogue backdrop is the fallback.
-const FEATURED_STILLS: Record<
-  number,
-  { url: string; source: string; alt: string }
-> = {
-  1300968: {
-    url: "https://images.ctfassets.net/c4ucztjx9pmu/ZNB0BsjSQUThONu6NxrCd/4726f827139c2e44a10eed3be2c86baf/solstice-final-feature-grab-260807-00032rc.jpg",
-    source:
-      "https://www.imax.com/movie/the-hunger-games-sunrise-on-the-reaping",
-    alt: "Joseph Zada as Haymitch Abernathy in the arena",
-  },
-};
-
 export function MovieStill({
-  movieId,
-  path,
+  paths,
+  poster,
 }: {
-  movieId: number;
-  path?: string;
+  paths: string[];
+  poster?: string | null;
 }) {
-  const [failed, setFailed] = useState(false);
-  const [fallbackFailed, setFallbackFailed] = useState(false);
+  const [failed, setFailed] = useState<string[]>([]);
   const image = useRef<HTMLImageElement>(null);
-  const selected = FEATURED_STILLS[movieId];
-  const featured = !failed && selected;
-  // An image can fail before the client hydrates. Check the source afterwards too.
+  const cover = useRef<HTMLImageElement>(null);
+  const portrait =
+    poster && /^\/[\w.-]+\.(?:jpg|jpeg|png|webp)$/i.test(poster)
+      ? poster
+      : null;
+  const path = paths.find((p) => !failed.includes(p));
+  const selected =
+    path || (portrait && !failed.includes(portrait) ? portrait : null);
+  const fail = (src: string) =>
+    setFailed((prev) => (prev.includes(src) ? prev : [...prev, src]));
   useEffect(() => {
     const node = image.current;
-    if (node?.complete && !node.naturalWidth) {
-      if (featured) setFailed(true);
-      else setFallbackFailed(true);
-    }
-  }, [featured, path]);
-  if (featured)
-    return (
-      <>
-        <img
-          ref={image}
-          className="mx-hero-image"
-          src={featured.url}
-          alt={featured.alt}
-          onError={() => setFailed(true)}
-        />
-        <a
-          className="mx-art-credit"
-          href={featured.source}
-          target="_blank"
-          rel="noreferrer"
-        >
-          Still via IMAX
-        </a>
-      </>
-    );
-  if (!fallbackFailed && path?.startsWith("/"))
-    return (
+    if (selected && node?.complete && !node.naturalWidth) fail(selected);
+    const posterNode = cover.current;
+    if (portrait && posterNode?.complete && !posterNode.naturalWidth)
+      fail(portrait);
+  }, [selected, portrait]);
+  return selected ? (
+    <>
       <img
+        key={selected}
         ref={image}
-        onError={() => setFallbackFailed(true)}
-        className="mx-hero-image"
-        src={"https://image.tmdb.org/t/p/w1280" + path}
+        className={path ? "mx-hero-image" : "mx-hero-image mx-poster-fallback"}
+        src={
+          "https://image.tmdb.org/t/p/" + (path ? "w1280" : "w500") + selected
+        }
         alt=""
+        onError={() => fail(selected)}
       />
-    );
-  return <span className="mx-placeholder">The Reel Misfits</span>;
+      {path && portrait && portrait !== path && !failed.includes(portrait) && (
+        <div className="mx-cover">
+          <img
+            ref={cover}
+            src={"https://image.tmdb.org/t/p/w500" + portrait}
+            alt=""
+            onError={() => fail(portrait)}
+          />
+        </div>
+      )}
+    </>
+  ) : (
+    <span className="mx-placeholder">The Reel Misfits</span>
+  );
 }

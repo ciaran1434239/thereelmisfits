@@ -475,7 +475,7 @@
   z-index: 1;
 }
 .mx-info {
-  padding-top: 32px;
+  padding-top: 58px;
   margin-top: 0;
 }
 .mx-info h2 {
@@ -555,3 +555,6 @@
     border-top: 1px solid #ffffff22;
   }
 }
+
+.mx-still .mx-poster-fallback { object-fit: contain; object-position: center; padding: 18px; }
+@media (max-width: 720px) { .mx-info { padding-top: 42px; } }

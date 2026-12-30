@@ -15,6 +15,7 @@ import "../../home.css";
 import { CountryPicker } from "@/components/movie/country-picker";
 import { MovieStill } from "@/components/movie/movie-still";
 import { Play } from "lucide-react";
+import { standoutTake, stillCandidates } from "@/lib/data/movie-presentation";
 
 type Person = {
   id: number;
@@ -96,31 +97,8 @@ export default async function Movie({
         v.site === "YouTube" && v.type === "Trailer" && videoId(v.key),
     )
     .sort((a: any, b: any) => Number(b.official) - Number(a.official))[0];
-  function standout(list: Review[], pattern: RegExp, exclude?: string) {
-    return list
-      .filter(
-        (r) =>
-          r.quote &&
-          r.critic?.handle &&
-          r.critic.handle !== exclude &&
-          videoId(r.youtube_video_id) &&
-          pattern.test(r.quote),
-      )
-      .sort(
-        (a, b) =>
-          Number(b.quality_status === "verified") -
-          Number(a.quality_status === "verified"),
-      )[0];
-  }
-  const pro = standout(
-    yes,
-    /\b(?:favorite|favourite|loved|brilliant|masterpiece|best|excellent|great|strongest|fantastic|spectacular|outstanding)\b/i,
-  );
-  const con = standout(
-    no,
-    /\b(?:boring|tedious|worst|hated|awful|terrible|painful|disaster|a mess|dreadful|unwatchable|waste)\b/i,
-    pro?.critic?.handle,
-  );
+  const pro = standoutTake(yes, true);
+  const con = standoutTake(no, false, pro?.critic?.handle);
   const hasClash =
     pct !== null && !!pro && !!con && pro.critic?.handle !== con.critic?.handle;
   const featuredIds = new Set(hasClash ? [pro.id, con.id] : []);
@@ -202,14 +180,9 @@ export default async function Movie({
           <div className="mx-still">
             <MovieStill
               key={id}
-              movieId={Number(id)}
-              path={m.backdrop_path || m.poster_path}
+              paths={stillCandidates(m.backdrop_path, m.images?.backdrops)}
+              poster={m.poster_path}
             />
-            {m.poster_path && m.backdrop_path && (
-              <div className="mx-cover">
-                <Art path={m.poster_path} />
-              </div>
-            )}
           </div>
           <div className="mx-copy">
             <small>
@@ -238,7 +211,7 @@ export default async function Movie({
                 {pct !== null && <strong>Critics recommend</strong>}
                 {!reviews.error && (
                   <small>
-                    {count} scored reviews ·{" "}
+                    {count} scored {count === 1 ? "review" : "reviews"} ·{" "}
                     {pct === null
                       ? minimum + " needed"
                       : yes.length + " for / " + no.length + " against"}

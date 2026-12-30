@@ -11,7 +11,7 @@ export async function details(kind: "movie" | "person", id: string) {
   if (!key) throw Error("TMDB configuration missing");
   const extra =
     kind === "movie"
-      ? "credits,videos,recommendations,watch/providers"
+      ? "credits,videos,recommendations,watch/providers,images"
       : "movie_credits";
   const r = await fetch(
     "https://api.themoviedb.org/3/" +
@@ -20,6 +20,7 @@ export async function details(kind: "movie" | "person", id: string) {
       id +
       "?append_to_response=" +
       extra +
+      (kind === "movie" ? "&include_image_language=en,null" : "") +
       "&api_key=" +
       encodeURIComponent(key),
     { next: { revalidate: 21600 }, signal: AbortSignal.timeout(10000) },
