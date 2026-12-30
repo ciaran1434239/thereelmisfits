@@ -1,19 +1,21 @@
 export function verdictKicker(pct: number, count: number) {
-  if (count < 5) return 'Early verdicts';
-  if (pct === 0) return 'Not one like';
-  if (pct < 25) return 'Dead on upload';
-  if (pct < 40) return 'Thumbs down';
-  if (pct < 60) return 'Comments section broken';
-  if (pct < 75) return 'Thumbs up';
-  if (pct < 100) return 'Smash that like button';
-  return 'Zero dislikes';
+  if (count < 5) return "Early verdicts";
+  if (pct === 0) return "Not one like";
+  if (pct < 25) return "Panned by the critics";
+  if (pct < 40) return "Thumbs down";
+  if (pct < 60) return "Comments section broken";
+  if (pct < 75) return "Thumbs up";
+  if (pct < 100) return "Smash that like button";
+  return "Zero dislikes";
 }
 
 export function headline(title: string, pct: number, count: number) {
   const kicker = verdictKicker(pct, count);
-  if (count >= 5 && pct >= 40 && pct < 60) return title + ' breaks the comments section';
-  if (count >= 5 && ((pct >= 25 && pct < 40) || (pct >= 60 && pct < 75))) return kicker + ' for ' + title;
-  return kicker + ': ' + title;
+  if (count >= 5 && pct >= 40 && pct < 60)
+    return title + " breaks the comments section";
+  if (count >= 5 && ((pct >= 25 && pct < 40) || (pct >= 60 && pct < 75)))
+    return kicker + " for " + title;
+  return kicker + ": " + title;
 }
 
 export type Vote = {
@@ -64,7 +66,7 @@ export function summarize(votes: Vote[], now: number) {
       pct: 0,
       latest: 0,
     };
-    const date = Date.parse(v.posted_at ?? '') || 0;
+    const date = Date.parse(v.posted_at ?? "") || 0;
     f.latest = Math.max(date, f.latest);
     if (date >= now - 30 * 86400000 && date <= now) f.month++;
     if (date >= now - 90 * 86400000 && date <= now) {
@@ -170,10 +172,21 @@ export function excerptScore(text: string | null, recommend?: boolean) {
 }
 
 export function hiddenGems(films: Film[], used: Set<number>, limit = 4) {
-  return films.filter(f => !used.has(f.id) && f.count >= 5 && f.count <= 10 && f.pct >= 80)
-    .sort((a,b) => b.pct-a.pct || b.count-a.count || b.latest-a.latest).slice(0,limit);
+  return films
+    .filter(
+      (f) => !used.has(f.id) && f.count >= 5 && f.count <= 10 && f.pct >= 80,
+    )
+    .sort((a, b) => b.pct - a.pct || b.count - a.count || b.latest - a.latest)
+    .slice(0, limit);
 }
-export function deadOnUpload(films: Film[], used: Set<number>, limit = 4) {
-  return films.filter(f => !used.has(f.id) && f.recentCount >= 5 && f.recentPct < 40)
-    .sort((a,b) => a.recentPct-b.recentPct || b.recentCount-a.recentCount || b.recentLatest-a.recentLatest).slice(0,limit);
+export function criticallyPanned(films: Film[], used: Set<number>, limit = 4) {
+  return films
+    .filter((f) => !used.has(f.id) && f.recentCount >= 5 && f.recentPct < 40)
+    .sort(
+      (a, b) =>
+        a.recentPct - b.recentPct ||
+        b.recentCount - a.recentCount ||
+        b.recentLatest - a.recentLatest,
+    )
+    .slice(0, limit);
 }

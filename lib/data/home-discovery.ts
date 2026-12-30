@@ -1,10 +1,20 @@
-import { isHiddenGem, type GemSignals } from './hidden-gem-rules';
-import { hiddenGems, type Film } from './home-rules';
-import { headers } from 'next/headers';
-import { resolveRegion, regionalDate, type Region, type RegionalRelease } from './availability-rules';
-import { getVerdictsFeed, type VerdictFilter, type VerdictItem } from '@/lib/data/verdicts-feed';
-
-export type Availability = 'all' | 'cinemas' | 'new' | 'streaming';
+import { isHiddenGem, type GemSignals } from "./hidden-gem-rules";
+import { hiddenGems, type Film } from "./home-rules";
+import { headers } from "next/headers";
+import {
+  resolveRegion,
+  offsetDay,
+  qualifyAvailability,
+  upcomingTheatricalDate,
+  type Region,
+  type AvailabilityShelf,
+  type ReleaseEvidence,
+} from "./availability-rules";
+import {
+  getVerdictsFeed,
+  type VerdictFilter,
+  type VerdictItem,
+} from "@/lib/data/verdicts-feed";
 
 export interface DiscoveryFilm extends VerdictItem {
   artwork: string | null;
@@ -14,74 +24,81 @@ export interface DiscoveryFilm extends VerdictItem {
   streamingInRegion?: boolean;
 }
 
-interface TmdbResult {
+interface TmdbResult extends ReleaseEvidence {
   id?: number;
   backdrop_path?: string | null;
   poster_path?: string | null;
   release_date?: string;
   genres?: { id: number; name: string }[];
   keywords?: { keywords?: { name: string }[] };
-  release_dates?: { results?: { iso_3166_1: string; release_dates: RegionalRelease[] }[] };
-  "watch/providers"?: { results?: Record<string, { flatrate?: unknown[] }> };
-}
-
-interface TmdbList {
-  results?: { id: number }[];
+  title?: string;
+  adult?: boolean;
 }
 
 const KEY = process.env.TMDB_API_KEY;
-const AVAILABILITY_REGION = 'GB'; // Legacy genre discovery only; homepage uses visitorRegion.
+const AVAILABILITY_REGION = "GB"; // Legacy genre discovery only; homepage uses visitorRegion.
 
-export function filmArtwork(path: string | null | undefined, size: 'w1280' | 'w780' | 'w500' = 'w780') {
-  return typeof path === 'string' && path.startsWith('/') && !path.startsWith('//')
+export function filmArtwork(
+  path: string | null | undefined,
+  size: "w1280" | "w780" | "w500" = "w780",
+) {
+  return typeof path === "string" &&
+    path.startsWith("/") &&
+    !path.startsWith("//")
     ? `https://image.tmdb.org/t/p/${size}${path}`
     : null;
 }
 
 async function tmdb<T>(path: string): Promise<T | null> {
   if (!KEY) return null;
-  const sep = path.includes('?') ? '&' : '?';
+  const sep = path.includes("?") ? "&" : "?";
   try {
-    const res = await fetch(`https://api.themoviedb.org/3/${path}${sep}api_key=${encodeURIComponent(KEY)}&language=en-US`, {
-      next: { revalidate: 3600 },
-      signal: AbortSignal.timeout(8000),
-    });
-    return res.ok ? await res.json() as T : null;
+    const res = await fetch(
+      `https://api.themoviedb.org/3/${path}${sep}api_key=${encodeURIComponent(KEY)}&language=en-US`,
+      {
+        next: { revalidate: 3600 },
+        signal: AbortSignal.timeout(8000),
+      },
+    );
+    return res.ok ? ((await res.json()) as T) : null;
   } catch {
     return null;
   }
 }
 
 async function details(item: VerdictItem): Promise<DiscoveryFilm> {
-  const d = await tmdb<TmdbResult>(`movie/${item.movieId}?append_to_response=keywords,watch/providers`);
+  const d = await tmdb<TmdbResult>(
+    `movie/${item.movieId}?append_to_response=keywords,watch/providers`,
+  );
   return {
     ...item,
-    artwork: filmArtwork(d?.backdrop_path) ?? filmArtwork(item.movieBackdropPath) ?? filmArtwork(d?.poster_path, 'w500'),
-    genres: Array.isArray(d?.genres) ? d.genres.map(g => g.id) : [],
+    artwork:
+      filmArtwork(d?.backdrop_path) ??
+      filmArtwork(item.movieBackdropPath) ??
+      filmArtwork(d?.poster_path, "w500"),
+    genres: Array.isArray(d?.genres) ? d.genres.map((g) => g.id) : [],
     releaseDate: d?.release_date || null,
-    streamingInRegion: !!d?.["watch/providers"]?.results?.[AVAILABILITY_REGION]?.flatrate?.length,
-    keywords: Array.isArray(d?.keywords?.keywords) ? d.keywords.keywords.map(k => k.name.toLowerCase()) : [],
+    streamingInRegion:
+      !!d?.["watch/providers"]?.results?.[AVAILABILITY_REGION]?.flatrate
+        ?.length,
+    keywords: Array.isArray(d?.keywords?.keywords)
+      ? d.keywords.keywords.map((k) => k.name.toLowerCase())
+      : [],
   };
 }
 
-export async function getDiscoveryFilms(filter: VerdictFilter = 'all', exclude: number[] = []): Promise<DiscoveryFilm[]> {
+export async function getDiscoveryFilms(
+  filter: VerdictFilter = "all",
+  exclude: number[] = [],
+): Promise<DiscoveryFilm[]> {
   const films = await getVerdictsFeed(filter, 60, exclude);
   // Cap concurrency; TMDB responses are cached for an hour. One details
   // request supplies the artwork, release date, genres, keywords and subscription availability.
   const enriched: DiscoveryFilm[] = [];
   for (let i = 0; i < films.length; i += 15) {
-    enriched.push(...await Promise.all(films.slice(i, i + 15).map(details)));
+    enriched.push(...(await Promise.all(films.slice(i, i + 15).map(details))));
   }
   return enriched;
-}
-
-export async function getAvailabilityIds(availability: Availability, region: Region = "GB"): Promise<Set<number> | null> {
-  if (availability !== 'cinemas') return null;
-  const path = `movie/now_playing?region=${region}`;
-  const first = await tmdb<TmdbList & {total_pages?:number}>(`${path}&page=1`);
-  const count = Math.min(10, first?.total_pages ?? 1);
-  const pages = [first, ...await Promise.all(Array.from({ length: Math.max(0, count-1) }, (_,i) => tmdb<TmdbList>(`${path}&page=${i+2}`)))];
-  return new Set(pages.flatMap(p => Array.isArray(p?.results) ? p.results.map(m => m.id) : []));
 }
 
 export interface GenreShelf {
@@ -90,91 +107,260 @@ export interface GenreShelf {
   films: DiscoveryFilm[];
 }
 
-type GenreRule = { title: string; href: string; matches: (f: DiscoveryFilm) => boolean };
+type GenreRule = {
+  title: string;
+  href: string;
+  matches: (f: DiscoveryFilm) => boolean;
+};
 const has = (id: number) => (f: DiscoveryFilm) => f.genres.includes(id);
 export function isSuperhero(keywords: string[]): boolean {
-  return keywords.some(k => /\bsuper[ -]?hero(?:es)?\b|\bsupervillain\b/.test(k.toLowerCase()));
+  return keywords.some((k) =>
+    /\bsuper[ -]?hero(?:es)?\b|\bsupervillain\b/.test(k.toLowerCase()),
+  );
 }
 
 const genreRules: GenreRule[] = [
-  { title: 'Horror', href: '/reviews?type=movie&genre=Horror', matches: has(27) },
-  { title: 'Superhero films', href: '/reviews?type=movie&keyword=superhero', matches: f => isSuperhero(f.keywords) },
-  { title: 'Science fiction', href: '/reviews?type=movie&genre=Science%20Fiction', matches: has(878) },
-  { title: 'Fantasy', href: '/reviews?type=movie&genre=Fantasy', matches: has(14) },
-  { title: 'Action', href: '/reviews?type=movie&genre=Action', matches: has(28) },
-  { title: 'Comedy', href: '/reviews?type=movie&genre=Comedy', matches: has(35) },
-  { title: 'Drama', href: '/reviews?type=movie&genre=Drama', matches: has(18) },
+  {
+    title: "Horror",
+    href: "/reviews?type=movie&genre=Horror",
+    matches: has(27),
+  },
+  {
+    title: "Superhero films",
+    href: "/reviews?type=movie&keyword=superhero",
+    matches: (f) => isSuperhero(f.keywords),
+  },
+  {
+    title: "Science fiction",
+    href: "/reviews?type=movie&genre=Science%20Fiction",
+    matches: has(878),
+  },
+  {
+    title: "Fantasy",
+    href: "/reviews?type=movie&genre=Fantasy",
+    matches: has(14),
+  },
+  {
+    title: "Action",
+    href: "/reviews?type=movie&genre=Action",
+    matches: has(28),
+  },
+  {
+    title: "Comedy",
+    href: "/reviews?type=movie&genre=Comedy",
+    matches: has(35),
+  },
+  { title: "Drama", href: "/reviews?type=movie&genre=Drama", matches: has(18) },
 ];
 
-export function buildGenreShelves(films: DiscoveryFilm[], excluded: Set<number>): { shelves: GenreShelf[]; used: Set<number> } {
+export function buildGenreShelves(
+  films: DiscoveryFilm[],
+  excluded: Set<number>,
+): { shelves: GenreShelf[]; used: Set<number> } {
   const used = new Set(excluded);
   const shelves: GenreShelf[] = [];
   for (const rule of genreRules) {
-    const selected = films.filter(f => !used.has(f.movieId) && rule.matches(f)).slice(0, 3);
+    const selected = films
+      .filter((f) => !used.has(f.movieId) && rule.matches(f))
+      .slice(0, 3);
     // Don't present an empty section or an isolated thumbnail.
     if (selected.length < 2) continue;
-    selected.forEach(f => used.add(f.movieId));
+    selected.forEach((f) => used.add(f.movieId));
     shelves.push({ title: rule.title, href: rule.href, films: selected });
   }
   return { shelves, used };
 }
 
-export async function homeArtwork(movieId:number,backdrop:string|null,hero=false){
- const path=backdrop || (await tmdb<TmdbResult>('movie/'+movieId))?.backdrop_path;
- return filmArtwork(path,hero?'w1280':'w780');
+export async function homeArtwork(
+  movieId: number,
+  backdrop: string | null,
+  hero = false,
+) {
+  const path =
+    backdrop || (await tmdb<TmdbResult>("movie/" + movieId))?.backdrop_path;
+  return filmArtwork(path, hero ? "w1280" : "w780");
 }
-
 
 export async function visitorRegion(requested?: string) {
   const h = await headers();
   // Vercel supplies this country-level header. No IP/precise location is stored.
-  return resolveRegion(requested, h.get('x-vercel-ip-country'));
+  return resolveRegion(requested, h.get("x-vercel-ip-country"));
 }
 
-function dateOffset(days: number) {
-  return new Date(Date.now() + days * 86400000).toISOString().slice(0, 10);
-}
-function regionalReleases(d: TmdbResult | null, region: Region) {
-  return d?.release_dates?.results?.find(r => r.iso_3166_1 === region)?.release_dates ?? [];
-}
+type CatalogueCandidate = {
+  id: number;
+  title: string;
+  backdrop_path?: string | null;
+  poster_path?: string | null;
+};
+type MovieList = { results?: CatalogueCandidate[]; total_pages?: number };
+export type AvailabilityCardFilm = {
+  id: number;
+  title: string;
+  artwork: string | null;
+  date: string;
+  providers: string[];
+  score?: Film;
+};
 
-export async function watchSelection<T extends {id:number}>(films:T[],tab:Availability,limit=8,region: Region = 'GB'){
-  if (tab === 'all') return films.slice(0,limit);
-  const ids = tab === 'cinemas' ? await getAvailabilityIds(tab, region) : null;
-  const candidates = tab === 'cinemas' ? films.filter(f => ids?.has(f.id)) : films;
-  const selected: T[] = [];
-  for (let i=0; i<Math.min(120,candidates.length) && selected.length<limit; i+=12) {
-    const batch = candidates.slice(i,i+12);
-    const matches = await Promise.all(batch.map(async f => {
-      const d = await tmdb<TmdbResult>('movie/'+f.id+'?append_to_response=release_dates,watch/providers');
-      if (tab === 'streaming') return !!d?.['watch/providers']?.results?.[region]?.flatrate?.length;
-      return !!regionalDate(regionalReleases(d,region), tab==='cinemas' ? [2,3] : [2,3,4], dateOffset(tab==='cinemas' ? -45 : -30), dateOffset(0));
-    }));
-    selected.push(...batch.filter((_,index)=>matches[index]));
+async function listCandidates(path: string) {
+  const first = await tmdb<MovieList>(path + "&page=1");
+  if (!Array.isArray(first?.results)) return [];
+  const second =
+    (first.total_pages ?? 1) > 1
+      ? await tmdb<MovieList>(path + "&page=2")
+      : null;
+  const unique = new Map<number, CatalogueCandidate>();
+  for (const f of [...first.results, ...(second?.results ?? [])]) {
+    if (
+      Number.isSafeInteger(f.id) &&
+      f.id > 0 &&
+      typeof f.title === "string" &&
+      !unique.has(f.id)
+    )
+      unique.set(f.id, f);
   }
-  return selected.slice(0,limit);
+  return [...unique.values()];
+}
+
+const releaseDetails = (id: number) =>
+  tmdb<TmdbResult>(
+    "movie/" + id + "?append_to_response=release_dates,watch/providers",
+  );
+
+export async function getAvailabilityShelves(
+  films: Film[],
+  region: Region,
+  excluded: Set<number>,
+  limit = 4,
+) {
+  const today = new Date().toISOString().slice(0, 10);
+  const makeQuery = (p: Record<string, string>) =>
+    "discover/movie?" +
+    new URLSearchParams({
+      include_adult: "false",
+      include_video: "false",
+      sort_by: "popularity.desc",
+      ...p,
+    }).toString();
+  const [cinemaList, newList, streamList] = await Promise.all([
+    listCandidates("movie/now_playing?region=" + region),
+    listCandidates(
+      makeQuery({
+        region,
+        with_release_type: "2|3|4",
+        "release_date.gte": offsetDay(today, -30),
+        "release_date.lte": today,
+        "primary_release_date.gte": offsetDay(today, -30),
+        "primary_release_date.lte": today,
+      }),
+    ),
+    listCandidates(
+      makeQuery({
+        watch_region: region,
+        with_watch_monetization_types: "flatrate",
+        "primary_release_date.lte": today,
+      }),
+    ),
+  ]);
+  const used = new Set(excluded);
+  const scores = new Map(films.map((f) => [f.id, f]));
+  const checked = new Map<number, Promise<TmdbResult | null>>();
+  const getDetails = (id: number) => {
+    const existing = checked.get(id);
+    if (existing) return existing;
+    const pending = releaseDetails(id);
+    checked.set(id, pending);
+    return pending;
+  };
+  async function select(list: CatalogueCandidate[], kind: AvailabilityShelf) {
+    // Keep TMDB relevance order, but don't duplicate a film from another row.
+    const reviewRank = (id: number) =>
+      (scores.get(id)?.count ?? 0) >= 5 ? 2 : scores.has(id) ? 1 : 0;
+    const candidates = list
+      .filter((f) => !used.has(f.id))
+      .sort((a, b) => reviewRank(b.id) - reviewRank(a.id))
+      .slice(0, 32);
+    const selected: AvailabilityCardFilm[] = [];
+    for (let i = 0; i < candidates.length && selected.length < limit; i += 8) {
+      const batch = candidates.slice(i, i + 8);
+      const details = await Promise.all(batch.map((f) => getDetails(f.id)));
+      for (let j = 0; j < batch.length && selected.length < limit; j++) {
+        const f = batch[j]!,
+          d = details[j];
+        if (!d || d.id !== f.id || d.adult === true) continue;
+        const evidence = qualifyAvailability(
+          d,
+          kind,
+          region,
+          today,
+          kind === "cinemas",
+        );
+        if (!evidence) continue;
+        const artwork =
+          filmArtwork(d.backdrop_path) ??
+          filmArtwork(f.backdrop_path) ??
+          filmArtwork(d.poster_path, "w500") ??
+          filmArtwork(f.poster_path, "w500");
+        if (!artwork) continue; // Don't fill discovery shelves with broken placeholders.
+        selected.push({
+          id: f.id,
+          title: d.title || f.title,
+          artwork,
+          ...evidence,
+          score: scores.get(f.id),
+        });
+        used.add(f.id);
+      }
+    }
+    return selected;
+  }
+  const cinemas = await select(cinemaList, "cinemas");
+  const recent = await select(newList, "new");
+  const streaming = await select(streamList, "streaming");
+  return { cinemas, recent, streaming };
 }
 
 export async function comingSoon(region: Region, excluded: Set<number>) {
-  const list = await tmdb<{results?: {id:number;title:string;backdrop_path:string|null}[] }>('movie/upcoming?region='+region+'&page=1');
-  const results = await Promise.all((list?.results ?? []).filter(f=>!excluded.has(f.id)).slice(0,20).map(async f => {
-    const d = await tmdb<TmdbResult>('movie/'+f.id+'?append_to_response=release_dates,watch/providers');
-    const date = regionalDate(regionalReleases(d,region),[2,3],dateOffset(1),dateOffset(60));
-    return date ? {...f,date} : null;
-  }));
-  return results.filter((f): f is NonNullable<typeof f> => !!f).sort((a,b)=>a.date.localeCompare(b.date)).slice(0,4);
+  const today = new Date().toISOString().slice(0, 10);
+  const list = await listCandidates("movie/upcoming?region=" + region);
+  const results: (CatalogueCandidate & { date: string })[] = [];
+  const candidates = list.filter((f) => !excluded.has(f.id)).slice(0, 24);
+  for (let i = 0; i < candidates.length; i += 8) {
+    const batch = candidates.slice(i, i + 8);
+    const checked = await Promise.all(
+      batch.map(async (f) => {
+        const d = await releaseDetails(f.id);
+        const date =
+          d?.id === f.id ? upcomingTheatricalDate(d, region, today) : null;
+        return date ? { ...f, date } : null;
+      }),
+    );
+    results.push(...checked.filter((f): f is NonNullable<typeof f> => !!f));
+  }
+  return results.sort((a, b) => a.date.localeCompare(b.date)).slice(0, 4);
 }
 
 // Reserve gems only after validating their broader audience reach. Fetch at most
 // 48 candidates in bounded parallel batches, with TMDB's one-hour cache.
-export async function selectHiddenGems(films: Film[], used: Set<number>, limit = 4) {
+export async function selectHiddenGems(
+  films: Film[],
+  used: Set<number>,
+  limit = 4,
+) {
   const candidates = hiddenGems(films, used, 48);
   const selected: Film[] = [];
   const now = Date.now();
   for (let i = 0; i < candidates.length && selected.length < limit; i += 12) {
     const batch = candidates.slice(i, i + 12);
-    const reach = await Promise.all(batch.map(f => tmdb<GemSignals>('movie/' + f.id)));
-    selected.push(...batch.filter((f, index) => isHiddenGem(reach[index] ?? null, f.id, now)));
+    const reach = await Promise.all(
+      batch.map((f) => tmdb<GemSignals>("movie/" + f.id)),
+    );
+    selected.push(
+      ...batch.filter((f, index) =>
+        isHiddenGem(reach[index] ?? null, f.id, now),
+      ),
+    );
   }
   // Prefer no shelf at all to one title or a padded row of blockbusters.
   return selected.length >= 2 ? selected.slice(0, limit) : [];

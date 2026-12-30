@@ -1,66 +1,52 @@
-import { weeklyCriticPicks } from '@/lib/data/critic-roster';
-import { displayQuote, displayMovieTitle } from '@/lib/data/review-integrity';
-import { REGIONS, type Region } from '@/lib/data/availability-rules';
-import { Chart } from '@/components/home/film-chart-rail';
-import Link from 'next/link';
-import { Avatar } from '@/components/home/avatar';
-import { ReviewArtwork } from '@/components/home/review-artwork';
-import { MeetCritics } from '@/components/home/meet-critics';
-import { getHomeCharts, takes } from '@/lib/data/critics-home';
+import { weeklyCriticPicks } from "@/lib/data/critic-roster";
+import { displayQuote, displayMovieTitle } from "@/lib/data/review-integrity";
+import { REGIONS, type Region } from "@/lib/data/availability-rules";
+import { Chart } from "@/components/home/film-chart-rail";
+import Link from "next/link";
+import { Avatar } from "@/components/home/avatar";
+import { ReviewArtwork } from "@/components/home/review-artwork";
+import { MeetCritics } from "@/components/home/meet-critics";
+import { getHomeCharts, takes } from "@/lib/data/critics-home";
 import {
   headline,
   videoId,
-  deadOnUpload,
+  criticallyPanned,
   type Film,
-} from '@/lib/data/home-rules';
+} from "@/lib/data/home-rules";
 import {
   homeArtwork,
   selectHiddenGems,
-  watchSelection,
+  getAvailabilityShelves,
   visitorRegion,
   comingSoon,
   filmArtwork,
-  type Availability,
-} from '@/lib/data/home-discovery';
-import {
-  getVerdictsFeed,
-  type VerdictItem,
-  type VerdictFilter,
-} from '@/lib/data/verdicts-feed';
-import { getScoreTier } from '@/lib/utils/score-tier';
-import './home.css';
+  type AvailabilityCardFilm,
+} from "@/lib/data/home-discovery";
+import { getVerdictsFeed, type VerdictItem } from "@/lib/data/verdicts-feed";
+import { getScoreTier } from "@/lib/utils/score-tier";
+import { CountryPicker } from "@/components/movie/country-picker";
+import "./home.css";
 
-export const dynamic = 'force-dynamic';
-const movies = '/reviews?type=movie&sort=recent';
-const tabs: [Availability, string][] = [
-  ['all', 'All'],
-  ['cinemas', 'In cinemas'],
-  ['new', 'New releases'],
-  ['streaming', 'Streaming'],
-];
-const filters = [
-  ['all', 'All'],
-  ['recommend', 'Recommend'],
-  ['skip', 'Skip it'],
-] as const;
+export const dynamic = "force-dynamic";
+const movies = "/reviews?type=movie&sort=recent";
 function watch(video: string) {
-  return 'https://www.youtube.com/watch?v=' + video;
+  return "https://www.youtube.com/watch?v=" + video;
 }
 function Bar({ pct }: { pct: number }) {
   return (
     <div
       className="split-track"
       role="img"
-      aria-label={pct + '% recommend, ' + (100 - pct) + '% skip it'}
+      aria-label={pct + "% recommend, " + (100 - pct) + "% skip it"}
     >
-      <div style={{ width: pct + '%' }} />
+      <div style={{ width: pct + "%" }} />
     </div>
   );
 }
 function Verdict({ yes }: { yes: boolean }) {
   return (
-    <span className={'verdict-tag ' + (yes ? 'positive' : 'negative')}>
-      {yes ? 'Recommends' : 'Skips it'}
+    <span className={"verdict-tag " + (yes ? "positive" : "negative")}>
+      {yes ? "Recommends" : "Skips it"}
     </span>
   );
 }
@@ -70,8 +56,8 @@ function Quote({ region, review: r }: { region: Region; review: VerdictItem }) {
   return (
     <a
       className="critic-quote"
-      href={video ? watch(video) : '/movie/' + r.movieId + '?region=' + region}
-      target={video ? '_blank' : undefined}
+      href={video ? watch(video) : "/movie/" + r.movieId + "?region=" + region}
+      target={video ? "_blank" : undefined}
       rel="noopener noreferrer"
     >
       <div className="portrait">
@@ -83,7 +69,7 @@ function Quote({ region, review: r }: { region: Region; review: VerdictItem }) {
           <Verdict yes={r.recommend} />
         </div>
         {snippet && (
-          <blockquote>“{snippet.replace(/^[“"]|[”"]$/g, '')}”</blockquote>
+          <blockquote>“{snippet.replace(/^[“"]|[”"]$/g, "")}”</blockquote>
         )}
         <span className="quote-watch">
           {video ? (
@@ -92,7 +78,7 @@ function Quote({ region, review: r }: { region: Region; review: VerdictItem }) {
               Watch the review
             </>
           ) : (
-            'See movie reviews'
+            "See movie reviews"
           )}
         </span>
       </div>
@@ -112,20 +98,24 @@ async function Feature({ region, film: f }: { region: Region; film: Film }) {
         <div className="hero-copy">
           <h1 id="lead-title">{headline(f.title, f.pct, f.count)}</h1>
           <span className="hero-meta">
-            {f.count} scored {f.count === 1 ? 'review' : 'reviews'} · all time ·
+            {f.count} scored {f.count === 1 ? "review" : "reviews"} · all time ·
             See the verdicts
           </span>
         </div>
-        {f.count >= 5 ? <div className={'hero-stamp ' + getScoreTier(f.pct)}>
-          <strong>{f.pct}%</strong>
-          <span>Recommend</span>
-        </div> : <div className="hero-pending">Score pending</div>}
+        {f.count >= 5 ? (
+          <div className={"hero-stamp " + getScoreTier(f.pct)}>
+            <strong>{f.pct}%</strong>
+            <span>Recommend</span>
+          </div>
+        ) : (
+          <div className="hero-pending">Score pending</div>
+        )}
       </Link>
       <div className="debate">
         <h2>
           {reviews.length === 2
-            ? 'Two takes on ' + f.title
-            : 'Verdicts on ' + f.title}
+            ? "Two takes on " + f.title
+            : "Verdicts on " + f.title}
         </h2>
         <div className="hero-tally">
           <span className="positive">{f.yes} recommend</span>
@@ -141,23 +131,31 @@ async function Feature({ region, film: f }: { region: Region; film: Film }) {
     </section>
   );
 }
-async function Review({ region, review: r }: { region: Region; review: VerdictItem }) {
+async function Review({
+  region,
+  review: r,
+}: {
+  region: Region;
+  review: VerdictItem;
+}) {
   const video = videoId(r.youtubeVideoId);
   const still = await homeArtwork(r.movieId, r.movieBackdropPath ?? null);
   const snippet = displayQuote(r.snippet, r.recommend, 95);
-  const verdict = r.recommend ? 'Recommends' : 'Skip it';
+  const verdict = r.recommend ? "Recommends" : "Skip it";
   return (
     <article className="review-card">
       <div className="review-media">
         <a
           className="review-thumb"
-          href={video ? watch(video) : '/movie/' + r.movieId + '?region=' + region}
-          target={video ? '_blank' : undefined}
+          href={
+            video ? watch(video) : "/movie/" + r.movieId + "?region=" + region
+          }
+          target={video ? "_blank" : undefined}
           rel="noopener noreferrer"
           aria-label={
             video
-              ? 'Watch ' + r.creatorName + ' review ' + r.movieTitle
-              : 'Reviews of ' + r.movieTitle
+              ? "Watch " + r.creatorName + " review " + r.movieTitle
+              : "Reviews of " + r.movieTitle
           }
         >
           <ReviewArtwork src={still} title={r.movieTitle} />
@@ -169,14 +167,14 @@ async function Review({ region, review: r }: { region: Region; review: VerdictIt
         </a>
         <div
           className={
-            'review-portrait ' + (r.recommend ? 'is-positive' : 'is-negative')
+            "review-portrait " + (r.recommend ? "is-positive" : "is-negative")
           }
         >
           <Avatar size={62} src={r.creatorAvatarUrl} name={r.creatorName} />
         </div>
         <span
           className={
-            'review-stamp ' + (r.recommend ? 'is-positive' : 'is-negative')
+            "review-stamp " + (r.recommend ? "is-positive" : "is-negative")
           }
         >
           {verdict}
@@ -191,12 +189,15 @@ async function Review({ region, review: r }: { region: Region; review: VerdictIt
           <strong>{r.creatorName}</strong>
         )}
       </div>
-      <Link className="review-title" href={`/movie/${r.movieId}?region=${region}`}>
+      <Link
+        className="review-title"
+        href={`/movie/${r.movieId}?region=${region}`}
+      >
         {r.movieTitle}
       </Link>
       {snippet && (
         <blockquote className="review-excerpt" title={snippet}>
-          “{snippet.replace(/^[“"]|[”"]$/g, '')}”
+          “{snippet.replace(/^[“"]|[”"]$/g, "")}”
         </blockquote>
       )}
     </article>
@@ -218,13 +219,21 @@ async function ClashCard({ region, film: f }: { region: Region; film: Film }) {
     </article>
   );
 }
-async function FilmCard({ region, film: f, recent = false }: { region: Region; film: Film; recent?: boolean }) {
+async function FilmCard({
+  region,
+  film: f,
+  recent = false,
+}: {
+  region: Region;
+  film: Film;
+  recent?: boolean;
+}) {
   const count = recent ? f.recentCount : f.count;
   const pct = recent ? f.recentPct : f.pct;
   const pending = count < 5;
   return (
     <Link
-      className={pending ? 'radar-card' : 'watch-card'}
+      className={pending ? "radar-card" : "watch-card"}
       href={`/movie/${f.id}?region=${region}`}
     >
       <div className="film-image">
@@ -239,12 +248,12 @@ async function FilmCard({ region, film: f, recent = false }: { region: Region; f
           {pending ? (
             <strong>Score pending</strong>
           ) : (
-            <span className={'film-score ' + getScoreTier(pct)}>
+            <span className={"film-score " + getScoreTier(pct)}>
               {pct}% <small>recommend</small>
             </span>
           )}
           <span className="film-count">
-            {count} scored {count === 1 ? 'review' : 'reviews'}
+            {count} scored {count === 1 ? "review" : "reviews"}
           </span>
         </div>
       </div>
@@ -252,19 +261,92 @@ async function FilmCard({ region, film: f, recent = false }: { region: Region; f
   );
 }
 
+function formatReleaseDay(date: string) {
+  return new Intl.DateTimeFormat("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(new Date(date + "T00:00:00Z"));
+}
+
+function ReleaseShelf({
+  id,
+  title,
+  emphasis,
+  note,
+  films,
+  region,
+  streaming = false,
+}: {
+  id: string;
+  title: string;
+  emphasis: string;
+  note: string;
+  films: AvailabilityCardFilm[];
+  region: Region;
+  streaming?: boolean;
+}) {
+  if (!films.length) return null;
+  return (
+    <section id={id} className="release-shelf" aria-labelledby={id + "-title"}>
+      <div className="section-heading">
+        <h2 id={id + "-title"}>
+          {title} <em>{emphasis}</em>
+        </h2>
+      </div>
+      <p className="shelf-note">{note}</p>
+      <div className="film-grid">
+        {films.map((f) => (
+          <Link
+            className="watch-card release-card"
+            key={f.id}
+            href={`/movie/${f.id}?region=${region}`}
+          >
+            <div className="film-image">
+              <ReviewArtwork
+                src={f.artwork}
+                title={displayMovieTitle(f.title)}
+              />
+            </div>
+            <h3 className="film-name">{displayMovieTitle(f.title)}</h3>
+            <p className="release-detail">
+              {streaming
+                ? f.providers.slice(0, 2).join(" · ") +
+                  (f.providers.length > 2
+                    ? " +" + (f.providers.length - 2)
+                    : "")
+                : "Released " + formatReleaseDay(f.date)}
+            </p>
+            <div className="film-meta">
+              {f.score && f.score.count >= 5 ? (
+                <span className={"film-score " + getScoreTier(f.score.pct)}>
+                  {f.score.pct}% <small>recommend</small>
+                </span>
+              ) : (
+                <strong className="film-count">Score pending</strong>
+              )}
+              {f.score && (
+                <span className="film-count">
+                  {f.score.count} scored{" "}
+                  {f.score.count === 1 ? "review" : "reviews"}
+                </span>
+              )}
+            </div>
+          </Link>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 export default async function HomePage({
   searchParams,
 }: {
-  searchParams: Promise<{ filter?: string; availability?: string; region?: string }>;
+  searchParams: Promise<{ region?: string }>;
 }) {
   const params = await searchParams;
   const region = await visitorRegion(params.region);
-  const tab = tabs.find(([id]) => id === params.availability)?.[0] ?? 'all';
-  const filter: VerdictFilter =
-    filters.find(([id]) => id === params.filter)?.[0] ??
-    (typeof params.filter === 'string' && params.filter.startsWith('channel:')
-      ? (params.filter as VerdictFilter)
-      : 'all');
   const { films, critics, votes, hero, clash, popular, best, picks } =
     await getHomeCharts();
   const featured = new Set(
@@ -272,31 +354,34 @@ export default async function HomePage({
       .map((f) => f?.id)
       .filter((id): id is number => id !== undefined),
   );
-  const reviews = await getVerdictsFeed(filter, 6, [...featured], {
+  const reviews = await getVerdictsFeed("all", 6, [...featured], {
     excludeShorts: true,
   });
-  const used = new Set([...featured, ...best.map(f => f.id), ...reviews.map((r) => r.movieId)]);
-  const dead = deadOnUpload(films, used);
-  dead.forEach(f => used.add(f.id));
+  const used = new Set([
+    ...featured,
+    ...best.map((f) => f.id),
+    ...reviews.map((r) => r.movieId),
+  ]);
+  const panned = criticallyPanned(films, used);
+  panned.forEach((f) => used.add(f.id));
   const gems = await selectHiddenGems(films, used);
-  gems.forEach(f => used.add(f.id));
-  const watchList = await watchSelection(
-    picks.filter((f) => !used.has(f.id)),
-    tab,
-    8,
-    region,
-  );
+  gems.forEach((f) => used.add(f.id));
+  const availability = await getAvailabilityShelves(films, region, used);
+  [
+    ...availability.cinemas,
+    ...availability.recent,
+    ...availability.streaming,
+  ].forEach((f) => used.add(f.id));
+  const watchList = picks.filter((f) => !used.has(f.id)).slice(0, 8);
   watchList.forEach((f) => used.add(f.id));
   const weekly = weeklyCriticPicks(votes, Date.now(), used);
-  weekly?.picks.forEach(v=>used.add(v.movie_id));
+  weekly?.picks.forEach((v) => used.add(v.movie_id));
   const upcoming = await comingSoon(region, used);
-  function url(nextFilter: string, nextTab: string, nextRegion: Region = region) {
-    const q = new URLSearchParams();
-    if (nextFilter !== 'all') q.set('filter', nextFilter);
-    if (nextTab !== 'all') q.set('availability', nextTab);
-    q.set('region', nextRegion);
-    return q.size ? (`/?${q.toString()}` as const) : ('/' as const);
-  }
+  const hasAvailability =
+    availability.cinemas.length +
+      availability.recent.length +
+      availability.streaming.length >
+    0;
   return (
     <div className="rm-home">
       <div className="wrap top-content">
@@ -311,18 +396,6 @@ export default async function HomePage({
                 All reviews
               </Link>
             </div>
-            <nav className="tabs" aria-label="Filter individual reviews">
-              {filters.map(([id, label]) => (
-                <Link
-                  key={id}
-                  href={url(id, tab)}
-                  scroll={false}
-                  aria-current={filter === id ? 'page' : undefined}
-                >
-                  {label}
-                </Link>
-              ))}
-            </nav>
             <div className="reviews-grid">
               {reviews.map((r) => (
                 <Review region={region} key={r.reviewId} review={r} />
@@ -381,95 +454,181 @@ export default async function HomePage({
         </section>
       )}
       <div className="wrap discovery">
-        <section id="watch">
-          <div className="section-heading">
-            <h2>
-              What to <em>watch</em>
-            </h2>
-            <Link className="text-link" href={movies}>
-              Browse all movies
-            </Link>
-          </div>
-          <nav className="tabs" aria-label="Movie availability">
-            {tabs.map(([id, label]) => (
-              <Link
-                key={id}
-                href={url(filter, id)}
-                scroll={false}
-                aria-current={tab === id ? 'page' : undefined}
-              >
-                {label}
-              </Link>
-            ))}
-          </nav>
+        <div className="availability-shelves" id="availability">
           <div className="availability-control">
-            <p className="availability">{tab === 'new' ? 'Local cinema or digital release in the last 30 days' : tab === 'cinemas' ? 'Listed as now playing, with a local theatrical release in the last 45 days' : tab === 'streaming' ? 'Included with a streaming subscription (not rental)' : 'All recommendations, regardless of availability'} · {REGIONS[region]}{tab !== 'all' && ' · TMDB'}</p>
-            <form action="/" method="get" className="region-form">
-              {filter !== 'all' && <input type="hidden" name="filter" value={filter} />}
-              {tab !== 'all' && <input type="hidden" name="availability" value={tab} />}
-              <label htmlFor="availability-region">Country</label>
-              <select id="availability-region" name="region" defaultValue={region}>
-                {Object.entries(REGIONS).map(([code, name]) => <option key={code} value={code}>{name}</option>)}
-              </select>
-              <button type="submit">Apply</button>
-            </form>
+            <div className="availability-region">
+              <strong>Movie availability</strong>
+              <span>{REGIONS[region]}</span>
+            </div>
+            <div className="region-form">
+              <span>Country</span>
+              <CountryPicker key={region} region={region} />
+            </div>
           </div>
-          <div className="film-grid">
-            {watchList.map((f) => (
-              <FilmCard region={region} key={f.id} film={f} />
-            ))}
-          </div>
-          {!watchList.length && (
-            <p>
-              No additional recommendations here yet.{' '}
+          <ReleaseShelf
+            id="in-cinemas"
+            title="In"
+            emphasis="cinemas"
+            note="Listed as now playing · Local theatrical releases within 45 days"
+            films={availability.cinemas}
+            region={region}
+          />
+          <ReleaseShelf
+            id="new-releases"
+            title="New"
+            emphasis="releases"
+            note="First public release within the last 30 days"
+            films={availability.recent}
+            region={region}
+          />
+          <ReleaseShelf
+            id="streaming"
+            title="Now"
+            emphasis="streaming"
+            note="Included with streaming subscriptions · Availability via JustWatch / TMDB"
+            films={availability.streaming}
+            region={region}
+            streaming
+          />
+          {!hasAvailability && (
+            <p className="availability">
+              No regional availability could be verified right now.
+            </p>
+          )}
+        </div>
+        {!!watchList.length && (
+          <section id="watch" className="watch-shelf">
+            <div className="section-heading">
+              <h2>
+                What to <em>watch</em>
+              </h2>
               <Link className="text-link" href={movies}>
                 Browse all movies
               </Link>
-            </p>
-          )}
-        </section>
+            </div>
+            <div className="film-grid">
+              {watchList.map((f) => (
+                <FilmCard region={region} key={f.id} film={f} />
+              ))}
+            </div>
+          </section>
+        )}
         <MeetCritics critics={critics} />
-        {!!dead.length && (
-          <section className="dead-shelf">
-            <div className="section-heading"><h2>Dead on <em>upload</em></h2></div>
-            <p className="shelf-note">Below 40% recommended · 5+ scored reviews in the last 90 days</p>
-            <div className="film-grid">{dead.map(f => <FilmCard region={region} key={f.id} film={f} recent />)}</div>
+        {!!panned.length && (
+          <section className="panned-shelf">
+            <div className="section-heading">
+              <h2>
+                Panned by <em>the critics</em>
+              </h2>
+            </div>
+            <p className="shelf-note">
+              Below 40% recommended · 5+ scored reviews in the last 90 days
+            </p>
+            <div className="film-grid">
+              {panned.map((f) => (
+                <FilmCard region={region} key={f.id} film={f} recent />
+              ))}
+            </div>
           </section>
         )}
         {!!gems.length && (
           <section className="hidden-gems">
-            <div className="section-heading"><h2>Hidden <em>gems</em></h2></div>
-            <p className="shelf-note">80%+ recommended · 5–10 scored reviews · Low audience reach on TMDB</p>
-            <div className="film-grid">{gems.map(f => <FilmCard region={region} key={f.id} film={f} />)}</div>
+            <div className="section-heading">
+              <h2>
+                Hidden <em>gems</em>
+              </h2>
+            </div>
+            <p className="shelf-note">
+              80%+ recommended · 5–10 scored reviews · Low audience reach on
+              TMDB
+            </p>
+            <div className="film-grid">
+              {gems.map((f) => (
+                <FilmCard region={region} key={f.id} film={f} />
+              ))}
+            </div>
           </section>
         )}
         {weekly && (
           <section className="weekly-shelf">
             <div className="section-heading">
-              <h2>{weekly.critic.name}’s <em>picks</em></h2>
-              {weekly.critic.handle && <Link className="text-link" href={`/channel/${encodeURIComponent(weekly.critic.handle)}`}>More from this critic</Link>}
+              <h2>
+                {weekly.critic.name}’s <em>picks</em>
+              </h2>
+              {weekly.critic.handle && (
+                <Link
+                  className="text-link"
+                  href={`/channel/${encodeURIComponent(weekly.critic.handle)}`}
+                >
+                  More from this critic
+                </Link>
+              )}
             </div>
-            <div className="weekly-credit"><Avatar size={44} name={weekly.critic.name} src={weekly.critic.avatarUrl} /><p className="shelf-note">One critic, different each week · Recent recommendations</p></div>
-            <div className="film-grid">{weekly.picks.map(v => (
-              <Link key={v.movie_id} className="watch-card" href={`/movie/${v.movie_id}?region=${region}`}>
-                <div className="film-image"><ReviewArtwork src={filmArtwork(v.backdrop)} title={v.title} /></div>
-                <h3 className="film-name">{v.title}</h3>
-                <Verdict yes />
-              </Link>
-            ))}</div>
+            <div className="weekly-credit">
+              <Avatar
+                size={44}
+                name={weekly.critic.name}
+                src={weekly.critic.avatarUrl}
+              />
+              <p className="shelf-note">
+                One critic, different each week · Recent recommendations
+              </p>
+            </div>
+            <div className="film-grid">
+              {weekly.picks.map((v) => (
+                <Link
+                  key={v.movie_id}
+                  className="watch-card"
+                  href={`/movie/${v.movie_id}?region=${region}`}
+                >
+                  <div className="film-image">
+                    <ReviewArtwork
+                      src={filmArtwork(v.backdrop)}
+                      title={v.title}
+                    />
+                  </div>
+                  <h3 className="film-name">{v.title}</h3>
+                  <Verdict yes />
+                </Link>
+              ))}
+            </div>
           </section>
         )}
         {!!upcoming.length && (
-          <section className="upcoming-shelf">
-            <div className="section-heading"><h2>Coming <em>soon</em></h2></div>
-            <p className="shelf-note">Upcoming theatrical releases · {REGIONS[region]} · TMDB</p>
-            <div className="film-grid">{upcoming.map(f => (
-              <Link key={f.id} className="watch-card" href={`/movie/${f.id}?region=${region}`}>
-                <div className="film-image"><ReviewArtwork src={filmArtwork(f.backdrop_path)} title={displayMovieTitle(f.title)} /></div>
-                <h3 className="film-name">{displayMovieTitle(f.title)}</h3>
-                <p className="film-count">{new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'}).format(new Date(f.date+'T00:00:00Z'))}</p>
-              </Link>
-            ))}</div>
+          <section className="upcoming-shelf" id="coming-soon">
+            <div className="section-heading">
+              <h2>
+                Coming <em>soon</em>
+              </h2>
+            </div>
+            <p className="shelf-note">
+              Upcoming theatrical releases · {REGIONS[region]} · TMDB
+            </p>
+            <div className="film-grid">
+              {upcoming.map((f) => (
+                <Link
+                  key={f.id}
+                  className="watch-card"
+                  href={`/movie/${f.id}?region=${region}`}
+                >
+                  <div className="film-image">
+                    <ReviewArtwork
+                      src={filmArtwork(f.backdrop_path)}
+                      title={displayMovieTitle(f.title)}
+                    />
+                  </div>
+                  <h3 className="film-name">{displayMovieTitle(f.title)}</h3>
+                  <p className="film-count">
+                    {new Intl.DateTimeFormat("en-GB", {
+                      day: "numeric",
+                      month: "short",
+                      year: "numeric",
+                      timeZone: "UTC",
+                    }).format(new Date(f.date + "T00:00:00Z"))}
+                  </p>
+                </Link>
+              ))}
+            </div>
           </section>
         )}
       </div>

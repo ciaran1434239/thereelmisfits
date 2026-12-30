@@ -11,7 +11,11 @@ import {
   titleMatchesContent,
   hasTvEvidence,
 } from "../lib/sync-helpers.ts";
-import { deadOnUpload, hiddenGems, summarize } from "../lib/data/home-rules.ts";
+import {
+  criticallyPanned,
+  hiddenGems,
+  summarize,
+} from "../lib/data/home-rules.ts";
 test("match whole canonical titles, not partial titles or sequels; abstain for remakes", () => {
   assert.equal(
     titleMatchesContent(
@@ -123,23 +127,42 @@ test("shelves use the required count and recommendation windows", () => {
     [3, 2],
   );
   assert.deepEqual(
-    deadOnUpload(films, new Set()).map((f) => f.id),
+    criticallyPanned(films, new Set()).map((f) => f.id),
     [5],
   );
-  assert.deepEqual(deadOnUpload(films, new Set([5])), []);
+  assert.deepEqual(criticallyPanned(films, new Set([5])), []);
 });
 
 import { isHiddenGem } from "../lib/data/hidden-gem-rules.ts";
 test("hidden gems require evidence of low audience reach, not only few site reviews", () => {
   const now = Date.parse("2026-12-29");
-  const small = {id: 42, release_date: "2025-05-01", vote_count: 180, popularity: 6,
-    budget: 2_000_000, revenue: 15_000_000, belongs_to_collection: null};
+  const small = {
+    id: 42,
+    release_date: "2025-05-01",
+    vote_count: 180,
+    popularity: 6,
+    budget: 2_000_000,
+    revenue: 15_000_000,
+    belongs_to_collection: null,
+  };
   assert.equal(isHiddenGem(small, 42, now), true);
   for (const patch of [
-    { vote_count: 4000 }, { vote_count: 0 }, { vote_count: undefined }, { popularity: 80 },
-    { belongs_to_collection: {id: 2} }, { belongs_to_collection: undefined },
-    { budget: 100_000_000 }, { revenue: 500_000_000 },
-    { release_date: "2026-11-01" }, { release_date: "2027-01-03" }, { id: 21 }
-  ]) assert.equal(isHiddenGem({...small, ...patch}, 42, now), false, JSON.stringify(patch));
+    { vote_count: 4000 },
+    { vote_count: 0 },
+    { vote_count: undefined },
+    { popularity: 80 },
+    { belongs_to_collection: { id: 2 } },
+    { belongs_to_collection: undefined },
+    { budget: 100_000_000 },
+    { revenue: 500_000_000 },
+    { release_date: "2026-11-01" },
+    { release_date: "2027-01-03" },
+    { id: 21 },
+  ])
+    assert.equal(
+      isHiddenGem({ ...small, ...patch }, 42, now),
+      false,
+      JSON.stringify(patch),
+    );
   assert.equal(isHiddenGem(null, 42, now), false);
 });

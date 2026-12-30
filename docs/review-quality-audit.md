@@ -30,12 +30,13 @@ The deployed source specifies `gpt-4o-mini` for OpenAI classification/backfill, 
 
 ## Availability and editorial rules
 - Region: explicit country selector overrides Vercel's country header; unsupported or unavailable location defaults to the UK. No precise location is collected.
-- In cinemas: regional TMDB now-playing list AND regional theatrical release (type 2/3) in the past 45 days; not a guarantee of nearby cinema showtimes.
-- New releases: regional theatrical/digital release (2/3/4) in the past 30 days, not the global original release date.
-- Streaming: regional flat-rate subscription offers (TMDB/JustWatch), no rental/purchase-only offers.
-- Coming soon: regional theatrical date in the next 60 days, ascending dates.
+- In cinemas: regional TMDB now-playing list AND a released film whose first local theatrical release (type 2/3) is within the last 45 days; not a guarantee of nearby cinema showtimes.
+- New releases: released titles whose original/earliest public release AND first local theatrical/digital release (2/3/4) fall within the last 30 days. Later digital entries and rereleases cannot reset the release clock.
+- Now streaming: released titles with named flat-rate subscription providers in the selected region (TMDB/JustWatch), excluding rental/purchase-only offers and known future local release dates. This is current availability, not a new-release claim.
+- Coming soon: first local theatrical date in the next 60 days, ascending dates; exclude cinema rereleases, canceled and rumored films.
 - Hidden gems: 80%+ all-time recommendation rate, 5–10 scored reviews.
-- Dead on upload: under 40%, at least five scored reviews in the last 90 days; scores and counts from that window.
+- Panned by the critics: under 40%, at least five scored reviews in the last 90 days; scores and counts from that window.
+- Regional availability shelves are independent of critic recommendations; they use TMDB catalogue candidates validated against movie-detail evidence and prefer reviewed films. Deduplicate across rows, show Score pending below five reviews, and omit unverifiable titles instead of padding shelves.
 - Film consensus needs at least five scored reviews. Individual recommendations can still be displayed independently.
 - Box office comparison is deferred until dated, current local box-office data is available. The homepage won't highlight a stale chart.
 

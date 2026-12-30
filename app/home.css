@@ -1303,10 +1303,31 @@
 .rm-home .region-form { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 13px; font-weight: 700; }
 .rm-home .region-form select, .rm-home .region-form button { border: 1px solid #b8b2a7; padding: 6px 8px; border-radius: 3px; background: transparent; color: var(--ink); }
 .rm-home .region-form button { background: var(--ink); color: white; cursor: pointer; border-color: var(--ink); }
-.rm-home .discovery :is(.dead-shelf,.hidden-gems,.upcoming-shelf) { margin-top: var(--section-gap); }
+.rm-home .discovery :is(.panned-shelf,.hidden-gems,.upcoming-shelf) { margin-top: var(--section-gap); }
 .rm-home .shelf-note { font-size: 14px; color: var(--muted); margin: -12px 0 24px; }
 .rm-home .roster-rate { margin-top: 6px; }
 .rm-home .roster-tag { order: 2; min-height: 0; margin-top: 10px; }
 .rm-home .weekly-shelf { margin-top: var(--section-gap); }
 .rm-home .weekly-credit { display: flex; align-items: center; gap: 12px; margin: -8px 0 24px; }
 .rm-home .weekly-credit .shelf-note { margin: 0; }
+
+/* Visible, independent release shelves; the country selector applies to all of them. */
+.rm-home .availability-shelves { scroll-margin-top: 85px; }
+.rm-home .availability-control { margin-bottom: 30px; gap: 14px; align-items: center; }
+.rm-home .availability-region { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 14px; }
+.rm-home .availability-region strong { font-weight: 700; font-size: 15px; }
+.rm-home .availability-region span { font-size: 14px; color: var(--muted); }
+.rm-home .region-form { align-items: center; }
+.rm-home .region-form select { min-width: 154px; cursor: pointer; }
+.rm-home .region-form .mx-country small { display: block; color: var(--muted); font-weight: 400; }
+.rm-home .release-shelf + .release-shelf, .rm-home .watch-shelf { margin-top: var(--section-gap); }
+.rm-home .release-shelf, .rm-home .upcoming-shelf { scroll-margin-top: 85px; }
+.rm-home .release-detail { font-size: 14px; font-weight: 700; color: var(--muted); margin: 5px 0 8px; line-height: 1.35; }
+.rm-home .release-card .film-meta { margin-top: 2px; }
+.rm-home .release-card { min-width: 0; }
+@media (max-width: 680px) {
+  .rm-home .availability-control { gap: 10px; margin-bottom: 24px; }
+  .rm-home .availability-region { flex-direction: column; gap: 2px; }
+  .rm-home .region-form select { min-width: 120px; max-width: 165px; }
+  .rm-home .release-detail { font-size: 13px; }
+}
