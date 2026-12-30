@@ -2,6 +2,12 @@ import { NextRequest, NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
 import { evaluateReview } from "@/lib/reviews/evaluate";
 import {
+  inspectCandidate,
+  allowLocalInspection,
+  INSPECT_ENGINE,
+  type InspectionAttempt,
+} from "@/lib/reviews/candidate-inspect";
+import {
   fetchTranscriptDetailed,
   fetchVideoSource,
 } from "@/lib/reviews/source";
@@ -30,6 +36,19 @@ export async function GET(req: NextRequest) {
   const creatorId = params.get("creator_id");
   const cursor = params.get("cursor");
   const id = params.get("id");
+  const inspect = params.get("engine") === "luna-inspection";
+  if (
+    inspect &&
+    !allowLocalInspection(audit, id, req.nextUrl.hostname, process.env.NODE_ENV)
+  )
+    return NextResponse.json(
+      {
+        success: false,
+        error:
+          "Luna inspection is read-only, one review at a time, on local development only.",
+      },
+      { status: 403 },
+    );
   const uuid =
     /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   if ([cursor, id, creatorId].some((v) => v !== null && !uuid.test(v)))
@@ -80,6 +99,7 @@ export async function GET(req: NextRequest) {
     processed++;
     last = row.id;
     let target: CatalogMatch | null = null;
+    let inspection: InspectionAttempt[] | undefined;
     const existingTarget = [
       ["movie", row.movie_id],
       ["tv", row.show_id],
@@ -100,6 +120,9 @@ export async function GET(req: NextRequest) {
         oldRecommend: row.recommend,
         oldSnippet: row.snippet,
         oldScore: row.score,
+        ...(inspect
+          ? { engine: INSPECT_ENGINE, inspection: inspection ?? [] }
+          : {}),
         ...extra,
       });
     async function hold(reason: string, transcript?: string) {
@@ -175,17 +198,17 @@ export async function GET(req: NextRequest) {
       continue;
     }
     const transcript = caption.transcript;
-    const evaluation = await evaluateReview(
-      source,
-      transcript,
-      {
-        id: Number(oldId),
-        medium: oldType!,
-        season: row.season_number ?? null,
-        channelId: creator.youtube_channel_id,
-      },
-      { ai, tmdb },
-    );
+    const stored = {
+      id: Number(oldId),
+      medium: oldType!,
+      season: row.season_number ?? null,
+      channelId: creator.youtube_channel_id,
+    };
+    const evaluation = inspect
+      ? await inspectCandidate(source, transcript, stored, { ai, tmdb })
+      : await evaluateReview(source, transcript, stored, { ai, tmdb });
+    if ("inspection" in evaluation)
+      inspection = evaluation.inspection as InspectionAttempt[];
     target = evaluation.target;
     if (evaluation.kind !== "verified") {
       if (evaluation.kind === "held") await hold(evaluation.reason, transcript);
@@ -199,7 +222,12 @@ export async function GET(req: NextRequest) {
     const result = evaluation.result;
     target = evaluation.target;
     report("verified", {
-      candidate: { id: target.id, title: target.title, medium: target.medium },
+      candidate: {
+        id: target.id,
+        title: target.title,
+        medium: target.medium,
+        season: target.season,
+      },
       proposedRecommend: result.recommend,
       proposedScore: result.score,
       proposedSnippet: result.snippet,

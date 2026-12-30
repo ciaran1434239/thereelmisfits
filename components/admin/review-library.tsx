@@ -87,7 +87,7 @@ function ReviewRow({review:r,expanded,toggle,refresh}:{review:Review;expanded:bo
     action('verdict',async()=>{await api('/api/admin/score-review',jsonBody({id:r.id,recommend,confirmIdentity:true}));refresh()});
   }
   function clearQuote(){if(!confirm('Remove this quotation from the public review? The verdict and score will not change.'))return;action('quote',async()=>{await api('/api/admin/reviews',{...jsonBody({id:r.id,action:'clear_snippet'}),method:'PATCH'});refresh()})}
-  function auditOne(){if(!confirm('Run the AI evidence checks for this review? This uses API credits and does not change the stored record.'))return;action('audit',async()=>setAudit(await api<EngineResult>('/api/backfill?audit=true&id='+encodeURIComponent(r.id))))}
+  function auditOne(luna=false){if(!confirm((luna?'Run the experimental Luna evidence inspection for this one review?':'Run the AI evidence checks for this review?')+' This uses API credits and does not change the stored record.'))return;action('audit',async()=>setAudit(await api<EngineResult>('/api/backfill?audit=true&id='+encodeURIComponent(r.id)+(luna?'&engine=luna-inspection':''))))}
   function searchTargets(e:React.FormEvent){e.preventDefault();if(!term.trim())return;setTarget(null);setTargets([]);action('search',async()=>{
     const [m,s]=await Promise.all([api('/api/admin/search-content?type=movie&q='+encodeURIComponent(term)),api('/api/admin/search-content?type=show&q='+encodeURIComponent(term))]);
     setTargets([...(m.results??[]).map((x:any)=>({...x,type:'movie'})),...(s.results??[]).map((x:any)=>({...x,title:x.name,type:'show'}))]);
@@ -109,7 +109,7 @@ function ReviewRow({review:r,expanded,toggle,refresh}:{review:Review;expanded:bo
       {scopeHint&&<p className="rd-callout">Check the actual video scope before confirming a season or series verdict. A title hint is not proof of a mismatch.</p>}
       <div className="rd-detail-info"><div><small>Stored quotation</small><p>{r.snippet?'“'+r.snippet+'”':'No quotation'}</p></div><div><small>Quality evidence</small><p>{r.quality_audit?.reason?humanReason(r.quality_audit.reason):'No evidence record from the new engine'}</p>{r.is_manual_override&&<p>Manually managed · automatic scoring disabled</p>}{r.quality_audit?.model&&<p>{r.quality_audit.model}</p>}{r.quality_audit?.verdictEvidence&&<p>“{r.quality_audit.verdictEvidence}”</p>}</div></div>
       <div className="rd-actions"><a className="rd-button" target="_blank" rel="noreferrer" href={'https://www.youtube.com/watch?v='+encodeURIComponent(r.youtube_video_id)}>Watch original video <ArrowUpRight size={14}/></a>
-        <button className="rd-button quiet" disabled={!!busy||r.is_manual_override} onClick={auditOne}>{busy==='audit'?'Auditing…':'Audit this review (read-only)'}</button>
+        <button className="rd-button quiet" disabled={!!busy||r.is_manual_override} onClick={()=>auditOne()}>{busy==='audit'?'Auditing…':'Audit this review (read-only)'}</button>{process.env.NODE_ENV==='development'&&<button className="rd-button quiet" disabled={!!busy||r.is_manual_override} onClick={()=>auditOne(true)}>Inspect with Luna</button>}
         <button className="rd-button quiet" disabled={!!busy||!r.snippet} onClick={clearQuote}>Remove bad quote</button>
         <button className="rd-button quiet" disabled={!!busy||status==='needs_review'} onClick={()=>changeVerdict(null)}>Withhold</button>
       </div>

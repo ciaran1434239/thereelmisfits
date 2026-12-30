@@ -1,5 +1,6 @@
 'use client';
 
+import type { InspectionAttempt } from '@/lib/reviews/candidate-inspect';
 import { useState } from 'react';
 import { ArrowUpRight, CheckCircle2, CircleAlert, ClipboardCheck, Download, RefreshCw, ShieldCheck } from 'lucide-react';
 
@@ -62,6 +63,14 @@ export function humanReason(reason?: string) {
     reassigned_verify_verdict_before_publishing: 'Target corrected; check the original verdict before publishing',
     not_review: 'Not a full-title review',
     mixed_or_unclear_verdict: 'The overall recommendation is unclear',
+    no_clear_verdict: 'No unambiguous overall recommendation was established',
+    episode_multiple_or_unknown_scope: 'Not established as a complete film, season or series review',
+    explicit_season_not_series: 'First-season review cannot count as a whole-series verdict',
+    focused_plot_commentary: 'Ending or scene analysis, not a dedicated review',
+    unverified_identity_evidence: 'The model could not copy literal title-identity evidence',
+    identity_not_confirmed: 'Independent verifier could not confirm the exact title or scope',
+    verdict_evidence_missing: 'No exact supported overall-verdict excerpt',
+    verifier_disagrees: 'The independent verdict check did not agree with the extraction',
   };
   return reason ? names[reason] ?? reason.replaceAll('_', ' ') : 'Needs human review';
 }
@@ -73,6 +82,7 @@ type Report = {
   candidate?: { title?: string; medium?: string; id?: number; season?: number | null };
   proposedRecommend?: boolean | null; proposedSnippet?: string | null; verdictEvidence?: string;
   changed?: boolean;
+  engine?: string; inspection?: InspectionAttempt[];
 };
 export type EngineResult = {
   success?: boolean; audit?: boolean; processed?: number; enriched?: number; held?: number; noContent?: number; failed?: number;
@@ -97,6 +107,17 @@ export function AuditReport({ report: r, onOpen, showOpen = true }: { report: Re
     </div>}
     {!passed && r.oldSnippet && <p className="rd-muted">Stored quote: “{r.oldSnippet}”</p>}
     {r.verdictEvidence && <p className="rd-evidence">Transcript evidence: “{r.verdictEvidence}”</p>}
+    {r.engine&&<p className="rd-muted">Experimental Luna inspection · no changes saved</p>}
+    {!!r.inspection?.length&&<details><summary>Evidence checks ({r.inspection.length} attempt{r.inspection.length===1?'':'s'})</summary>
+      {r.inspection.map((a,i)=><div key={i} className="rd-report">
+        <p><strong>Attempt {i+1}</strong> · {a.title??'No title established'} · {a.medium??'unknown medium'} · {a.scope??'unknown scope'}{a.season!=null?' '+a.season:''}{a.year!=null?' · '+a.year:''}</p>
+        <p>Identity wording: {a.identityEvidenceMatched?'found in source':'not established'}{a.metadataEvidenceRecovered?' · recovered from exact video title':''}{a.identityIssue?' · '+humanReason(a.identityIssue):''}</p>
+        <p>Catalogue: {a.catalogue.replaceAll('_',' ')}{a.resolvedTarget?' · '+a.resolvedTarget.title+' (ID '+a.resolvedTarget.id+')':''}</p>
+        <p>Proposed verdict (unverified): {verdictText(a.proposedRecommend)} · Evidence: {a.verdictEvidenceMatched?'literal source match':'not established'}</p>
+        {a.verdictEvidence&&<p className="rd-evidence">Source words (not automatically publishable): “{a.verdictEvidence}”</p>}
+        {a.verifier?<p>Latest verifier check: identity {a.verifier.identity}; verdict {verdictText(a.verifier.recommend)}; evidence {a.verifier.verdictSupported?'supported':'not supported'}; firsthand {a.verifier.firsthandVerdictSupported?'supported':'not established'}; channel {a.verifier.channelVerdictSupported?'supported':'not established'}; quote {a.verifier.quoteSupported?'supported':'not supported'}.</p>:<p className="rd-muted">No independent verification result.</p>}
+      </div>)}
+    </details>}
     {showOpen && onOpen && <button className="rd-button quiet" onClick={()=>onOpen('all',r.id)}>Inspect stored review</button>}
   </article>;
 }
