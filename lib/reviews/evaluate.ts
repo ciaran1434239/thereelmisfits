@@ -3,6 +3,7 @@
 import { extractReview, verifyReview } from "./model.ts";
 import {
   adjudicate,
+  explicitFirstSeasonScope,
   identityIssue,
   targetIssue,
   type Source,
@@ -37,6 +38,7 @@ export async function evaluateReview(
   model?: string,
   ops = { extractReview, resolveTarget, verifyReview },
   candidate = false,
+  advanced = false,
 ): Promise<Evaluation> {
   const stop = (
     kind: "held" | "error" | "missing",
@@ -54,6 +56,8 @@ export async function evaluateReview(
   if (!proposal) return stop("error", "extraction_unavailable");
   const issue = identityIssue(proposal.identity, source, transcript, candidate);
   if (issue) return stop("held", issue);
+  if (advanced && explicitFirstSeasonScope(proposal.identity, transcript))
+    return stop("held", "explicit_season_not_series");
   const target = await ops.resolveTarget(
     proposal.identity,
     source,
@@ -91,6 +95,7 @@ export async function evaluateReview(
     transcript,
     source.channelId,
     candidate,
+    advanced,
   );
   if (result.status !== "verified") return stop("held", result.reason, target);
   return { kind: "verified", target, result };

@@ -244,18 +244,24 @@ Candidate review policy (takes precedence over earlier rules where they differ):
 * A short excerpt consisting of the critic's own complete overall verdict is preferable to a vague compliment, commercial prediction or isolated praise. Preserve all relevant qualifiers. Use verbatim contiguous words and punctuation; a final period can be supplied for an unpunctuated complete caption. Avoid co-host remarks, quote fragments, censorship markers, promotion and other titles. If unsure, return no quote.
 `;
 
+const V6_RULES = `
+V6: A clearly middle-ground overall assessment (average, not bad but not great) is unscored unless an explicit overall recommendation or supported numerical rating establishes direction. Do not equate lack of praise with a skip. A review explicitly describing the complete first season is a season 1 review, not a series-wide review, even when only one season is available. If catalogueEvidence lists names from the credits, independently confirm those people are discussed as working on the reviewed title, not a different adaptation or a comparison. The stored catalogue ID and credit matches are not proof alone. For Perri Nemiroff's channel only, a literal numeric Dewey scale out of five can be parsed as a numeric rating; preserve the exact words, not paraphrased numbers. A quote is optional and its absence never invalidates an independently verified verdict.
+`;
+
 export function extractCandidateReview(
   source: Source,
   transcript: string,
   key: string,
   model = "gpt-6-luna",
   failedReason?: string,
+  advanced = false,
 ): Promise<Extraction | null> {
   return request(
     key,
     "review_candidate_extraction",
     EXTRACTION_PROMPT +
       CANDIDATE_RULES +
+      (advanced ? V6_RULES : "") +
       (failedReason
         ? "\nReassess from scratch. The earlier attempt was held for: " +
           failedReason +
@@ -275,12 +281,14 @@ export function verifyCandidateReview(
   proposal: Extraction,
   key: string,
   model = "gpt-6-luna",
+  advanced = false,
 ): Promise<Verification | null> {
   return request(
     key,
     "review_candidate_verification",
     VERIFIER_PROMPT +
       CANDIDATE_RULES +
+      (advanced ? V6_RULES : "") +
       "\nThe catalogue title and stored target are not proof: reject a different edition, sequel, series or season. Independently validate the actual segment and speaker, including any suggested fallback quote.",
     VERIFICATION_SCHEMA,
     sourceParts(source, transcript, { target, proposal }),

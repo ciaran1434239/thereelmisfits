@@ -3,11 +3,13 @@ import fs from "node:fs/promises";
 import { createHash } from "node:crypto";
 import path from "node:path";
 import { fetchVideoSource, fetchTranscript } from "../lib/reviews/source.ts";
+import { evaluateCandidateV6 } from "../lib/reviews/candidate-v6.ts";
 import { evaluateCandidate } from "../lib/reviews/candidate.ts";
 import { evaluateReview } from "../lib/reviews/evaluate.ts";
 import {
   DEFAULT_MODEL,
   CANDIDATE_ENGINE_VERSION,
+  V6_ENGINE_VERSION,
   ENGINE_VERSION,
   containsExactWords,
 } from "../lib/reviews/policy.ts";
@@ -46,22 +48,29 @@ if (mode === "compare-v4")
   throw Error(
     "V4 is archived. Use compare-v5; report-v4 still reads saved results.",
   );
-const experimental = mode === "compare-v5" || mode === "report-v5";
+const v6 = mode === "compare-v6" || mode === "report-v6";
+const experimental = v6 || mode === "compare-v5" || mode === "report-v5";
 const baselineOnly = mode === "compare-baseline" || mode === "report-baseline";
 const suffix = baselineOnly
   ? ".baseline"
-  : mode === "report-v4"
-    ? ".v4"
-    : experimental
-      ? ".v5"
-      : "";
+  : v6
+    ? ".v6"
+    : mode === "report-v4"
+      ? ".v4"
+      : experimental
+        ? ".v5"
+        : "";
 const resultsFile =
   file +
   "." +
   (baselineOnly ? DEFAULT_MODEL : candidate) +
   suffix +
   ".results.json";
-const engine = experimental ? CANDIDATE_ENGINE_VERSION : ENGINE_VERSION;
+const engine = v6
+  ? V6_ENGINE_VERSION
+  : experimental
+    ? CANDIDATE_ENGINE_VERSION
+    : ENGINE_VERSION;
 const read = async (p, fallback) => {
   try {
     return JSON.parse(await fs.readFile(p, "utf8"));
@@ -180,6 +189,7 @@ if (mode === "prepare" || fresh) {
 } else if (
   mode === "compare" ||
   mode === "compare-v5" ||
+  mode === "compare-v6" ||
   mode === "compare-baseline"
 ) {
   if (!ai || !tmdb)
@@ -238,7 +248,11 @@ if (mode === "prepare" || fresh) {
       if (entry.outputs[model]) continue;
       try {
         const evaluated = await (
-          experimental ? evaluateCandidate : evaluateReview
+          v6
+            ? evaluateCandidateV6
+            : experimental
+              ? evaluateCandidate
+              : evaluateReview
         )(
           row.metadata,
           row.source,
@@ -307,6 +321,7 @@ if (mode === "prepare" || fresh) {
   mode === "report" ||
   mode === "report-v4" ||
   mode === "report-v5" ||
+  mode === "report-v6" ||
   mode === "report-baseline"
 ) {
   const result = await read(resultsFile, null);
@@ -326,5 +341,5 @@ if (mode === "prepare" || fresh) {
   }
 } else
   throw Error(
-    "Usage: node --env-file=.env.local scripts/benchmark-verdicts.mjs prepare|prepare-fresh|compare|compare-v5|compare-baseline|report|report-v4|report-v5|report-baseline [private-file]",
+    "Usage: node --env-file=.env.local scripts/benchmark-verdicts.mjs prepare|prepare-fresh|compare|compare-v5|compare-v6|compare-baseline|report|report-v4|report-v5|report-v6|report-baseline [private-file]",
   );

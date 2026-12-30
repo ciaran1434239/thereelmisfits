@@ -58,6 +58,7 @@ export async function evaluateCandidate(
     resolve: resolveTarget,
     verify: verifyCandidateReview,
   },
+  advanced = false,
 ): Promise<Evaluation> {
   // Whole-video processing cannot safely attribute individual segments of
   // known multi-review programmes. Stop before spending any AI/TMDB calls.
@@ -98,6 +99,7 @@ export async function evaluateCandidate(
         verifyReview: ops.verify,
       },
       true,
+      advanced,
     );
   let result = await run();
   if (result.kind === "held" && RETRYABLE.has(result.reason)) {
@@ -125,6 +127,7 @@ export async function evaluateCandidate(
           transcript,
           source.channelId,
           true,
+          advanced,
         );
         if (
           recovered.status === "verified" &&

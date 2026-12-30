@@ -2,6 +2,7 @@
 // A missing signal is not a negative review.
 export const ENGINE_VERSION = "review-engine-v3";
 export const CANDIDATE_ENGINE_VERSION = "review-engine-v5-candidate";
+export const V6_ENGINE_VERSION = "review-engine-v6-candidate";
 export const DEFAULT_MODEL = "gpt-4o-mini";
 export const MAX_TRANSCRIPT_CHARS = 100_000;
 export type Medium = "movie" | "tv" | "game";
@@ -326,6 +327,7 @@ export function numericRating(
   evidence: string | null,
   transcript: string,
   candidate = false,
+  ratingUnit?: "deweys",
 ): number | null {
   if (
     !evidence ||
@@ -356,6 +358,15 @@ export function numericRating(
     normalized = normalized
       .replace(/\b(\d+)\s+point\s+(\d)\b/g, "$1.$2")
       .replace(/\b(\d+)\s+and a half\b/g, "$1.5");
+  }
+  // Named *units* on a literal numeric scale are not invented scores. Only
+  // the trusted channel-specific V6 caller enables the unit; evidence is
+  // checked verbatim before normalization.
+  if (ratingUnit === "deweys") {
+    normalized = normalized.replace(
+      /\b(\d+(?:\.\d+)?)\s+deweys?\s+out of\s+5\b/g,
+      "$1 out of 5",
+    );
   }
   const matches = [
     ...normalized.matchAll(
@@ -393,6 +404,7 @@ export function checkedQuote(quote: string | null, transcript: string) {
 }
 // These are our editorial mappings, not invented numerical scores.
 export const DOUBLE_TOASTED_CHANNEL = "UCp4cuWZKxR5ZNbcWrP1DozA";
+export const PERRI_NEMIROFF_CHANNEL = "UCfAbP-5o1PfYwbUqdX-ay1w";
 export const KERMODE_MAYO_CHANNEL = "UCErmMCK1sHF-kCtyHpuSXtQ";
 export function isSecondhand(text: string | null) {
   return /\b(?:from (?:the way|what) you (?:describe|say|said|tell)|as you describe it|(?:i haven['’]t|i have not|i didn['’]t|i did not) (?:actually |personally |even )?(?:seen|see|watch|watched) (?:it|the film|this|the movie)\b)/i.test(
@@ -423,12 +435,46 @@ export function channelRatingPolicy(channelId: string): string | null {
     return "Mark Kermode is the designated reviewer; Simon Mayo's questions, summaries, responses based on hearing Mark's description, and listener correspondence must never be treated as Mark's verdict. Confirm Mark's own words and whether he actually reviewed this title.";
   return null;
 }
+// A clearly middle-ground conclusion is not a binary recommendation. Only
+// apply this narrow guard to chosen overall evidence, not isolated criticism.
+export function explicitlyLukewarm(evidence: string | null) {
+  const text = evidence ?? "";
+  if (
+    /\b(?:recommend|worth (?:watching|seeing)|skip (?:it|this|the (?:movie|film))|do not watch|don't watch)\b/i.test(
+      text,
+    )
+  )
+    return false;
+  return (
+    /\b(?:pretty|just|very|completely) average (?:movie|film|show|series)\b/i.test(
+      text,
+    ) ||
+    /\bnot (?:a )?(?:very )?bad\b[^.!?]{0,100}\b(?:not (?:a )?(?:very )?(?:good|great)|not great)\b/i.test(
+      text,
+    )
+  );
+}
+// Do not turn a review explicitly scoped to the first season into a series vote.
+// A casual reference to a prior season is not enough on its own.
+export function explicitFirstSeasonScope(
+  identity: Identity,
+  transcript: string,
+) {
+  return (
+    identity.medium === "tv" &&
+    identity.scope === "whole" &&
+    /\b(?:this (?:is|was) (?:a|an|the) [^.!?]{0,70}first season|(?:i|we) (?:watched|reviewed|saw) (?:the )?first season)\b/i.test(
+      transcript,
+    )
+  );
+}
 export function adjudicate(
   extraction: Extraction,
   verification: Verification,
   transcript: string,
   channelId?: string,
   candidate = false,
+  advanced = false,
 ) {
   const held = (reason: string) => ({
     status: "held" as const,
@@ -472,7 +518,10 @@ export function adjudicate(
     extraction.ratingEvidence,
     transcript,
     candidate,
+    advanced && channelId === PERRI_NEMIROFF_CHANNEL ? "deweys" : undefined,
   );
+  if (advanced && rating === null && explicitlyLukewarm(evidence))
+    return held("neutral_verdict");
   const named =
     channelId === DOUBLE_TOASTED_CHANNEL &&
     extraction.ratingEvidence &&
