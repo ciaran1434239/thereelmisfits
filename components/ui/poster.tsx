@@ -1,3 +1,4 @@
+import { tileClasses } from "@/lib/utils/score-tier";
 // components/ui/poster.tsx
 //
 // Portrait 2:3 poster card, used on home/browse/feature surfaces where the
@@ -83,7 +84,7 @@ export function Poster({
         <div
           className={cn(
             'absolute top-1.5 right-1.5 px-1.5 py-0 rounded text-white text-[10px] font-bold tabular-nums leading-[16px]',
-            recommend ? 'bg-green/90' : 'bg-red-deep/90'
+            percent !== undefined ? tileClasses(percent) : recommend ? 'bg-green/90' : 'bg-red-deep/90'
           )}
         >
           {percent !== undefined

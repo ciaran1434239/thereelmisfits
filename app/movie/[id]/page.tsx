@@ -1,3 +1,4 @@
+import { distinctScored, tally } from "@/lib/data/critic-score";
 import { Art, details, Posters } from "@/components/movie/explore";
 import { visitorRegion } from "@/lib/data/home-discovery";
 import { REGIONS } from "@/lib/data/availability-rules";
@@ -48,22 +49,27 @@ export default async function Movie({
     supabase
       .from("reviews")
       .select(
-        "id,recommend,snippet,posted_at,youtube_video_id,quality_status,creators(name,handle,avatar_url)",
+        "id,creator_id,recommend,snippet,posted_at,youtube_video_id,quality_status,creators(name,handle,avatar_url)",
       )
       .in("quality_status", PUBLIC_QUALITY_STATUSES)
       .eq("movie_id", Number(id))
       .order("posted_at", { ascending: false }),
   ]);
-  const rows = (reviews.data ?? []).map((r) => ({
+  const rawRows = (reviews.data ?? []).map((r) => ({
     ...r,
     critic: Array.isArray(r.creators) ? r.creators[0] : r.creators,
     quote: displayQuote(r.snippet, r.recommend, 180),
   }));
-  type Review = (typeof rows)[number];
-  const yes = rows.filter((r) => r.recommend === true),
-    no = rows.filter((r) => r.recommend === false),
-    count = yes.length + no.length;
-  const pct = count >= minimum ? Math.round((100 * yes.length) / count) : null;
+  type Review = (typeof rawRows)[number];
+  const votes = distinctScored(rawRows, (r) => ({
+    target: id,
+    creator: r.critic ? r.creator_id : null,
+  }));
+  const counted = new Set(votes.map((r) => r.id));
+  const rows = rawRows.filter((r) => counted.has(r.id) || r.recommend === null);
+  const yes = votes.filter((r) => r.recommend === true),
+    no = votes.filter((r) => r.recommend === false);
+  const { total: count, pct } = tally(votes);
   const choices: Record<string, Review[]> = {
     All: rows,
     Recommends: yes,

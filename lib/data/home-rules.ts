@@ -1,3 +1,4 @@
+import { distinctScored, scorePercentage } from "./critic-score.ts";
 export function verdictKicker(pct: number, count: number) {
   if (count < 5) return "Early verdicts";
   if (pct === 0) return "Not one like";
@@ -49,8 +50,14 @@ export type Film = {
 
 export function summarize(votes: Vote[], now: number) {
   const films = new Map<number, Film>();
-  for (const v of votes) {
-    if (v.recommend == null) continue;
+  const scored = distinctScored(
+    votes.map((v, i) => ({ ...v, id: v.reviewId ?? String(i) })),
+    (v) => ({
+      target: String(v.movie_id),
+      creator: v.creator === undefined ? "synthetic:" + v.id : v.creator?.id,
+    }),
+  );
+  for (const v of scored) {
     const f = films.get(v.movie_id) ?? {
       id: v.movie_id,
       title: v.title,
@@ -78,7 +85,8 @@ export function summarize(votes: Vote[], now: number) {
     films.set(f.id, f);
   }
   for (const f of films.values()) {
-    f.pct = Math.round((100 * f.yes) / f.count);
+    f.pct =
+      scorePercentage(f.yes, f.count) ?? Math.round((100 * f.yes) / f.count);
     f.recentPct = f.recentCount
       ? Math.round((100 * f.recentYes) / f.recentCount)
       : 0;

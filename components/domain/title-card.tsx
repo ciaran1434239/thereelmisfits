@@ -60,7 +60,7 @@ export function TitleCard({ title, consensus, variant = 'poster' }: TitleCardPro
           
           {/* Stripped out the "Certified" logic — just pure, clean review counts now */}
           <div className="text-[10px] font-black uppercase tracking-widest text-[#E21D1D] mt-1.5">
-            {consensus.total} {consensus.total === 1 ? 'Review' : 'Reviews'}
+            {consensus.recCount + consensus.passCount} scored {(consensus.recCount + consensus.passCount) === 1 ? 'review' : 'reviews'}
           </div>
         </div>
       </Link>

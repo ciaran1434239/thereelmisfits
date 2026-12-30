@@ -1,3 +1,4 @@
+import { distinctScored, scorePercentage } from "@/lib/data/critic-score";
 import { PUBLIC_QUALITY_STATUSES, displayMovieTitle } from '@/lib/data/review-integrity';
 export const dynamic = 'force-dynamic';
 
@@ -52,18 +53,22 @@ async function getWeeklyChart(type: 'movie' | 'tv'): Promise<ChartEntry[]> {
   const col = type === 'movie' ? 'movie_id' : 'show_id';
   const table = type === 'movie' ? 'movies' : 'shows';
 
-  const { data } = await supabase
+  let query = supabase
     .from('reviews')
-    .select(`${col}, recommend, ${table}(id, title, poster_path), creators(name, avatar_url)`).in('quality_status', PUBLIC_QUALITY_STATUSES)
+    .select(`id,creator_id,posted_at,season_number,${col}, recommend, ${table}(id, title, poster_path), creators(name, avatar_url)`)
+    .in('quality_status', type === 'tv' ? ['verified'] : PUBLIC_QUALITY_STATUSES)
     .not(col, 'is', null)
     .gte('posted_at', monday.toISOString())
     .lte('posted_at', sunday.toISOString())
     .order('posted_at', { ascending: false });
+  if (type === 'tv') query = query.is('season_number', null);
+  const { data } = await query;
 
   if (!data?.length) return [];
 
   const map = new Map<number, ChartEntry>();
-  for (const row of data as any[]) {
+  const votes = distinctScored(data as any[], r=>({target:String(r[col]),creator:r.creator_id}));
+  for (const row of votes) {
     const content = Array.isArray(row[table]) ? row[table][0] : row[table];
     if (!content) continue;
     const id = content.id as number;
@@ -88,7 +93,7 @@ async function getWeeklyChart(type: 'movie' | 'tv'): Promise<ChartEntry[]> {
   }
 
   return Array.from(map.values())
-    .map(e => ({ ...e, pct: e.scoredCount < 5 ? null : Math.round((e.recCount / e.scoredCount) * 100) }))
+    .map(e => ({ ...e, pct: scorePercentage(e.recCount,e.scoredCount) }))
     .sort((a, b) => b.reviewCount - a.reviewCount)
     .slice(0, 10);
 }
@@ -278,7 +283,7 @@ export default async function RankedPage() {
             RANKED
           </h1>
           <p className="text-[10px] font-black uppercase tracking-[0.2em] text-white/30">
-            {weekLabel} · Ranked by YouTube critic coverage
+            {weekLabel} · Scores and scored-review counts for this week
           </p>
         </div>
 
@@ -315,13 +320,13 @@ export default async function RankedPage() {
             <section>
               <ColHeader
                 label="Most reviewed this week"
-                title="TV Shows"
+                title="TV series-level reviews"
                 href="/reviews?type=tv&sort=recent"
                 cta="All reviews →"
               />
               {tv.length === 0 ? (
                 <p className="text-[11px] text-white/20 font-bold uppercase tracking-widest py-8 text-center">
-                  No TV reviews this week yet
+                  No verified whole-series reviews this week yet
                 </p>
               ) : (
                 <div>
