@@ -450,7 +450,7 @@ export function namedRating(
   const positive = /\b(?:better than sex|full price|matinees?)\b/.test(lower);
   const negative = /\b(?:some ol'? bullshit|fuck you)\b/.test(lower);
   const borderline =
-    /\b(?:rentals?|(?:low|lowest(?: of)?|lower end of (?:a )?) matinees?)\b/.test(
+    /\b(?:rentals?|(?:low|lowest(?: of)?|lower(?: end of(?: (?:a|the))?)?) matinees?)\b/.test(
       lower,
     );
   if (borderline || (positive && negative)) return "borderline";

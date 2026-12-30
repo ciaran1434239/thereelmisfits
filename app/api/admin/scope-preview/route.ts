@@ -12,6 +12,7 @@ import {
   type ScopedPreview,
 } from "@/lib/reviews/scoped-candidate";
 import type { Medium } from "@/lib/reviews/policy";
+import { recoveryKey } from "@/lib/reviews/recovery-queue";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -41,7 +42,12 @@ export async function POST(req: NextRequest) {
     (body.id != null && (typeof body.id !== "string" || !uuid.test(body.id))) ||
     (body.cursor != null &&
       (typeof body.cursor !== "string" || !uuid.test(body.cursor))) ||
-    (!!body.id && !!body.cursor)
+    (!!body.id && !!body.cursor) ||
+    (body.withheldOnly === true &&
+      (!body.id ||
+        typeof body.expectedKey !== "string" ||
+        body.expectedKey.length > 4000)) ||
+    (body.withheldOnly !== undefined && body.withheldOnly !== true)
   )
     return NextResponse.json(
       { success: false, error: "Invalid preview request." },
@@ -60,14 +66,18 @@ export async function POST(req: NextRequest) {
   let query: any = adminSupabase()
     .from("reviews")
     .select(
-      "id,youtube_video_id,title,show_id,movie_id,game_id,season_number,episode_number,is_neutral,recommend,quality_status,creators(youtube_channel_id)",
+      "id,youtube_video_id,title,creator_id,show_id,movie_id,game_id,season_number,episode_number,is_neutral,recommend,quality_status,quality_audit,creators(youtube_channel_id)",
     )
     .eq("is_manual_override", false)
     .not("youtube_video_id", "is", null)
     .order("id")
     .limit(1);
-  if (body.id) query = query.eq("id", body.id);
-  else {
+  if (body.id) {
+    query = query.eq("id", body.id);
+    // Recovery preview must not accidentally recheck a published/changed row.
+    if (body.withheldOnly === true)
+      query = query.eq("quality_status", "needs_review");
+  } else {
     query = query
       .not("show_id", "is", null)
       .in("quality_status", ["legacy", "pending", "needs_review"]);
@@ -103,6 +113,41 @@ export async function POST(req: NextRequest) {
           ? "skip"
           : "unclear",
   };
+  if (body.withheldOnly === true) {
+    // Refuse to spend source/model credits if the selected snapshot changed.
+    const medium =
+      row.movie_id != null
+        ? "movie"
+        : row.show_id != null
+          ? "tv"
+          : row.game_id != null
+            ? "game"
+            : "unknown";
+    const snapshot = recoveryKey({
+      id: row.id,
+      videoId: row.youtube_video_id,
+      videoTitle: row.title,
+      critic: "",
+      creatorId: row.creator_id ?? "",
+      target: "",
+      targetId: row.movie_id ?? row.show_id ?? row.game_id ?? null,
+      medium,
+      season: row.season_number,
+      episode: row.episode_number,
+      storedVerdict: base.oldVerdict as
+        "recommend" | "skip" | "neutral" | "unclear",
+      reason: row.quality_audit?.reason ?? "No recorded reason",
+    });
+    if (snapshot !== body.expectedKey)
+      return NextResponse.json(
+        {
+          success: false,
+          error:
+            "The review changed since the queue was loaded. Refresh the recovery queue before checking.",
+        },
+        { status: 409 },
+      );
+  }
   const report = (
     kind: ScopedPreview["kind"],
     reason: string,

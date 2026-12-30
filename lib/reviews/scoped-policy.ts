@@ -276,10 +276,14 @@ export function adjudicateScoped(
     return held("neutral_rating_conflict");
   // namedRating() also returns borderline when contradictory tiers appear.
   // Never treat disagreement between tiers as a genuine neutral rating.
-  const namedText = p.ratingEvidence ?? "";
+  const namedText = (p.ratingEvidence ?? "")
+    .toLowerCase()
+    .replace(/matinée/g, "matinee");
   const singleBorderline =
     named === "borderline" &&
-    /\b(?:rentals?|(?:low|lowest|lower) matinees?)\b/i.test(namedText) &&
+    /\b(?:rentals?|(?:low|lowest(?: of)?|lower(?: end of(?: (?:a|the))?)?) matinees?)\b/i.test(
+      namedText,
+    ) &&
     !/\b(?:better than sex|full price|some ol'? bullshit|fuck you|(?:high|ordinary) matinee)\b/i.test(
       namedText,
     ) &&

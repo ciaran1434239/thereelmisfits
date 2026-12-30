@@ -33,6 +33,7 @@ export async function GET(req: NextRequest) {
       creators(id, name, avatar_url)
     `, { count: 'exact' })
     .order('posted_at', { ascending: false })
+    .order('id', { ascending: true })
     .range(offset, offset + limit - 1);
 
   const medium = url.searchParams.get('medium');

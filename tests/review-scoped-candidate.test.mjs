@@ -229,6 +229,14 @@ test("neutral rating must be midpoint or trusted borderline, with literal eviden
     ["I give this a five out of ten.", source.channelId, true],
     ["I give this an eight out of ten.", source.channelId, false],
     ["It's a low matinee.", DOUBLE_TOASTED_CHANNEL, true],
+    ["I would give it the lowest of matinees.", DOUBLE_TOASTED_CHANNEL, true],
+    ["It is the lower end of a matinee.", DOUBLE_TOASTED_CHANNEL, true],
+    ["I give it a low matinee and a rental.", DOUBLE_TOASTED_CHANNEL, false],
+    [
+      "I give it full price but another reviewer said rental.",
+      DOUBLE_TOASTED_CHANNEL,
+      false,
+    ],
     ["It's full price.", DOUBLE_TOASTED_CHANNEL, false],
   ]) {
     const p = {
@@ -497,4 +505,17 @@ test("a disagreement between named ratings or a directional midpoint isn't neutr
       e,
     );
   }
+});
+
+test("lower-end matinee wording is never a strong positive price tier", async () => {
+  const { namedRating } = await import("../lib/reviews/policy.ts");
+  for (const text of [
+    "lower end of a matinee",
+    "lower end of the matinee",
+    "lowest of matinees",
+    "low matinée",
+    "lower matinee",
+  ])
+    assert.equal(namedRating(text), "borderline", text);
+  assert.equal(namedRating("high matinee"), "positive");
 });

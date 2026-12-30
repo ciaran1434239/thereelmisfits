@@ -1,0 +1,696 @@
+"use client";
+import { useEffect, useState } from "react";
+import {
+  BATCH_SIZE,
+  DEFAULT_RECOVERY_CHANNEL,
+  RECOVERY_REPORT_VERSION,
+  nextRecoveryBatch,
+  orderedRecoveryCases,
+  proposedVerdict,
+  recoverySummary,
+  recoveryKey,
+  type RecoveryCase,
+  type RecoveryResult,
+  type HumanJudgment,
+} from "@/lib/reviews/recovery-queue";
+import type { ScopedPreview } from "@/lib/reviews/scoped-candidate";
+const humanReason = (reason: string) => reason.replaceAll("_", " ");
+
+type Result = Partial<ScopedPreview> &
+  RecoveryResult & {
+    id: string;
+    model?: string;
+    engine?: string;
+    oldVerdict?: string;
+    title?: string;
+  };
+type Stored = {
+  version: string;
+  results: Record<string, Result>;
+  judgments: Record<string, HumanJudgment>;
+  revealed: Record<string, true>;
+  cases: Record<string, RecoveryCase>;
+};
+type Row = {
+  id: string;
+  youtube_video_id: string;
+  title: string;
+  recommend: boolean | null;
+  is_neutral: boolean;
+  is_manual_override: boolean;
+  season_number: number | null;
+  episode_number: number | null;
+  quality_audit?: { reason?: string } | null;
+  movies?: { id: number; title: string } | null;
+  shows?: { id: number; title: string } | null;
+  games?: { id: number; title: string } | null;
+  creators?: { id: string; name: string } | null;
+};
+const KEY = "reel-misfits-private-recovery-v1";
+const empty = (): Stored => ({
+  version: RECOVERY_REPORT_VERSION,
+  results: {},
+  judgments: {},
+  revealed: {},
+  cases: {},
+});
+const names: Record<string, string> = {
+  recommend: "Recommends",
+  skip: "Skip it",
+  neutral: "Mixed / neutral",
+  unclear: "Unclear / insufficient evidence",
+  wrong_target: "Wrong title or scope",
+  not_review: "Not a review",
+};
+function mapRow(r: Row): RecoveryCase {
+  return {
+    id: r.id,
+    videoId: r.youtube_video_id,
+    videoTitle: r.title,
+    critic: r.creators?.name ?? "Unknown critic",
+    creatorId: r.creators?.id ?? "",
+    target: (r.movies ?? r.shows ?? r.games)?.title ?? "Unmatched",
+    targetId: (r.movies ?? r.shows ?? r.games)?.id ?? null,
+    medium: r.movies ? "movie" : r.shows ? "tv" : r.games ? "game" : "unknown",
+    season: r.season_number,
+    episode: r.episode_number,
+    storedVerdict: r.is_neutral
+      ? "neutral"
+      : r.recommend === true
+        ? "recommend"
+        : r.recommend === false
+          ? "skip"
+          : "unclear",
+    reason: r.quality_audit?.reason ?? "No recorded reason",
+  };
+}
+async function request<T>(url: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(url, { cache: "no-store", ...init });
+  const body = await response.json();
+  if (!response.ok || body.success === false)
+    throw Error(body.error ?? "Recovery request failed.");
+  return body as T;
+}
+export function ReviewRecovery({ onOpen }: { onOpen: (id: string) => void }) {
+  const [rows, setRows] = useState<RecoveryCase[]>([]);
+  const [data, setData] = useState<Stored>(empty);
+  const [channel, setChannel] = useState(DEFAULT_RECOVERY_CHANNEL);
+  const [loading, setLoading] = useState(true);
+  const [loaded, setLoaded] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [storageError, setStorageError] = useState(false);
+  const [progress, setProgress] = useState("");
+  const [filter, setFilter] = useState("all");
+  const [expanded, setExpanded] = useState<string | null>(null);
+  const [refresh, setRefresh] = useState(0);
+  useEffect(() => {
+    try {
+      const cached = localStorage.getItem(KEY);
+      if (cached) {
+        const parsed = JSON.parse(cached) as Stored;
+        if (
+          parsed.version === RECOVERY_REPORT_VERSION &&
+          parsed.results &&
+          parsed.judgments &&
+          parsed.revealed &&
+          parsed.cases
+        )
+          setData(parsed);
+      }
+    } catch {
+      setStorageError(true);
+    }
+    setLoaded(true);
+  }, []);
+  useEffect(() => {
+    if (!loaded) return;
+    try {
+      localStorage.setItem(KEY, JSON.stringify(data));
+    } catch {
+      setStorageError(true);
+    }
+  }, [data, loaded]);
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    setError("");
+    (async () => {
+      const gathered: Row[] = [];
+      for (let offset = 0; offset < 1000; offset += 100) {
+        const res = await request<{ reviews: Row[]; total: number }>(
+          "/api/admin/reviews?quality=needs_review&limit=100&offset=" + offset,
+        );
+        gathered.push(...res.reviews);
+        if (gathered.length >= res.total || res.reviews.length < 100) break;
+        if (offset === 900)
+          throw Error(
+            "Withheld queue exceeds the local preview limit. Use Review Library filters.",
+          );
+      }
+      if (!cancelled) {
+        const mapped = gathered
+          .filter(
+            (r) =>
+              !r.is_manual_override && /^[\w-]{11}$/.test(r.youtube_video_id),
+          )
+          .map(mapRow);
+        setRows(mapped);
+        if (!mapped.some((r) => r.critic === DEFAULT_RECOVERY_CHANNEL))
+          setChannel("");
+      }
+    })()
+      .catch((e) => {
+        if (!cancelled) setError(e.message);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [refresh]);
+  const channels = [...new Set(rows.map((r) => r.critic))].sort();
+  const selected = orderedRecoveryCases(
+    rows.filter((r) => !channel || r.critic === channel),
+  );
+  const summary = recoverySummary(selected, data.results, data.judgments);
+  const pending = nextRecoveryBatch(selected, data.results);
+  const retry = nextRecoveryBatch(selected, data.results, true);
+  async function run(batch: RecoveryCase[]) {
+    if (busy || !batch.length) return;
+    if (
+      !confirm(
+        "Check " +
+          batch.length +
+          " original source" +
+          (batch.length === 1 ? "" : "s") +
+          "? Uses caption and AI API credits. No database changes.",
+      )
+    )
+      return;
+    setBusy(true);
+    setError("");
+    try {
+      for (const [index, row] of batch.entries()) {
+        setProgress(
+          "Checking " +
+            (index + 1) +
+            " of " +
+            batch.length +
+            " · " +
+            row.target,
+        );
+        let result: Result;
+        try {
+          const response = await request<{
+            report: Result | null;
+            done: boolean;
+          }>("/api/admin/scope-preview", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              confirmPreview: true,
+              withheldOnly: true,
+              id: row.id,
+              expectedKey: recoveryKey(row),
+            }),
+          });
+          result = response.report ?? {
+            id: row.id,
+            kind: "error",
+            reason: "row_no_longer_withheld_or_eligible",
+          };
+        } catch (e) {
+          // Stop on request/configuration errors rather than charging the rest of the batch.
+          setError(e instanceof Error ? e.message : "Recovery failed");
+          break;
+        }
+        setData((prev) => ({
+          ...prev,
+          results: { ...prev.results, [recoveryKey(row)]: result },
+          cases: { ...prev.cases, [recoveryKey(row)]: row },
+        }));
+        setExpanded(row.id);
+        if (
+          result.kind === "missing" &&
+          ["caption_access_denied", "caption_rate_limited"].includes(
+            result.reason,
+          )
+        ) {
+          setError(
+            "Caption access or quota issue. The remaining batch was not checked.",
+          );
+          break;
+        }
+        if (result.kind === "error") {
+          setError(
+            "The engine could not complete this source. The remaining batch was not checked.",
+          );
+          break;
+        }
+      }
+    } finally {
+      setBusy(false);
+      setProgress("");
+    }
+  }
+  function saveJudgment(
+    row: RecoveryCase,
+    verdict: HumanJudgment["verdict"],
+    note: string,
+  ) {
+    if (note.trim().length < 15) {
+      setError("Record at least 15 characters of original-source evidence.");
+      return;
+    }
+    setError("");
+    const id = recoveryKey(row);
+    setData((prev) => ({
+      ...prev,
+      cases: { ...prev.cases, [id]: row },
+      judgments: {
+        ...prev.judgments,
+        [id]: {
+          verdict,
+          note: note.trim().slice(0, 500),
+          recordedBeforePreview:
+            !prev.revealed[id] &&
+            !prev.results[id] &&
+            (prev.judgments[id]?.recordedBeforePreview ?? true),
+          checkedAt: new Date().toISOString(),
+        },
+      },
+    }));
+  }
+  function exportReport() {
+    // Export short evidence and judgments only. Never include full transcripts or keys.
+    const all = Object.values(data.cases);
+    const file = {
+      version: RECOVERY_REPORT_VERSION,
+      readOnly: true,
+      createdAt: new Date().toISOString(),
+      summary: recoverySummary(all, data.results, data.judgments),
+      currentQueueSummary: recoverySummary(rows, data.results, data.judgments),
+      cases: all.map((r) => ({
+        ...r,
+        report: data.results[recoveryKey(r)] ?? null,
+        humanJudgment: data.judgments[recoveryKey(r)] ?? null,
+        candidateRevealed: !!data.revealed[recoveryKey(r)],
+      })),
+    };
+    const url = URL.createObjectURL(
+      new Blob([JSON.stringify(file, null, 2)], { type: "application/json" }),
+    );
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "withheld-recovery-report.json";
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+  const visible = selected.filter(
+    (r) =>
+      filter === "all" ||
+      (filter === "unchecked"
+        ? !data.results[recoveryKey(r)]
+        : filter === "recovered"
+          ? data.results[recoveryKey(r)]?.kind === "verified"
+          : filter === "held"
+            ? data.results[recoveryKey(r)]?.kind === "held"
+            : ["missing", "error"].includes(
+                data.results[recoveryKey(r)]?.kind ?? "",
+              )),
+  );
+  return (
+    <section className="rd-audit">
+      <div className="rd-section-head">
+        <div>
+          <h3>Withheld review recovery</h3>
+          <p>
+            Recheck both positive and negative historical verdicts against their
+            original sources. Start with Double Toasted, then move through other
+            critics.
+          </p>
+        </div>
+        <button
+          className="rd-button quiet"
+          disabled={busy || loading}
+          onClick={() => setRefresh((n) => n + 1)}
+        >
+          Refresh queue
+        </button>
+      </div>
+      <p className="rd-callout">
+        Preview only. A passing model proposal is not an independently proven
+        verdict. Nothing here publishes, changes or deletes a review.
+      </p>
+      {storageError && (
+        <p className="rd-error">
+          Browser storage is unavailable. Download results before closing this
+          page.
+        </p>
+      )}
+      {error && (
+        <p className="rd-error" role="alert">
+          {error}
+        </p>
+      )}
+      {loading ? (
+        <p>Loading withheld reviews…</p>
+      ) : (
+        <>
+          <div className="rd-actions">
+            <label>
+              Critic{" "}
+              <select
+                value={channel}
+                disabled={busy}
+                onChange={(e) => {
+                  setChannel(e.target.value);
+                  setExpanded(null);
+                }}
+              >
+                <option value="">All critics</option>
+                {channels.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Show{" "}
+              <select
+                value={filter}
+                onChange={(e) => setFilter(e.target.value)}
+              >
+                <option value="all">All cases</option>
+                <option value="unchecked">Not checked</option>
+                <option value="recovered">Candidate passed</option>
+                <option value="held">Still withheld</option>
+                <option value="unavailable">Unavailable / error</option>
+              </select>
+            </label>
+          </div>
+          <p className="rd-muted">
+            {summary.total} cases ·{" "}
+            {selected.filter((r) => r.storedVerdict === "recommend").length}{" "}
+            formerly positive ·{" "}
+            {selected.filter((r) => r.storedVerdict === "skip").length} formerly
+            negative
+          </p>
+          <div className="rd-compare">
+            <div>
+              <small>Source checks completed</small>
+              <strong>
+                {summary.checked} / {summary.total}
+              </strong>
+              <p>
+                {summary.held} held · {summary.unavailable} unavailable ·{" "}
+                {summary.scopeCorrection} scope corrections
+              </p>
+            </div>
+            <div>
+              <small>Candidate proposals, not published</small>
+              <strong>
+                {summary.eligibleBinary} binary · {summary.eligibleNeutral}{" "}
+                mixed
+              </strong>
+              <p>
+                {summary.humanJudged} human judgments ·{" "}
+                {summary.independentCompared} compared from pre-check judgments
+                · {summary.independentAgreed} agreements ·{" "}
+                {summary.independentDisagreed} disagreements
+              </p>
+            </div>
+          </div>
+          <div className="rd-actions">
+            <button
+              className="rd-button primary"
+              disabled={!loaded || busy || !pending.length}
+              onClick={() => run(pending)}
+            >
+              {pending.length
+                ? "Check next " +
+                  Math.min(BATCH_SIZE, pending.length) +
+                  " sources"
+                : "All selected sources checked"}
+            </button>
+            {!!retry.length && (
+              <button
+                className="rd-button quiet"
+                disabled={busy}
+                onClick={() => run(retry)}
+              >
+                Retry {retry.length} unavailable
+              </button>
+            )}
+            <button
+              className="rd-button"
+              disabled={
+                (!Object.keys(data.results).length &&
+                  !Object.keys(data.judgments).length) ||
+                busy
+              }
+              onClick={exportReport}
+            >
+              Save private report
+            </button>
+          </div>
+          {busy && (
+            <p role="status" className="rd-progress">
+              {progress}. Leave this page open.
+            </p>
+          )}
+          <div className="rd-stack">
+            {visible.map((row) => (
+              <RecoveryRow
+                key={recoveryKey(row)}
+                row={row}
+                report={data.results[recoveryKey(row)]}
+                judgment={data.judgments[recoveryKey(row)]}
+                revealed={!!data.revealed[recoveryKey(row)]}
+                expanded={expanded === row.id}
+                toggle={() => setExpanded(expanded === row.id ? null : row.id)}
+                reveal={() =>
+                  setData((prev) => ({
+                    ...prev,
+                    revealed: { ...prev.revealed, [recoveryKey(row)]: true },
+                  }))
+                }
+                save={(v, n) => saveJudgment(row, v, n)}
+                check={() => run([row])}
+                busy={busy}
+                onOpen={() => onOpen(row.id)}
+              />
+            ))}
+          </div>
+          {!visible.length && <p>No cases match this filter.</p>}
+        </>
+      )}
+    </section>
+  );
+}
+function RecoveryRow({
+  row,
+  report,
+  judgment,
+  revealed,
+  expanded,
+  toggle,
+  reveal,
+  save,
+  check,
+  busy,
+  onOpen,
+}: {
+  row: RecoveryCase;
+  report?: Result;
+  judgment?: HumanJudgment;
+  revealed: boolean;
+  expanded: boolean;
+  toggle: () => void;
+  reveal: () => void;
+  save: (v: HumanJudgment["verdict"], note: string) => void;
+  check: () => void;
+  busy: boolean;
+  onOpen: () => void;
+}) {
+  const [verdict, setVerdict] = useState<HumanJudgment["verdict"]>(
+    judgment?.verdict ?? "unclear",
+  );
+  const [note, setNote] = useState(judgment?.note ?? "");
+  const proposed = proposedVerdict(report);
+  return (
+    <article className="rd-report">
+      <div className="rd-report-top">
+        <div>
+          <strong>{row.target}</strong>
+          <p className="rd-muted">
+            {row.critic} · {row.videoTitle}
+          </p>
+        </div>
+        <button
+          className="rd-button quiet"
+          onClick={toggle}
+          aria-expanded={expanded}
+        >
+          {expanded ? "Close" : "Inspect"}
+        </button>
+      </div>
+      <div className="rd-actions">
+        <a
+          className="rd-link"
+          href={
+            "https://www.youtube.com/watch?v=" + encodeURIComponent(row.videoId)
+          }
+          target="_blank"
+          rel="noreferrer"
+        >
+          Watch original source
+        </a>
+        {report ? (
+          <span
+            className={
+              "rd-badge " + (report.kind === "verified" ? "good" : "warn")
+            }
+          >
+            {report.kind === "verified"
+              ? "Candidate passed"
+              : report.kind === "held"
+                ? "Still withheld"
+                : "Unavailable"}
+          </span>
+        ) : (
+          <span className="rd-muted">Not checked</span>
+        )}
+        {judgment && (
+          <span className="rd-badge">
+            {judgment.recordedBeforePreview
+              ? "Source judged before AI check"
+              : "Source judged after check/reveal"}
+          </span>
+        )}
+      </div>
+      {expanded && (
+        <>
+          <div className="rd-match-panel">
+            <h4>Independent source judgment</h4>
+            <p>
+              Watch the original before running AI or revealing the stored
+              verdict. Check the exact title/scope and record the actual critic
+              or panel's conclusion. Do not guess if you cannot establish it.
+            </p>
+            <label>
+              Actual conclusion{" "}
+              <select
+                value={verdict}
+                onChange={(e) =>
+                  setVerdict(e.target.value as HumanJudgment["verdict"])
+                }
+              >
+                {Object.entries(names).map(([v, label]) => (
+                  <option key={v} value={v}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Evidence / timestamp{" "}
+              <textarea
+                maxLength={500}
+                placeholder="What is the actual reviewer’s conclusion, or why is the source unsuitable?"
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+              />
+            </label>
+            <button
+              className="rd-button"
+              disabled={note.trim().length < 15 || busy}
+              onClick={() => save(verdict, note)}
+            >
+              Save source judgment (local only)
+            </button>
+          </div>
+          {!report && (
+            <button className="rd-button quiet" disabled={busy} onClick={check}>
+              Check this source with AI
+            </button>
+          )}
+          {!revealed && (
+            <button className="rd-button quiet" onClick={reveal}>
+              Reveal historical verdict and candidate evidence
+            </button>
+          )}
+          {revealed && (
+            <>
+              <div className="rd-compare">
+                <div>
+                  <small>Historical (withheld)</small>
+                  <strong>{names[row.storedVerdict]}</strong>
+                  <p>{humanReason(row.reason)}</p>
+                </div>
+                <div>
+                  <small>Candidate (not published)</small>
+                  <strong>
+                    {proposed
+                      ? names[proposed]
+                      : report?.kind === "verified"
+                        ? "Scope repair proposed"
+                        : report
+                          ? humanReason(report.reason)
+                          : "Not checked"}
+                  </strong>
+                  <p>
+                    {report?.target?.title ??
+                      report?.inspection?.identity?.title ??
+                      ""}
+                  </p>
+                </div>
+              </div>
+              {report?.inspection?.verdictEvidence && (
+                <p className="rd-evidence">
+                  Literal overall verdict evidence: “
+                  {report.inspection.verdictEvidence}”
+                </p>
+              )}
+              {report?.inspection?.scopeEvidence && (
+                <p className="rd-evidence">
+                  Literal scope evidence: “{report.inspection.scopeEvidence}”
+                </p>
+              )}
+              {report?.result?.snippet && (
+                <p>Supported candidate quote: “{report.result.snippet}”</p>
+              )}
+              {report?.inspection?.verification && (
+                <p className="rd-muted">
+                  Independent model check: identity{" "}
+                  {report.inspection.verification.identity}; verdict{" "}
+                  {report.inspection.verification.verdictSupported
+                    ? "supported"
+                    : "not supported"}
+                  ; firsthand{" "}
+                  {report.inspection.verification.firsthandVerdictSupported
+                    ? "supported"
+                    : "not established"}
+                  ; channel{" "}
+                  {report.inspection.verification.channelVerdictSupported
+                    ? "supported"
+                    : "not established"}
+                  .
+                </p>
+              )}
+              {report?.model && (
+                <p className="rd-muted">{report.model} · candidate preview</p>
+              )}
+              <button className="rd-button quiet" onClick={onOpen}>
+                Open in Review Library for manual correction
+              </button>
+            </>
+          )}
+        </>
+      )}
+    </article>
+  );
+}

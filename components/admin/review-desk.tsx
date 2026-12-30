@@ -1,6 +1,7 @@
 'use client';
 
 import { ScopePreviewButton } from './scope-preview';
+import { ReviewRecovery } from './review-recovery';
 import type { InspectionAttempt } from '@/lib/reviews/candidate-inspect';
 import { useState } from 'react';
 import { ArrowUpRight, CheckCircle2, CircleAlert, ClipboardCheck, Download, RefreshCw, ShieldCheck } from 'lucide-react';
@@ -225,6 +226,7 @@ export function ReviewDesk({ creators, summary, summaryError, onRefresh, openLib
       <div className="rd-task-content"><h3>3. Resolve withheld reviews</h3><p>Watch the original video when identity or verdict is uncertain. Correct the match, confirm a verdict or leave it hidden. No need to delete its history.</p>
         <button className="rd-button" onClick={()=>openLibrary('needs_review')}>Open withheld queue{summary?.withheld!=null?' ('+summary.withheld+')':''}</button></div>
     </section>
+    {process.env.NODE_ENV==='development'&&<ReviewRecovery onOpen={id=>openLibrary('needs_review',id)}/>}
     {process.env.NODE_ENV==='development'&&<section className="rd-audit">
       <div className="rd-section-head"><div><h3>TV recovery preview</h3><p>Find genuine mixed reviews and exact series, season or episode verdicts in the old TV catalogue. Checks up to three sources per click. Nothing is published or changed.</p></div></div>
       <ScopePreviewButton onOpen={id=>openLibrary('all',id)}/>

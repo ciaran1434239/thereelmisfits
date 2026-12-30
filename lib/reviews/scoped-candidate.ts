@@ -19,7 +19,7 @@ import {
 import { focusedCommentary } from "./candidate-pilot.ts";
 import type { StoredReview } from "./evaluate.ts";
 
-export const SCOPED_ENGINE = "review-engine-v7-scope-preview";
+export const SCOPED_ENGINE = "review-engine-v7.1-scope-preview";
 export const SCOPED_MODEL = "gpt-6-luna";
 type ScopedStored = StoredReview & { episode?: number | null };
 type Result = ReturnType<typeof adjudicateScoped>;
