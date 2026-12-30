@@ -54,16 +54,24 @@ export type Credit = {
 };
 export async function Posters({
   films,
+  limit,
   region,
 }: {
   films: Credit[];
+  limit?: number;
   region: string;
 }) {
   const catalogue = await getCatalogue().catch(() => null);
   const scores = new Map(catalogue?.films.map((f) => [f.id, f]));
+  const scored = (film: Credit) => (scores.get(film.id)?.count ?? 0) >= minimum;
+  const visible = limit
+    ? [...films]
+        .sort((a, b) => Number(scored(b)) - Number(scored(a)))
+        .slice(0, limit)
+    : films;
   return (
     <div className="mx-posters">
-      {films.map((f) => {
+      {visible.map((f) => {
         const score = scores.get(f.id);
         return (
           <a key={f.id} href={"/movie/" + f.id + "?region=" + region}>

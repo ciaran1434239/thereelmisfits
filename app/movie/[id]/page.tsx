@@ -6,12 +6,12 @@ import {
   displayQuote,
   PUBLIC_QUALITY_STATUSES,
 } from "@/lib/data/review-integrity";
-import { videoId } from "@/lib/data/home-rules";
+import { headline, videoId } from "@/lib/data/home-rules";
 import { getScoreTier } from "@/lib/utils/score-tier";
 import { MIN_REVIEWS_FOR_VERDICT as minimum } from "@/lib/utils/consensus-config";
 import { supabase } from "@/lib/supabase";
 import { AvatarPlain } from "@/components/ui/avatar-plain";
-import { CommunityVote } from "@/components/movie/community-vote";
+import "../../home.css";
 import { Play } from "lucide-react";
 
 type Person = {
@@ -23,18 +23,24 @@ type Person = {
   department?: string;
 };
 const money = (n: number) =>
-  n > 0 ? "$" + n.toLocaleString("en-US") : "Unavailable";
+  n > 0
+    ? "$" +
+      n.toLocaleString("en-US", {
+        notation: "compact",
+        maximumFractionDigits: 1,
+      })
+    : "Unavailable";
 export default async function Movie({
   params,
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ region?: string; filter?: string }>;
+  searchParams: Promise<{ region?: string; filter?: string; all?: string }>;
 }) {
   const { id } = await params,
     q = await searchParams,
     region = await visitorRegion(q.region);
-  const [m, reviews, votes] = await Promise.all([
+  const [m, reviews] = await Promise.all([
     details("movie", id),
     supabase
       .from("reviews")
@@ -44,7 +50,6 @@ export default async function Movie({
       .in("quality_status", PUBLIC_QUALITY_STATUSES)
       .eq("movie_id", Number(id))
       .order("posted_at", { ascending: false }),
-    supabase.from("user_votes").select("recommend").eq("movie_id", Number(id)),
   ]);
   const rows = (reviews.data ?? []).map((r) => ({
     ...r,
@@ -89,16 +94,32 @@ export default async function Movie({
         v.site === "YouTube" && v.type === "Trailer" && videoId(v.key),
     )
     .sort((a: any, b: any) => Number(b.official) - Number(a.official))[0];
-  const opposing = (list: Review[]) =>
-    list.find(
-      (r) =>
-        r.quality_status === "verified" &&
-        r.quote &&
-        r.critic?.handle &&
-        videoId(r.youtube_video_id),
-    );
-  const pro = opposing(yes),
-    con = opposing(no);
+  function standout(list: Review[], pattern: RegExp, exclude?: string) {
+    return list
+      .filter(
+        (r) =>
+          r.quote &&
+          r.critic?.handle &&
+          r.critic.handle !== exclude &&
+          videoId(r.youtube_video_id) &&
+          pattern.test(r.quote),
+      )
+      .sort(
+        (a, b) =>
+          Number(b.quality_status === "verified") -
+          Number(a.quality_status === "verified"),
+      )[0];
+  }
+  const pro = standout(
+    yes,
+    /\b(?:favorite|favourite|loved|brilliant|masterpiece|best|excellent|great|strongest|fantastic|spectacular|outstanding)\b/i,
+  );
+  const con = standout(
+    no,
+    /\b(?:boring|tedious|worst|hated|awful|terrible|painful|disaster|a mess|dreadful|unwatchable|waste)\b/i,
+    pro?.critic?.handle,
+  );
+  const selected = choices[filter] ?? rows;
   function take(r: Review) {
     const v = videoId(r.youtube_video_id),
       name = r.critic?.name || "Unknown channel";
@@ -170,6 +191,11 @@ export default async function Movie({
         <header className="mx-hero">
           <div className="mx-still">
             <Art wide path={m.backdrop_path || m.poster_path} />
+            {m.poster_path && m.backdrop_path && (
+              <div className="mx-cover">
+                <Art path={m.poster_path} />
+              </div>
+            )}
           </div>
           <div className="mx-copy">
             <small>
@@ -181,7 +207,11 @@ export default async function Movie({
                 .filter(Boolean)
                 .join(" · ")}
             </small>
-            <h1>{displayMovieTitle(m.title)}</h1>
+            <h1>
+              {pct === null
+                ? displayMovieTitle(m.title)
+                : headline(displayMovieTitle(m.title), pct, count)}
+            </h1>
             {!!director.length && <p>Directed by {director}</p>}
             <a href="#reviews" className="mx-score">
               <b className={pct === null ? "" : getScoreTier(pct)}>
@@ -201,6 +231,11 @@ export default async function Movie({
                       : yes.length + " for / " + no.length + " against"}
                   </small>
                 )}
+                {pct !== null && (
+                  <span className="mx-split" aria-hidden="true">
+                    <span style={{ width: (yes.length / count) * 100 + "%" }} />
+                  </span>
+                )}
               </span>
             </a>
             <nav>
@@ -218,6 +253,21 @@ export default async function Movie({
             </nav>
           </div>
         </header>
+        {pct !== null &&
+          pro &&
+          con &&
+          pro.critic?.handle !== con.critic?.handle && (
+            <section className="mx-clash">
+              <h2>
+                <img src="/brand/critic-clash.webp" alt="" />
+                Best take <em>v</em> worst take
+              </h2>
+              <div className="mx-pair">
+                {take(pro)}
+                {take(con)}
+              </div>
+            </section>
+          )}
         <section className="mx-info">
           <div>
             {m.overview && <p>{m.overview}</p>}
@@ -232,20 +282,6 @@ export default async function Movie({
             <strong>{money(m.revenue)}</strong>
           </div>
         </section>
-        {pct !== null &&
-          pct >= 40 &&
-          pct <= 60 &&
-          pro &&
-          con &&
-          pro.critic?.handle !== con.critic?.handle && (
-            <section className="mx-clash">
-              <h2>Clash of the Critics</h2>
-              <div className="mx-pair">
-                {take(pro)}
-                {take(con)}
-              </div>
-            </section>
-          )}
         <div className="mx-body">
           <section id="reviews">
             <h2>
@@ -273,7 +309,29 @@ export default async function Movie({
                   ))}
                 </nav>
                 {choices[filter]?.length ? (
-                  choices[filter]?.map(take)
+                  <>
+                    {selected
+                      .slice(0, q.all === "1" ? selected.length : 6)
+                      .map(take)}
+                    {selected.length > 6 && (
+                      <a
+                        className="mx-expand"
+                        href={
+                          "?region=" +
+                          region +
+                          "&filter=" +
+                          encodeURIComponent(filter) +
+                          "&all=" +
+                          (q.all === "1" ? "0" : "1") +
+                          "#reviews"
+                        }
+                      >
+                        {q.all === "1"
+                          ? "Show fewer"
+                          : "Show all " + selected.length}
+                      </a>
+                    )}
+                  </>
                 ) : (
                   <p>No reviews in this filter.</p>
                 )}
@@ -317,22 +375,6 @@ export default async function Movie({
               )}{" "}
               / TMDB
             </small>
-            <h2>
-              Your <em>verdict</em>
-            </h2>
-            {votes.error ? (
-              <p>Voting unavailable.</p>
-            ) : (
-              <CommunityVote
-                movieId={Number(id)}
-                initialVotes={votes.data ?? []}
-              />
-            )}
-            {m.poster_path && (
-              <div className="mx-poster">
-                <Art path={m.poster_path} />
-              </div>
-            )}
           </aside>
         </div>
         {!!cast.length && (
@@ -353,7 +395,8 @@ export default async function Movie({
               More to <em>explore</em>
             </h2>
             <Posters
-              films={m.recommendations.results.slice(0, 6)}
+              films={m.recommendations.results}
+              limit={6}
               region={region}
             />
           </section>

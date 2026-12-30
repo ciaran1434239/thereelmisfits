@@ -414,3 +414,24 @@ test("actual model request includes image and strict schema; refuses incomplete 
     globalThis.fetch = original;
   }
 });
+
+test("Hold mixed programmes and movie evidence about a series", () => {
+  assert.equal(
+    identityIssue(
+      identity("Nobody 2"),
+      source("Nobody 2 Review - The Merri Hour"),
+    ),
+    "multi_topic_show",
+  );
+  const quote = "Netflix should renew it for a second season.";
+  for (const field of ["quote", "verdictEvidence"]) {
+    assert.equal(
+      adjudicate(
+        { ...extraction, [field]: quote },
+        verification,
+        transcript + " " + quote,
+      ).reason,
+      "movie_evidence_medium_conflict",
+    );
+  }
+});

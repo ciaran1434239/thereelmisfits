@@ -157,6 +157,7 @@ export function identityIssue(
     !titleMention(transcript ?? "", identity.title)
   )
     return "title_not_in_source";
+  if (/\bthe merri hour\b/i.test(source.title)) return "multi_topic_show";
   if (multipleReviewCue(source.title)) return "multi_review_or_commentary";
   if (
     identity.medium === "movie" &&
@@ -324,6 +325,13 @@ export function adjudicate(
   if (extraction.recommend === null || extraction.basis === "none")
     return held("no_clear_verdict");
   const evidence = extraction.verdictEvidence;
+  if (
+    extraction.identity.medium === "movie" &&
+    /\b(?:(?:second|third|next|another|first) season|season (?:one|two|three|\d+)|this episode|episodes? \d+|games? of the year)\b/i.test(
+      [evidence, extraction.quote].join(" "),
+    )
+  )
+    return held("movie_evidence_medium_conflict");
   if (
     !evidence ||
     evidence.length > 240 ||

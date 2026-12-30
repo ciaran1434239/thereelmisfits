@@ -15,17 +15,17 @@ export function AppShell({ children }: { children: ReactNode }) {
     return <main role="main">{children}</main>;
   }
   const light = isLight(pathname);
-  const bg = pathname === '/' ? '#F8F5EE' : light ? '#FFFFFF' : '#181818';
+  const bg = light ? '#F8F5EE' : '#181818';
 
   return (
     <div
       className={`min-h-screen ${light ? 'shell-light' : ''}`}
       style={{ '--shell-bg': bg, backgroundColor: bg } as CSSProperties}
     >
-      {pathname === '/' && <MisfitsMasthead />}
+      {light && <MisfitsMasthead />}
       <Header />
       <main role="main">{children}</main>
-      <Footer wide={pathname === '/'} />
+      <Footer wide={light} />
     </div>
   );
 }

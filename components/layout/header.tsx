@@ -196,7 +196,8 @@ export function Header() {
   const searchRef  = useRef<HTMLDivElement>(null);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const router = useRouter();
-  const home = usePathname() === '/';
+  const path = usePathname() ?? '/';
+  const home = path === '/' || path.startsWith('/movie/');
   const { user, loading, signInWithGoogle, signOut } = useAuth();
 
   useEffect(() => {
@@ -254,7 +255,7 @@ export function Header() {
 
         {/* Homepage identity lives in the illustrated masthead above this navigation. */}
         {home ? (
-          <Link href="/" aria-current="page" className="shrink-0 text-sm font-bold text-white lg:hidden">Home</Link>
+          <Link href="/" aria-current={path === '/' ? 'page' : undefined} className="shrink-0 text-sm font-bold text-white lg:hidden">Home</Link>
         ) : (
           <Link href="/" className="shrink-0 flex flex-col leading-none" aria-label="The Reel Misfits, home">
             <span className="whitespace-nowrap text-[20px] font-black italic leading-none tracking-tighter text-white sm:text-[23px]">THE REEL <span className="text-[#D91420]">MISFITS</span></span>
@@ -262,7 +263,7 @@ export function Header() {
         )}
 
         <nav aria-label="Main navigation" className={`hidden items-center lg:flex ${home ? 'gap-5 xl:gap-7' : 'gap-7 xl:gap-10'}`}>
-          {home && <Link href="/" aria-current="page" className="whitespace-nowrap border-b-2 border-[#EC252B] py-2 text-sm font-bold text-white">Home</Link>}
+          {home && <Link href="/" aria-current={path === '/' ? 'page' : undefined} className="whitespace-nowrap aria-[current=page]:border-b-2 border-[#EC252B] py-2 text-sm font-bold text-white">Home</Link>}
           <DesktopNavItem item={NAV[0]} home={home} />
           <DesktopNavItem item={NAV[1]} home={home} />
           {home && HOME_LINKS.map(item => (
