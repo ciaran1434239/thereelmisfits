@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
+import { tvScopeHint } from '@/lib/reviews/tv-scope-hint';
 import { ArrowLeft, ArrowRight, ArrowUpRight, Search } from 'lucide-react';
 import { api, AuditReport, humanReason, jsonBody, qualityTitles, verdictText, type Creator, type EngineResult, type Quality } from './review-desk';
 
@@ -19,6 +20,7 @@ export function ReviewLibrary({creators,initialQuality,initialId,onChanged,onAdd
   const [quality,setQuality]=useState<Quality>(initialQuality);
   const [focusId,setFocusId]=useState(initialId??'');
   const [channel,setChannel]=useState('');
+  const [medium,setMedium]=useState('all');
   const [input,setInput]=useState('');
   const [search,setSearch]=useState('');
   const [page,setPage]=useState(0);
@@ -33,13 +35,14 @@ export function ReviewLibrary({creators,initialQuality,initialId,onChanged,onAdd
     setLoading(true);setError('');
     const params=new URLSearchParams({limit:String(PAGE),offset:String(page*PAGE),quality});
     if(channel)params.set('creator_id',channel);
+    if(medium!=='all')params.set('medium',medium);
     if(search)params.set('search',search);
     if(focusId)params.set('id',focusId);
     api<{reviews:Review[];total:number}>('/api/admin/reviews?'+params).then(data=>{
       if(!cancelled){setRows(data.reviews??[]);setTotal(data.total??0);}
     }).catch(e=>{if(!cancelled)setError(e.message)}).finally(()=>{if(!cancelled)setLoading(false)});
     return()=>{cancelled=true};
-  },[quality,channel,search,page,focusId,version]);
+  },[quality,channel,medium,search,page,focusId,version]);
   function refresh(){setVersion(v=>v+1);onChanged();}
   function reset(){setPage(0);setFocusId('');}
   return <div className="rd-stack">
@@ -47,6 +50,7 @@ export function ReviewLibrary({creators,initialQuality,initialId,onChanged,onAdd
     <div className="rd-library-filters">
       <form className="rd-search" onSubmit={e=>{e.preventDefault();reset();setSearch(input.trim())}}><input aria-label="Search video titles" placeholder="Search YouTube video titles…" value={input} onChange={e=>setInput(e.target.value)}/><button className="rd-button" type="submit"><Search size={16}/> Search</button></form>
       <label>Status<select value={quality} onChange={e=>{setQuality(e.target.value as Quality);reset()}}>{Object.entries(qualityTitles).map(([v,label])=><option key={v} value={v}>{label}</option>)}</select></label>
+      <label>Media<select value={medium} onChange={e=>{setMedium(e.target.value);reset()}}><option value="all">All media</option><option value="tv">TV only</option><option value="movie">Movies only</option></select></label>
       <label>Critic<select value={channel} onChange={e=>{setChannel(e.target.value);reset()}}><option value="">All critics</option>{creators.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
     </div>
     {focusId && <div className="rd-callout">Showing the review selected from the audit. <button className="rd-link" onClick={()=>{setFocusId('');setExpanded('')}}>Show all results</button></div>}
@@ -75,6 +79,7 @@ function ReviewRow({review:r,expanded,toggle,refresh}:{review:Review;expanded:bo
   const medium=r.movies?'Movie':r.shows?'TV series':r.games?'Game':'Unmatched';
   const status=r.quality_status==='legacy'&&r.recommend===null?'pending':r.quality_status;
   const statusTone=status==='verified'?'good':status==='needs_review'?'warn':'';
+  const scopeHint=tvScopeHint(r.title,!!r.shows);
   async function action(label:string,fn:()=>Promise<void>){setBusy(label);setError('');try{await fn()}catch(e){setError(e instanceof Error?e.message:'Request failed')}finally{setBusy('')}}
   function changeVerdict(recommend:boolean|null){
     const yes=recommend===null?confirm('Withhold this review from public results? Its existing score and quotation will be retained.'):confirm('Have you watched the original video and confirmed that it reviews this exact title/version (and season, if relevant) and that this is the critic’s overall conclusion?');
@@ -97,10 +102,11 @@ function ReviewRow({review:r,expanded,toggle,refresh}:{review:Review;expanded:bo
     <div className="rd-review-summary">
       <a className="rd-thumb" href={'https://www.youtube.com/watch?v='+encodeURIComponent(r.youtube_video_id)} target="_blank" rel="noreferrer" aria-label="Watch source video"><span>Watch source</span><img loading="lazy" src={'https://i.ytimg.com/vi/'+encodeURIComponent(r.youtube_video_id)+'/mqdefault.jpg'} alt="" onError={e=>{e.currentTarget.style.display="none"}}/></a>
       <div className="rd-review-main"><div className="rd-review-title">{r.title}</div><div className="rd-muted">{r.creators?.name??'Unknown critic'} · {r.posted_at?new Date(r.posted_at).toLocaleDateString('en-IE'):''}</div><div className="rd-matched"><span>Matched to:</span> {matched?.title??'No title'} {year&&'('+year+')'} · {medium}{r.season_number?' · Season '+r.season_number:''}</div></div>
-      <div className="rd-review-state"><span className={'rd-badge '+statusTone}>{qualityTitles[status]??status}</span><span className={r.recommend===true?'rd-positive':r.recommend===false?'rd-negative':'rd-muted'}>{r.recommend!==null?verdictText(r.recommend):'Unscored'}{status==='needs_review'&&r.recommend!==null?' (stored)':''}</span></div>
+      <div className="rd-review-state"><span className={'rd-badge '+statusTone}>{qualityTitles[status]??status}</span>{scopeHint&&<span className="rd-badge warn">{scopeHint}</span>}<span className={r.recommend===true?'rd-positive':r.recommend===false?'rd-negative':'rd-muted'}>{r.recommend!==null?verdictText(r.recommend):'Unscored'}{status==='needs_review'&&r.recommend!==null?' (stored)':''}</span></div>
       <button className="rd-button quiet" aria-expanded={expanded} onClick={toggle}>{expanded?'Close':'Inspect'}</button>
     </div>
     {expanded && <div className="rd-review-detail">
+      {scopeHint&&<p className="rd-callout">Check the actual video scope before confirming a season or series verdict. A title hint is not proof of a mismatch.</p>}
       <div className="rd-detail-info"><div><small>Stored quotation</small><p>{r.snippet?'“'+r.snippet+'”':'No quotation'}</p></div><div><small>Quality evidence</small><p>{r.quality_audit?.reason?humanReason(r.quality_audit.reason):'No evidence record from the new engine'}</p>{r.is_manual_override&&<p>Manually managed · automatic scoring disabled</p>}{r.quality_audit?.model&&<p>{r.quality_audit.model}</p>}{r.quality_audit?.verdictEvidence&&<p>“{r.quality_audit.verdictEvidence}”</p>}</div></div>
       <div className="rd-actions"><a className="rd-button" target="_blank" rel="noreferrer" href={'https://www.youtube.com/watch?v='+encodeURIComponent(r.youtube_video_id)}>Watch original video <ArrowUpRight size={14}/></a>
         <button className="rd-button quiet" disabled={!!busy||r.is_manual_override} onClick={auditOne}>{busy==='audit'?'Auditing…':'Audit this review (read-only)'}</button>

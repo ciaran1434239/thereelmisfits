@@ -1,7 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
 import { evaluateReview } from "@/lib/reviews/evaluate";
-import { fetchTranscript, fetchVideoSource } from "@/lib/reviews/source";
+import {
+  fetchTranscriptDetailed,
+  fetchVideoSource,
+} from "@/lib/reviews/source";
 import { type Medium } from "@/lib/reviews/policy";
 import { type CatalogMatch } from "@/lib/reviews/resolve";
 import { qualityFields } from "@/lib/reviews/quality";
@@ -162,12 +165,16 @@ export async function GET(req: NextRequest) {
       report("thumbnail_unavailable");
       continue;
     }
-    const transcript = await fetchTranscript(row.youtube_video_id, rapid);
-    if (!transcript) {
+    const caption = await fetchTranscriptDetailed(row.youtube_video_id, rapid);
+    if (!caption.ok) {
       noContent++;
-      report("transcript_missing_unusable_or_too_long");
+      report(caption.reason, {
+        captionAttempts: caption.attempts,
+        captionHttpStatus: caption.httpStatus ?? null,
+      });
       continue;
     }
+    const transcript = caption.transcript;
     const evaluation = await evaluateReview(
       source,
       transcript,

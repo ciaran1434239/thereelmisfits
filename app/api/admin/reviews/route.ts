@@ -34,6 +34,9 @@ export async function GET(req: NextRequest) {
     .order('posted_at', { ascending: false })
     .range(offset, offset + limit - 1);
 
+  const medium = url.searchParams.get('medium');
+  if (medium === 'tv') query = query.not('show_id', 'is', null);
+  else if (medium === 'movie') query = query.not('movie_id', 'is', null);
   const quality = url.searchParams.get('quality');
   if (quality === 'pending') query = query.in('quality_status', ['legacy','pending']).is('recommend', null).eq('is_manual_override', false);
   else if (quality === 'legacy') query = query.eq('quality_status', 'legacy').not('recommend', 'is', null).eq('is_manual_override', false);

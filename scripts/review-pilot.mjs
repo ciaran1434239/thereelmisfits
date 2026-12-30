@@ -2,7 +2,10 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { createClient } from "@supabase/supabase-js";
-import { fetchVideoSource, fetchTranscript } from "../lib/reviews/source.ts";
+import {
+  fetchVideoSource,
+  fetchTranscriptDetailed,
+} from "../lib/reviews/source.ts";
 import {
   evaluatePilot,
   focusedCommentary,
@@ -15,6 +18,7 @@ import {
 } from "./review-pilot-utils.mjs";
 
 const model = process.env.BENCHMARK_CANDIDATE || "gpt-6-luna";
+const retryMissing = process.argv.includes("--retry-missing");
 const dir = ".benchmark-private";
 const reportFile = path.join(dir, "review-pilot-v6.1.json");
 const read = async (p) => JSON.parse(await fs.readFile(p, "utf8"));
@@ -45,6 +49,7 @@ const save = async () => {
   await fs.chmod(tmp, 0o600);
   await fs.rename(tmp, reportFile);
 };
+if (retryMissing && !report) throw Error("Run the original pilot first.");
 if (!report) {
   // Exclude the old development set and previously prepared/labelled holdout.
   const old = await read(
@@ -90,8 +95,24 @@ if (!report) {
   };
   await save();
 }
+const retryIds = new Set(
+  retryMissing
+    ? report.sample
+        .filter((row) => {
+          const prior = report.results[row.id];
+          return (
+            prior?.kind === "missing" &&
+            (prior.reason === "transcript_missing_unusable_or_too_long" ||
+              prior.reason?.startsWith("caption_"))
+          );
+        })
+        .map((row) => row.id)
+    : [],
+);
+let retryProcessed = 0;
 for (const row of report.sample) {
-  if (Object.hasOwn(report.results, row.id)) continue;
+  if (retryMissing && !retryIds.has(row.id)) continue;
+  if (Object.hasOwn(report.results, row.id) && !retryIds.has(row.id)) continue;
   let output;
   try {
     const source = await fetchVideoSource(
@@ -114,17 +135,20 @@ for (const row of report.sample) {
         sourceTitle: source.title,
       };
     else {
-      const transcript = await fetchTranscript(
+      const caption = await fetchTranscriptDetailed(
         row.videoId,
         process.env.RAPIDAPI_KEY,
       );
-      if (!transcript)
+      if (!caption.ok)
         output = {
           kind: "missing",
-          reason: "transcript_missing_unusable_or_too_long",
+          reason: caption.reason,
           target: null,
+          captionAttempts: caption.attempts,
+          captionHttpStatus: caption.httpStatus ?? null,
         };
       else {
+        const transcript = caption.transcript;
         const evaluated = await evaluatePilot(
           source,
           transcript,
@@ -149,11 +173,17 @@ for (const row of report.sample) {
   } catch {
     output = { kind: "error", reason: "evaluation_failed", target: null };
   }
+  if (retryIds.has(row.id)) {
+    report.previousMissing ??= {};
+    report.previousMissing[row.id] ??= report.results[row.id];
+  }
   report.results[row.id] = output;
   report.summary = pilotSummary(report.sample, report.results);
   await save();
   console.log(
-    `Checked ${Object.keys(report.results).length}/${report.sample.length}: ${output.kind}`,
+    retryMissing
+      ? `Retried ${++retryProcessed}/${retryIds.size}: ${output.kind} (${output.reason ?? "verified"})`
+      : `Checked ${Object.keys(report.results).length}/${report.sample.length}: ${output.kind}`,
   );
 }
 console.log(JSON.stringify(report.summary, null, 2));

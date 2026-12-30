@@ -46,7 +46,7 @@ export async function fetchVideoSource(
 }
 // Keep chronological text and punctuation. Deduplicate identical rolling-caption
 // overlap by token sequence; do not strip statement fragments or join separate sources.
-export function parseWebVTT(raw: string): string | null {
+function readWebVTT(raw: string): string | null {
   if (!/^\s*WEBVTT\b/.test(raw)) return null;
   const blocks = raw.replace(/\r/g, "").split(/\n\s*\n/);
   const tokens: string[] = [];
@@ -88,27 +88,158 @@ export function parseWebVTT(raw: string): string | null {
     }
     tokens.push(...next.slice(overlap));
   }
-  const text = tokens.join(" ").trim();
-  return text.length >= 50 && text.length <= MAX_TRANSCRIPT_CHARS ? text : null;
+  return tokens.join(" ").trim();
+}
+export function parseWebVTT(raw: string): string | null {
+  const text = readWebVTT(raw);
+  return text !== null &&
+    text.length >= 50 &&
+    text.length <= MAX_TRANSCRIPT_CHARS
+    ? text
+    : null;
+}
+
+type TranscriptFailure =
+  | "caption_invalid_request"
+  | "caption_access_denied"
+  | "caption_rate_limited"
+  | "caption_not_found"
+  | "caption_provider_error"
+  | "caption_http_error"
+  | "caption_network_error"
+  | "caption_timeout"
+  | "caption_payload_too_large"
+  | "caption_format_unrecognised"
+  | "caption_too_short"
+  | "caption_too_long";
+export type TranscriptFetch =
+  | {
+      ok: true;
+      transcript: string;
+      attempts: number;
+      format: "webvtt" | "json_webvtt";
+    }
+  | {
+      ok: false;
+      reason: TranscriptFailure;
+      attempts: number;
+      httpStatus?: number;
+    };
+
+const MAX_CAPTION_RESPONSE = 2_000_000;
+
+// Accept only actual VTT, including a bounded JSON envelope containing VTT.
+// Do not turn provider messages, descriptions or arbitrary plain text into evidence.
+export function decodeCaptionBody(
+  raw: string,
+):
+  | Omit<Extract<TranscriptFetch, { ok: true }>, "attempts">
+  | Omit<Extract<TranscriptFetch, { ok: false }>, "attempts"> {
+  if (raw.length > MAX_CAPTION_RESPONSE)
+    return { ok: false, reason: "caption_payload_too_large" };
+  let vtt = raw,
+    format: "webvtt" | "json_webvtt" = "webvtt";
+  if (!/^\s*WEBVTT\b/.test(vtt)) {
+    try {
+      const o = JSON.parse(raw);
+      const fields = [
+        o,
+        o?.webvtt,
+        o?.vtt,
+        o?.data,
+        o?.data?.webvtt,
+        o?.data?.vtt,
+      ];
+      const found = fields.find(
+        (x) => typeof x === "string" && /^\s*WEBVTT\b/.test(x),
+      );
+      if (!found) return { ok: false, reason: "caption_format_unrecognised" };
+      vtt = found;
+      format = "json_webvtt";
+    } catch {
+      return { ok: false, reason: "caption_format_unrecognised" };
+    }
+  }
+  const transcript = readWebVTT(vtt);
+  if (transcript === null)
+    return { ok: false, reason: "caption_format_unrecognised" };
+  if (transcript.length < 50) return { ok: false, reason: "caption_too_short" };
+  if (transcript.length > MAX_TRANSCRIPT_CHARS)
+    return { ok: false, reason: "caption_too_long" };
+  return { ok: true, transcript, format };
+}
+
+export async function fetchTranscriptDetailed(
+  videoId: string,
+  key: string,
+  ops: { fetch: typeof fetch; pause: (ms: number) => Promise<void> } = {
+    fetch: globalThis.fetch,
+    pause: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+  },
+): Promise<TranscriptFetch> {
+  if (!key || !/^[\w-]{11}$/.test(videoId))
+    return { ok: false, reason: "caption_invalid_request", attempts: 0 };
+  const host =
+    "youtube-captions-transcript-subtitles-video-combiner.p.rapidapi.com";
+  let failure: TranscriptFetch = {
+    ok: false,
+    reason: "caption_network_error",
+    attempts: 0,
+  };
+  for (let attempts = 1; attempts <= 2; attempts++) {
+    try {
+      const response = await ops.fetch(
+        `https://${host}/download-webvtt/${videoId}?language=en&response_mode=default`,
+        {
+          headers: { "x-rapidapi-host": host, "x-rapidapi-key": key },
+          cache: "no-store",
+          signal: AbortSignal.timeout(20_000),
+        },
+      );
+      if (response.ok) {
+        const length = Number(response.headers.get("content-length"));
+        if (length > MAX_CAPTION_RESPONSE)
+          return { ok: false, reason: "caption_payload_too_large", attempts };
+        return { ...decodeCaptionBody(await response.text()), attempts };
+      }
+      const code = response.status;
+      failure = {
+        ok: false,
+        attempts,
+        httpStatus: code,
+        reason:
+          code === 401 || code === 403
+            ? "caption_access_denied"
+            : code === 429
+              ? "caption_rate_limited"
+              : code === 404 || code === 410
+                ? "caption_not_found"
+                : code >= 500
+                  ? "caption_provider_error"
+                  : "caption_http_error",
+      };
+      // Quota and auth problems should not spend additional calls. Only
+      // transient network/provider errors are retried once.
+      if (code < 500) return failure;
+    } catch (e) {
+      failure = {
+        ok: false,
+        attempts,
+        reason:
+          e instanceof Error &&
+          (e.name === "TimeoutError" || e.name === "AbortError")
+            ? "caption_timeout"
+            : "caption_network_error",
+      };
+    }
+    if (attempts === 1) await ops.pause(500);
+  }
+  return failure;
 }
 export async function fetchTranscript(
   videoId: string,
   key: string,
 ): Promise<string | null> {
-  if (!key || !/^\w[\w-]{10}$|^-[\w-]{10}$/.test(videoId)) return null;
-  const host =
-    "youtube-captions-transcript-subtitles-video-combiner.p.rapidapi.com";
-  try {
-    const response = await fetch(
-      `https://${host}/download-webvtt/${videoId}?language=en&response_mode=default`,
-      {
-        headers: { "x-rapidapi-host": host, "x-rapidapi-key": key },
-        cache: "no-store",
-        signal: AbortSignal.timeout(20_000),
-      },
-    );
-    return response.ok ? parseWebVTT(await response.text()) : null;
-  } catch {
-    return null;
-  }
+  const result = await fetchTranscriptDetailed(videoId, key);
+  return result.ok ? result.transcript : null;
 }
