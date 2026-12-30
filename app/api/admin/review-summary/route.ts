@@ -1,11 +1,11 @@
 import { NextResponse } from 'next/server';
-import { supabase } from '@/lib/supabase';
+import { adminSupabase } from "@/lib/supabase-admin";
 
 export const dynamic = 'force-dynamic';
 
 // Exact counts, not a row-limited client-side count.
 export async function GET() {
-  const count = () => supabase.from('reviews').select('id', { count: 'exact', head: true });
+  const count = () => adminSupabase().from('reviews').select('id', { count: 'exact', head: true });
   const results = await Promise.all([
     count().in('quality_status', ['pending', 'legacy']).is('recommend', null).eq('is_manual_override', false),
     count().eq('quality_status', 'needs_review'),

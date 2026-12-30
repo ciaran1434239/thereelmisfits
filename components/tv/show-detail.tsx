@@ -1,3 +1,4 @@
+import { PUBLIC_REVIEW_COLUMNS } from "@/lib/data/public-review-columns";
 import { notFound } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import { Art } from "@/components/movie/explore";
@@ -67,7 +68,7 @@ export async function ShowDetail({
       .maybeSingle(),
     supabase
       .from("reviews")
-      .select("*,creators(name,handle,avatar_url)")
+      .select(`${PUBLIC_REVIEW_COLUMNS},creators(name,handle,avatar_url)`)
       .eq("show_id", showId)
       .in("quality_status", ["legacy", "verified"])
       .order("posted_at", { ascending: false }),

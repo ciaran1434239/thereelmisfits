@@ -1,0 +1,135 @@
+// Experimental, preview only. This module has no database access or writes.
+import { extractScopedReview, verifyScopedReview } from "./model.ts";
+import {
+  exactScopeIssue,
+  adjudicateScoped,
+  type ScopedProposal,
+  type ScopedVerification,
+} from "./scoped-policy.ts";
+import { resolveTarget, type CatalogMatch } from "./resolve.ts";
+import {
+  candidateMultiReview,
+  containsExactWords,
+  targetIssue,
+  MAX_TRANSCRIPT_CHARS,
+  DEFAULT_MODEL,
+  thumbnailForVideo,
+  type Source,
+} from "./policy.ts";
+import { focusedCommentary } from "./candidate-pilot.ts";
+import type { StoredReview } from "./evaluate.ts";
+
+export const SCOPED_ENGINE = "review-engine-v7-scope-preview";
+export const SCOPED_MODEL = "gpt-6-luna";
+type ScopedStored = StoredReview & { episode?: number | null };
+type Result = ReturnType<typeof adjudicateScoped>;
+export type ScopedPreview = {
+  kind: "verified" | "held" | "error" | "missing";
+  reason: string;
+  target: CatalogMatch | null;
+  result?: Extract<Result, { status: "verified" }>;
+  inspection: {
+    model: string;
+    identity: Pick<
+      ScopedProposal["identity"],
+      "title" | "medium" | "scope" | "season" | "episode" | "year"
+    > | null;
+    verdict: ScopedProposal["verdict"] | null;
+    scopeEvidence: string | null;
+    verdictEvidence: string | null;
+    verification: ScopedVerification | null;
+    scopeChanged: boolean;
+  };
+};
+const defaultOps = {
+  extract: extractScopedReview,
+  resolve: (
+    p: ScopedProposal,
+    source: Source,
+    transcript: string,
+    key: string,
+  ) => resolveTarget(p.identity, source, key, transcript, true, true),
+  verify: verifyScopedReview,
+};
+export async function inspectScopedCandidate(
+  source: Source,
+  transcript: string,
+  stored: ScopedStored,
+  keys: { ai: string; tmdb: string },
+  model = SCOPED_MODEL,
+  ops = defaultOps,
+): Promise<ScopedPreview> {
+  const inspection: ScopedPreview["inspection"] = {
+    model,
+    identity: null,
+    verdict: null,
+    scopeEvidence: null,
+    verdictEvidence: null,
+    verification: null,
+    scopeChanged: false,
+  };
+  const stop = (
+    kind: ScopedPreview["kind"],
+    reason: string,
+    target: CatalogMatch | null = null,
+  ): ScopedPreview => ({ kind, reason, target, inspection });
+  if (!Number.isSafeInteger(stored.id) || stored.id <= 0 || !stored.channelId)
+    return stop("held", "stored_target_or_creator_invalid");
+  if (source.channelId !== stored.channelId)
+    return stop("held", "wrong_creator");
+  if (!thumbnailForVideo(source.videoId, source.thumbnailUrl))
+    return stop("missing", "thumbnail_unavailable");
+  if (!transcript.trim() || transcript.length > MAX_TRANSCRIPT_CHARS)
+    return stop("missing", "transcript_missing_unusable_or_too_long");
+  if (focusedCommentary(source.title) || candidateMultiReview(source))
+    return stop("held", "multi_review_or_commentary");
+  const p = await ops.extract(source, transcript, keys.ai, model);
+  if (!p) return stop("error", "extraction_unavailable");
+  const i = p.identity;
+  inspection.identity = {
+    title: i.title,
+    medium: i.medium,
+    scope: i.scope,
+    season: i.season,
+    episode: i.episode,
+    year: i.year,
+  };
+  inspection.verdict = p.verdict;
+  const scopeEvidence = i.scopeEvidence;
+  inspection.scopeEvidence =
+    scopeEvidence &&
+    scopeEvidence.length <= 240 &&
+    [source.title, source.description, transcript].some((s) =>
+      containsExactWords(s, scopeEvidence),
+    )
+      ? scopeEvidence
+      : null;
+  inspection.verdictEvidence =
+    p.verdictEvidence &&
+    p.verdictEvidence.length <= 240 &&
+    containsExactWords(transcript, p.verdictEvidence)
+      ? p.verdictEvidence
+      : null;
+  const issue = exactScopeIssue(i, source, transcript);
+  if (issue) return stop("held", issue);
+  if (p.verdict === "unclear" || p.basis === "none")
+    return stop("held", "no_clear_verdict");
+  const target = await ops.resolve(p, source, transcript, keys.tmdb);
+  if (!target) return stop("held", "catalogue_match_unconfirmed");
+  const targetProblem = targetIssue(i, source, target, transcript, true, true);
+  if (targetProblem) return stop("held", targetProblem, target);
+  // A different production is a mismatch to investigate, never auto-reassigned.
+  if (stored.id !== target.id || stored.medium !== target.medium)
+    return stop("held", "stored_target_mismatch", target);
+  // Same TV show, exact scope can differ from historical row. This is a
+  // proposed repair visible to the user, never a stored vote or change.
+  inspection.scopeChanged =
+    stored.season !== target.season ||
+    (stored.episode ?? null) !== (target.episode ?? null);
+  const v = await ops.verify(source, transcript, target, p, keys.ai, model);
+  if (!v) return stop("error", "verification_unavailable", target);
+  inspection.verification = v;
+  const result = adjudicateScoped(p, v, transcript, source.channelId);
+  if (result.status !== "verified") return stop("held", result.reason, target);
+  return { ...stop("verified", "verified", target), result };
+}

@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { supabase } from '@/lib/supabase';
+import { adminSupabase } from "@/lib/supabase-admin";
 
 const BAD_TITLE_PATTERNS = [
   /trailer/i,
@@ -30,8 +30,7 @@ const BAD_TITLE_PATTERNS = [
 ];
 
 export async function POST() {
-  const { data: reviews, error } = await supabase
-    .from('reviews')
+  const { data: reviews, error } = await adminSupabase().from('reviews')
     .select('id, title');
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
@@ -45,7 +44,7 @@ export async function POST() {
   }
 
   const ids = toDelete.map(r => r.id);
-  const { error: delError } = await supabase.from('reviews').delete().in('id', ids);
+  const { error: delError } = await adminSupabase().from('reviews').delete().in('id', ids);
 
   if (delError) return NextResponse.json({ error: delError.message }, { status: 500 });
 

@@ -1,4 +1,5 @@
 'use client';
+import { ScopePreviewButton } from './scope-preview';
 import { useEffect, useState } from 'react';
 import { tvScopeHint } from '@/lib/reviews/tv-scope-hint';
 import { ArrowLeft, ArrowRight, ArrowUpRight, Search } from 'lucide-react';
@@ -123,6 +124,7 @@ function ReviewRow({review:r,expanded,toggle,refresh}:{review:Review;expanded:bo
         <button className="rd-button quiet" disabled={!!busy||!r.snippet} onClick={clearQuote}>Remove bad quote</button>
         <button className="rd-button quiet" disabled={!!busy||status==='needs_review'} onClick={()=>changeVerdict(null)}>Withhold</button>
       </div>
+      {process.env.NODE_ENV==='development'&&!r.is_manual_override&&<ScopePreviewButton id={r.id}/>}
       {audit && <div className="rd-outcome">{audit.reports?.length?audit.reports.map((report,i)=><AuditReport key={i} report={report} showOpen={false}/>):<p>No eligible automatic review found.</p>}</div>}
       <details className="rd-corrections"><summary>Correct match or confirm a verdict manually</summary>
         <p>Only publish after watching the original. Confirm a single exact scope; videos covering multiple episodes or productions should stay withheld.</p>

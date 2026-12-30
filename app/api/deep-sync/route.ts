@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { supabase } from "@/lib/supabase";
+import { adminSupabase } from "@/lib/supabase-admin";
 import { classifyMetadata } from "@/lib/reviews/model";
 import { fetchVideoSource } from "@/lib/reviews/source";
 import { resolveTarget } from "@/lib/reviews/resolve";
@@ -80,7 +80,7 @@ export async function GET(req: NextRequest) {
   );
   const hours = Math.max(0, Number(url.searchParams.get("since") ?? 0) || 0);
   const cutoff = hours ? Date.now() - hours * 3600000 : 0;
-  const { data: all, error } = await supabase.from("creators").select("*");
+  const { data: all, error } = await adminSupabase().from("creators").select("*");
   if (error)
     return NextResponse.json(
       { success: false, error: "Could not read review channels" },
@@ -128,8 +128,7 @@ export async function GET(req: NextRequest) {
         timedOut = true;
         break outer;
       }
-      const prior = await supabase
-        .from("reviews")
+      const prior = await adminSupabase().from("reviews")
         .select("id")
         .eq("youtube_video_id", id)
         .limit(1);

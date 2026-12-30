@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { supabase } from '@/lib/supabase';
+import { adminSupabase } from "@/lib/supabase-admin";
 
 // GET /api/admin/search-content?q=term&type=movie|show
 export async function GET(req: NextRequest) {
@@ -12,8 +12,7 @@ export async function GET(req: NextRequest) {
   }
 
   if (type === 'movie') {
-    const { data, error } = await supabase
-      .from('movies')
+    const { data, error } = await adminSupabase().from('movies')
       .select('id, title, release_date')
       .ilike('title', `%${q}%`)
       .order('title')
@@ -24,8 +23,7 @@ export async function GET(req: NextRequest) {
   }
 
   if (type === 'show') {
-    const { data, error } = await supabase
-      .from('shows')
+    const { data, error } = await adminSupabase().from('shows')
       .select('id, title, first_air_date')
       .ilike('title', `%${q}%`)
       .order('title')

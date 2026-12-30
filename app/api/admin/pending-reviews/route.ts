@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { supabase } from '@/lib/supabase';
+import { adminSupabase } from "@/lib/supabase-admin";
 
 export const dynamic = 'force-dynamic';
 
@@ -7,8 +7,7 @@ export async function GET(req: NextRequest) {
   const url = new URL(req.url);
   const limit = parseInt(url.searchParams.get('limit') ?? '50');
 
-  const { data, error } = await supabase
-    .from('reviews')
+  const { data, error } = await adminSupabase().from('reviews')
     .select(`
       id,
       title,

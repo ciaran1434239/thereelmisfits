@@ -1,12 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { supabase } from '@/lib/supabase';
+import { adminSupabase } from "@/lib/supabase-admin";
 
 export const dynamic = 'force-dynamic';
 
 // GET — list all charts with their entries
 export async function GET() {
-  const { data, error } = await supabase
-    .from('charts')
+  const { data, error } = await adminSupabase().from('charts')
     .select('*, chart_entries(*)')
     .order('created_at', { ascending: false });
 
@@ -33,10 +32,10 @@ export async function POST(req: NextRequest) {
     if (!title) return NextResponse.json({ success: false, error: 'Title required' }, { status: 400 });
 
     if (is_featured) {
-      await supabase.from('charts').update({ is_featured: false }).eq('is_featured', true);
+      await adminSupabase().from('charts').update({ is_featured: false }).eq('is_featured', true);
     }
 
-    const { data, error } = await supabase.from('charts').insert({
+    const { data, error } = await adminSupabase().from('charts').insert({
       title,
       subtitle:       subtitle || null,
       image_url:      image_url || null,
@@ -57,10 +56,10 @@ export async function POST(req: NextRequest) {
     if (!id || !title) return NextResponse.json({ success: false, error: 'id and title required' }, { status: 400 });
 
     if (is_featured) {
-      await supabase.from('charts').update({ is_featured: false }).neq('id', id).eq('is_featured', true);
+      await adminSupabase().from('charts').update({ is_featured: false }).neq('id', id).eq('is_featured', true);
     }
 
-    const { error } = await supabase.from('charts').update({
+    const { error } = await adminSupabase().from('charts').update({
       title,
       subtitle:      subtitle || null,
       image_url:     image_url || null,
@@ -75,7 +74,7 @@ export async function POST(req: NextRequest) {
 
   // ── publish_chart ────────────────────────────────────────────────
   if (body.action === 'publish_chart') {
-    const { error } = await supabase.from('charts').update({
+    const { error } = await adminSupabase().from('charts').update({
       status:       'published',
       published_at: new Date().toISOString(),
       updated_at:   new Date().toISOString(),
@@ -86,7 +85,7 @@ export async function POST(req: NextRequest) {
 
   // ── unpublish_chart ──────────────────────────────────────────────
   if (body.action === 'unpublish_chart') {
-    const { error } = await supabase.from('charts').update({
+    const { error } = await adminSupabase().from('charts').update({
       status:     'draft',
       updated_at: new Date().toISOString(),
     }).eq('id', body.id);
@@ -110,7 +109,7 @@ export async function POST(req: NextRequest) {
     };
     if (!chart_id) return NextResponse.json({ success: false, error: 'chart_id required' }, { status: 400 });
 
-    await supabase.from('chart_entries').delete().eq('chart_id', chart_id);
+    await adminSupabase().from('chart_entries').delete().eq('chart_id', chart_id);
 
     const toInsert = entries
       .filter(e => e.movieTitle?.trim())
@@ -128,7 +127,7 @@ export async function POST(req: NextRequest) {
       }));
 
     if (toInsert.length) {
-      const { error } = await supabase.from('chart_entries').insert(toInsert);
+      const { error } = await adminSupabase().from('chart_entries').insert(toInsert);
       if (error) return NextResponse.json({ success: false, error: error.message }, { status: 500 });
     }
 
@@ -140,7 +139,7 @@ export async function POST(req: NextRequest) {
     const { chart_id, title, year, poster_url, quote, rank, movie_id } = body;
     if (!chart_id || !title) return NextResponse.json({ success: false, error: 'chart_id and title required' }, { status: 400 });
 
-    const { error } = await supabase.from('chart_entries').insert({
+    const { error } = await adminSupabase().from('chart_entries').insert({
       chart_id,
       title,
       year:      year || null,
@@ -155,15 +154,15 @@ export async function POST(req: NextRequest) {
 
   // ── delete_chart ─────────────────────────────────────────────────
   if (body.action === 'delete_chart') {
-    await supabase.from('chart_entries').delete().eq('chart_id', body.id);
-    const { error } = await supabase.from('charts').delete().eq('id', body.id);
+    await adminSupabase().from('chart_entries').delete().eq('chart_id', body.id);
+    const { error } = await adminSupabase().from('charts').delete().eq('id', body.id);
     if (error) return NextResponse.json({ success: false, error: error.message }, { status: 500 });
     return NextResponse.json({ success: true });
   }
 
   // ── delete_entry ─────────────────────────────────────────────────
   if (body.action === 'delete_entry') {
-    const { error } = await supabase.from('chart_entries').delete().eq('id', body.id);
+    const { error } = await adminSupabase().from('chart_entries').delete().eq('id', body.id);
     if (error) return NextResponse.json({ success: false, error: error.message }, { status: 500 });
     return NextResponse.json({ success: true });
   }
@@ -171,9 +170,9 @@ export async function POST(req: NextRequest) {
   // ── toggle_featured ──────────────────────────────────────────────
   if (body.action === 'toggle_featured') {
     if (body.is_featured) {
-      await supabase.from('charts').update({ is_featured: false }).eq('is_featured', true);
+      await adminSupabase().from('charts').update({ is_featured: false }).eq('is_featured', true);
     }
-    const { error } = await supabase.from('charts').update({ is_featured: body.is_featured }).eq('id', body.id);
+    const { error } = await adminSupabase().from('charts').update({ is_featured: body.is_featured }).eq('id', body.id);
     if (error) return NextResponse.json({ success: false, error: error.message }, { status: 500 });
     return NextResponse.json({ success: true });
   }

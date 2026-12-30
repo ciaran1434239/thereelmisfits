@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { supabase } from "@/lib/supabase";
+import { adminSupabase } from "@/lib/supabase-admin";
 import { evaluateReview } from "@/lib/reviews/evaluate";
 import {
   inspectCandidate,
@@ -60,8 +60,7 @@ export async function GET(req: NextRequest) {
     15,
     Math.max(1, Number(params.get("limit") ?? 10) || 10),
   );
-  let query = supabase
-    .from("reviews")
+  let query = adminSupabase().from("reviews")
     .select(
       "id,youtube_video_id,title,posted_at,score,recommend,snippet,quality_status,movie_id,show_id,game_id,season_number,creator_id,creators(youtube_channel_id)",
     )
@@ -143,8 +142,7 @@ export async function GET(req: NextRequest) {
           : {},
       );
       if (!audit) {
-        let update = supabase
-          .from("reviews")
+        let update = adminSupabase().from("reviews")
           .update(
             qualityFields(
               "needs_review",
@@ -245,8 +243,7 @@ export async function GET(req: NextRequest) {
     }
     // Compare the stored identity AND original pending state again on write.
     // A concurrent human override or reclassification must win.
-    let write = supabase
-      .from("reviews")
+    let write = adminSupabase().from("reviews")
       .update({
         score: result.score,
         recommend: result.recommend,

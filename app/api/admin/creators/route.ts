@@ -1,9 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { supabase } from '@/lib/supabase';
+import { adminSupabase } from "@/lib/supabase-admin";
 
 export async function GET() {
-  const { data, error } = await supabase
-    .from('creators')
+  const { data, error } = await adminSupabase().from('creators')
     .select('id, name, handle, avatar_url, youtube_channel_id, content_types')
     .order('name');
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
@@ -32,7 +31,7 @@ export async function POST(req: NextRequest) {
 
   if (!channel) return NextResponse.json({ error: `Channel not found for: ${handle}` }, { status: 404 });
 
-  const { error } = await supabase.from('creators').upsert({
+  const { error } = await adminSupabase().from('creators').upsert({
     youtube_channel_id: channel.id,
     name: channel.snippet.title,
     handle: cleanHandle.toLowerCase(),
@@ -49,8 +48,8 @@ export async function DELETE(req: NextRequest) {
   if (!id) return NextResponse.json({ error: 'id required' }, { status: 400 });
 
   // Also delete their reviews to avoid orphaned data
-  await supabase.from('reviews').delete().eq('creator_id', id);
-  const { error } = await supabase.from('creators').delete().eq('id', id);
+  await adminSupabase().from('reviews').delete().eq('creator_id', id);
+  const { error } = await adminSupabase().from('creators').delete().eq('id', id);
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   return NextResponse.json({ success: true });
 }

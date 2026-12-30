@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { supabase } from '@/lib/supabase';
+import { adminSupabase } from "@/lib/supabase-admin";
 
 export const maxDuration = 300;
 export const dynamic = 'force-dynamic';
@@ -29,8 +29,7 @@ export async function GET() {
 
   // ── Movies ────────────────────────────────────────────────────────────────────
 
-  const { data: nullMovies } = await supabase
-    .from('movies')
+  const { data: nullMovies } = await adminSupabase().from('movies')
     .select('id')
     .is('release_date', null);
 
@@ -58,8 +57,7 @@ export async function GET() {
     // Batch the Supabase updates
     for (const { id, result } of movieResults) {
       if (result) {
-        const { error } = await supabase
-          .from('movies')
+        const { error } = await adminSupabase().from('movies')
           .update({ release_date: result })
           .eq('id', id);
         if (error) {
@@ -78,8 +76,7 @@ export async function GET() {
 
   // ── Shows ─────────────────────────────────────────────────────────────────────
 
-  const { data: nullShows } = await supabase
-    .from('shows')
+  const { data: nullShows } = await adminSupabase().from('shows')
     .select('id')
     .is('first_air_date', null);
 
@@ -106,8 +103,7 @@ export async function GET() {
 
     for (const { id, result } of showResults) {
       if (result) {
-        const { error } = await supabase
-          .from('shows')
+        const { error } = await adminSupabase().from('shows')
           .update({ first_air_date: result })
           .eq('id', id);
         if (error) {

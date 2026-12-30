@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { supabase } from '@/lib/supabase';
+import { adminSupabase } from "@/lib/supabase-admin";
 
 type VideoType = 'deep_dive' | 'rant' | 'rave' | 'skip';
 type DeepDiveCategory = 'director' | 'actor' | 'making_of' | 'screenplay' | 'cinematography' | null;
@@ -77,7 +77,7 @@ export async function GET() {
 
     if (!YT_KEY || !GROQ_KEY) throw new Error('Missing API keys');
 
-    const { data: allCreators } = await supabase.from('creators').select('*');
+    const { data: allCreators } = await adminSupabase().from('creators').select('*');
     const creators = (allCreators || []).filter(c =>
       c.content_types?.includes('deep_dive') || c.content_types?.includes('rant')
     );
@@ -115,8 +115,7 @@ export async function GET() {
           `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`;
         const publishedAt = item.snippet.publishedAt;
 
-        const { data: existing } = await supabase
-          .from('videos')
+        const { data: existing } = await adminSupabase().from('videos')
           .select('id')
           .eq('youtube_video_id', videoId)
           .single();
@@ -129,7 +128,7 @@ export async function GET() {
           continue;
         }
 
-        const { error } = await supabase.from('videos').insert({
+        const { error } = await adminSupabase().from('videos').insert({
           creator_id: creator.id,
           youtube_video_id: videoId,
           title,

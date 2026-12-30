@@ -1,3 +1,4 @@
+import { PUBLIC_REVIEW_COLUMNS } from "@/lib/data/public-review-columns";
 import { PUBLIC_QUALITY_STATUSES } from '@/lib/data/review-integrity';
 export const dynamic = 'force-dynamic';
 
@@ -19,7 +20,7 @@ export default async function MoviesPage() {
   const [{ data: allReviews }, heroMovieId] = await Promise.all([
     supabase
       .from('reviews')
-      .select('*, movies(*), shows(*), creators(*)').in('quality_status', PUBLIC_QUALITY_STATUSES)
+      .select(`${PUBLIC_REVIEW_COLUMNS}, movies(*), shows(*), creators(*)`).in('quality_status', PUBLIC_QUALITY_STATUSES)
       .order('posted_at', { ascending: false }),
     getFeaturedMovieId(),
   ]);

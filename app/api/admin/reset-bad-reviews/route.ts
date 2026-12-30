@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { supabase } from '@/lib/supabase';
+import { adminSupabase } from "@/lib/supabase-admin";
 
 export const dynamic = 'force-dynamic';
 
@@ -31,8 +31,7 @@ export async function POST(req: Request) {
   const body = await req.json().catch(() => ({}));
   const creatorId = body.creator_id as string | undefined;
 
-  let query = supabase
-    .from('reviews')
+  let query = adminSupabase().from('reviews')
     .select('id, snippet, creator_id')
     .not('snippet', 'is', null)
     .eq('is_manual_override', false);
@@ -51,8 +50,7 @@ export async function POST(req: Request) {
   }
 
   // Remove junk quotation only. Never invalidate the existing verdict from a snippet.
-  const { error: updateError } = await supabase
-    .from('reviews')
+  const { error: updateError } = await adminSupabase().from('reviews')
     .update({ snippet: null })
     .eq('is_manual_override', false)
     .in('id', badIds);

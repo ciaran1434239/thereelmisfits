@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { supabase } from "@/lib/supabase";
+import { adminSupabase } from "@/lib/supabase-admin";
 import { classifyMetadata } from "@/lib/reviews/model";
 import { fetchVideoSource } from "@/lib/reviews/source";
 import { resolveTarget } from "@/lib/reviews/resolve";
@@ -27,8 +27,7 @@ export async function GET(req: NextRequest) {
       { success: false, error: "Invalid YouTube video ID" },
       { status: 400 },
     );
-  const prior = await supabase
-    .from("reviews")
+  const prior = await adminSupabase().from("reviews")
     .select("id")
     .eq("youtube_video_id", videoId)
     .limit(1);
@@ -127,8 +126,7 @@ export async function POST(req: NextRequest) {
       { success: false, error: "Could not verify original video metadata" },
       { status: 422 },
     );
-  const { data: creator, error: creatorError } = await supabase
-    .from("creators")
+  const { data: creator, error: creatorError } = await adminSupabase().from("creators")
     .select("youtube_channel_id")
     .eq("id", creatorId)
     .maybeSingle();
@@ -175,8 +173,7 @@ export async function POST(req: NextRequest) {
       },
       { status: 422 },
     );
-  const prior = await supabase
-    .from("reviews")
+  const prior = await adminSupabase().from("reviews")
     .select("id")
     .eq("youtube_video_id", videoId)
     .limit(1);
@@ -236,9 +233,8 @@ export async function POST(req: NextRequest) {
   };
   const item =
     tmdbType === "movie"
-      ? await supabase.from("movies").upsert({ ...base, release_date: release })
-      : await supabase
-          .from("shows")
+      ? await adminSupabase().from("movies").upsert({ ...base, release_date: release })
+      : await adminSupabase().from("shows")
           .upsert({ ...base, first_air_date: release });
   if (item.error)
     return NextResponse.json(
@@ -246,8 +242,7 @@ export async function POST(req: NextRequest) {
       { status: 500 },
     );
   const season = tmdbType === "tv" ? extractSeason(source.title) : null;
-  let duplicates = supabase
-    .from("reviews")
+  let duplicates = adminSupabase().from("reviews")
     .select("id")
     .eq("creator_id", creatorId);
   duplicates =
@@ -272,8 +267,7 @@ export async function POST(req: NextRequest) {
     tmdbType === "movie"
       ? { movie_id: tmdbId }
       : { show_id: tmdbId, season_number: season };
-  const { error } = await supabase
-    .from("reviews")
+  const { error } = await adminSupabase().from("reviews")
     .insert({
       ...target,
       creator_id: creatorId,

@@ -79,7 +79,7 @@ export function selectFreshSample(rows, excluded) {
 }
 export async function freshSampleFromDatabase(previousSample) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   if (!url || !key)
     throw Error(
       "Configure the site's existing Supabase URL and anon key in .env.local.",

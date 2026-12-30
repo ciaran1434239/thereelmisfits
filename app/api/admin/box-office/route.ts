@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { supabase } from '@/lib/supabase';
+import { adminSupabase } from "@/lib/supabase-admin";
 
 export const dynamic = 'force-dynamic';
 
@@ -18,14 +18,13 @@ export async function GET(req: NextRequest) {
 
   if (week) {
     const [{ data: domestic }, { data: global }] = await Promise.all([
-      supabase.from('box_office').select('*').eq('week_of', week).eq('region', 'domestic').order('rank'),
-      supabase.from('box_office').select('*').eq('week_of', week).eq('region', 'global').order('rank'),
+      adminSupabase().from('box_office').select('*').eq('week_of', week).eq('region', 'domestic').order('rank'),
+      adminSupabase().from('box_office').select('*').eq('week_of', week).eq('region', 'global').order('rank'),
     ]);
     return NextResponse.json({ success: true, domestic: domestic ?? [], global: global ?? [] });
   }
 
-  const { data, error } = await supabase
-    .from('box_office')
+  const { data, error } = await adminSupabase().from('box_office')
     .select('week_of')
     .order('week_of', { ascending: false });
 
@@ -69,9 +68,9 @@ export async function POST(req: NextRequest) {
 
     let data, error;
     if (id) {
-      ({ data, error } = await supabase.from('box_office').update(payload).eq('id', id).select().single());
+      ({ data, error } = await adminSupabase().from('box_office').update(payload).eq('id', id).select().single());
     } else {
-      ({ data, error } = await supabase.from('box_office').insert(payload).select().single());
+      ({ data, error } = await adminSupabase().from('box_office').insert(payload).select().single());
     }
 
     if (error) return NextResponse.json({ success: false, error: error.message }, { status: 500 });
@@ -79,13 +78,13 @@ export async function POST(req: NextRequest) {
   }
 
   if (body.action === 'delete_entry') {
-    const { error } = await supabase.from('box_office').delete().eq('id', body.id);
+    const { error } = await adminSupabase().from('box_office').delete().eq('id', body.id);
     if (error) return NextResponse.json({ success: false, error: error.message }, { status: 500 });
     return NextResponse.json({ success: true });
   }
 
   if (body.action === 'delete_week') {
-    const { error } = await supabase.from('box_office').delete().eq('week_of', body.week_of);
+    const { error } = await adminSupabase().from('box_office').delete().eq('week_of', body.week_of);
     if (error) return NextResponse.json({ success: false, error: error.message }, { status: 500 });
     return NextResponse.json({ success: true });
   }
@@ -120,8 +119,7 @@ export async function POST(req: NextRequest) {
         if (entry.tmdb_id) {
           movie_id = Number(entry.tmdb_id);
         } else {
-          const { data: movies } = await supabase
-            .from('movies')
+          const { data: movies } = await adminSupabase().from('movies')
             .select('id')
             .ilike('title', entry.title)
             .limit(1);
@@ -145,14 +143,13 @@ export async function POST(req: NextRequest) {
     );
 
     // Replace all entries for this week+region atomically
-    const { error: delErr } = await supabase
-      .from('box_office')
+    const { error: delErr } = await adminSupabase().from('box_office')
       .delete()
       .eq('week_of', week_of)
       .eq('region', region);
     if (delErr) return NextResponse.json({ success: false, error: delErr.message }, { status: 500 });
 
-    const { error: insErr } = await supabase.from('box_office').insert(enriched);
+    const { error: insErr } = await adminSupabase().from('box_office').insert(enriched);
     if (insErr) return NextResponse.json({ success: false, error: insErr.message }, { status: 500 });
 
     const matched = enriched.filter(e => e.movie_id !== null).length;

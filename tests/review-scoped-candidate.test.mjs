@@ -1,0 +1,500 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  exactScopeIssue,
+  adjudicateScoped,
+  isScopedProposal,
+  isScopedVerification,
+} from "../lib/reviews/scoped-policy.ts";
+import { inspectScopedCandidate } from "../lib/reviews/scoped-candidate.ts";
+import { chooseTmdbMatch, resolveTarget } from "../lib/reviews/resolve.ts";
+import {
+  identityIssue,
+  DOUBLE_TOASTED_CHANNEL,
+} from "../lib/reviews/policy.ts";
+
+const source = {
+  title: "Example Show Season 2 Episode 3 review",
+  description: "",
+  publishedAt: "2026-12-10",
+  thumbnailUrl: "https://i.ytimg.com/vi/abcdefghijk/hqdefault.jpg",
+  videoId: "abcdefghijk",
+  channelId: "UC_TEST",
+};
+const identity = {
+  status: "review",
+  title: "Example Show",
+  medium: "tv",
+  year: null,
+  season: 2,
+  episode: 3,
+  scope: "episode",
+  evidence: "Example Show",
+  scopeEvidence: "Season 2 Episode 3",
+  thumbnailText: "S2E3",
+};
+const transcript =
+  "I'm reviewing Example Show Season 2 Episode 3. Overall, I have mixed feelings about this episode. Some scenes worked, some did not.";
+const proposal = {
+  identity,
+  verdict: "neutral",
+  basis: "explicit",
+  verdictEvidence: "Overall, I have mixed feelings about this episode.",
+  ratingEvidence: null,
+  quote: null,
+};
+const verifier = {
+  identity: "confirmed",
+  medium: "tv",
+  scope: "episode",
+  season: 2,
+  episode: 3,
+  verdict: "neutral",
+  verdictSupported: true,
+  scopeEvidenceSupported: true,
+  firsthandVerdictSupported: true,
+  channelVerdictSupported: true,
+  quoteSupported: false,
+};
+const target = {
+  id: 123,
+  title: "Example Show",
+  medium: "tv",
+  season: 2,
+  episode: 3,
+  releaseDate: "2026-12-04",
+  poster_path: null,
+  backdrop_path: null,
+};
+const stored = {
+  id: 123,
+  medium: "tv",
+  season: 2,
+  episode: null,
+  channelId: source.channelId,
+};
+const keys = { ai: "test", tmdb: "test" };
+const ops = (p = proposal, v = verifier, t = target) => ({
+  extract: async () => p,
+  resolve: async () => t,
+  verify: async () => v,
+});
+
+test("episode is opt-in; production gate still rejects it", () => {
+  assert.equal(
+    identityIssue(identity, source, transcript, true),
+    "episode_multiple_or_unknown_scope",
+  );
+  assert.equal(exactScopeIssue(identity, source, transcript), null);
+});
+test("no exact scope from an isolated episode number or existing season", () => {
+  const id = { ...identity, scopeEvidence: "Episode 3", thumbnailText: null };
+  assert.equal(
+    exactScopeIssue(
+      id,
+      { ...source, title: "Example Show Episode 3 review" },
+      transcript,
+    ),
+    "exact_episode_not_established",
+  );
+  assert.equal(
+    exactScopeIssue({ ...id, season: null }, source, transcript),
+    "season_unknown",
+  );
+  assert.equal(
+    exactScopeIssue(
+      { ...id, scopeEvidence: "Season 2 Episode 4" },
+      source,
+      transcript,
+    ),
+    "scope_evidence_missing",
+  );
+});
+test("ranges and conflicting thumbnail or title never become a single episode", () => {
+  for (const title of [
+    "Example Show Season 2 Episodes 3 and 4 review",
+    "Example Show S2E3-E4 review",
+    "Example Show S2E3 & E4 review",
+    "Example Show Season 2 Episode 3-4 review",
+    "Example Show first two episodes review",
+  ]) {
+    assert.equal(
+      exactScopeIssue(identity, { ...source, title }, transcript),
+      "multiple_episodes_or_seasons",
+      title,
+    );
+  }
+  assert.equal(
+    exactScopeIssue({ ...identity, thumbnailText: "S2E4" }, source, transcript),
+    "conflicting_episode_scope",
+  );
+  assert.notEqual(
+    exactScopeIssue(
+      { ...identity, thumbnailText: "Season 3" },
+      source,
+      transcript,
+    ),
+    null,
+  );
+});
+test("season and series require distinct scope evidence and reject partial screeners", () => {
+  const si = {
+    ...identity,
+    scope: "season",
+    episode: null,
+    scopeEvidence: "Season 2",
+    thumbnailText: null,
+  };
+  const ss = { ...source, title: "Example Show Season 2 review" };
+  assert.equal(
+    exactScopeIssue(si, ss, "I reviewed the entire Season 2."),
+    null,
+  );
+  assert.notEqual(
+    exactScopeIssue(
+      si,
+      ss,
+      "I watched only the first three episodes of season 2.",
+    ),
+    null,
+  );
+  const whole = {
+    ...si,
+    season: null,
+    scope: "whole",
+    scopeEvidence: "entire series",
+  };
+  assert.equal(
+    exactScopeIssue(
+      whole,
+      { ...source, title: "Example Show entire series review" },
+      "I watched the entire series.",
+    ),
+    null,
+  );
+  assert.notEqual(
+    exactScopeIssue(
+      { ...whole, scopeEvidence: "Example Show" },
+      { ...source, title: "Example Show review" },
+      "I watched Example Show.",
+    ),
+    null,
+  );
+});
+test("neutral requires positive evidence of mixed conclusion, not uncertainty or absent rating", () => {
+  assert.equal(
+    adjudicateScoped(proposal, verifier, transcript, source.channelId)
+      .isNeutral,
+    true,
+  );
+  assert.equal(
+    adjudicateScoped(
+      { ...proposal, verdict: "unclear" },
+      { ...verifier, verdict: "unclear" },
+      transcript,
+      source.channelId,
+    ).reason,
+    "no_clear_verdict",
+  );
+  assert.equal(
+    adjudicateScoped(
+      { ...proposal, verdictEvidence: "Some scenes worked, some did not." },
+      verifier,
+      transcript,
+      source.channelId,
+    ).reason,
+    "neutral_evidence_not_explicit",
+  );
+  assert.equal(
+    adjudicateScoped(
+      proposal,
+      { ...verifier, channelVerdictSupported: false },
+      transcript,
+      source.channelId,
+    ).reason,
+    "channel_verdict_unconfirmed",
+  );
+  assert.equal(
+    adjudicateScoped(
+      proposal,
+      { ...verifier, episode: 4 },
+      transcript,
+      source.channelId,
+    ).reason,
+    "independent_scope_not_confirmed",
+  );
+});
+test("neutral rating must be midpoint or trusted borderline, with literal evidence", () => {
+  for (const [e, ch, expected] of [
+    ["I give this a five out of ten.", source.channelId, true],
+    ["I give this an eight out of ten.", source.channelId, false],
+    ["It's a low matinee.", DOUBLE_TOASTED_CHANNEL, true],
+    ["It's full price.", DOUBLE_TOASTED_CHANNEL, false],
+  ]) {
+    const p = {
+      ...proposal,
+      basis: "rating",
+      verdictEvidence: e,
+      ratingEvidence: e,
+    };
+    assert.equal(
+      adjudicateScoped(p, verifier, transcript + " " + e, ch).status ===
+        "verified",
+      expected,
+      e,
+    );
+  }
+});
+test("explicit recommendation survives missing quote and a contradictory verifier does not", () => {
+  const evidence = "I absolutely recommend this episode.";
+  const p = { ...proposal, verdict: "recommend", verdictEvidence: evidence };
+  const v = { ...verifier, verdict: "recommend" };
+  const result = adjudicateScoped(
+    p,
+    v,
+    transcript + " " + evidence,
+    source.channelId,
+  );
+  assert.equal(result.status, "verified");
+  assert.equal(result.isNeutral, false);
+  assert.equal(result.snippet, null);
+  assert.equal(
+    adjudicateScoped(
+      p,
+      { ...v, verdict: "skip" },
+      transcript + " " + evidence,
+      source.channelId,
+    ).reason,
+    "verifier_disagrees",
+  );
+});
+test("missing and hallucinated evidence, secondhand claims and bad quote do not get through", () => {
+  assert.equal(
+    adjudicateScoped(
+      { ...proposal, verdictEvidence: "I am torn." },
+      verifier,
+      transcript,
+      source.channelId,
+    ).reason,
+    "verdict_evidence_missing",
+  );
+  const e = "From the way you describe it, I have mixed feelings.";
+  assert.equal(
+    adjudicateScoped(
+      { ...proposal, verdictEvidence: e },
+      verifier,
+      transcript + " " + e,
+      source.channelId,
+    ).reason,
+    "firsthand_verdict_unconfirmed",
+  );
+  const r = adjudicateScoped(
+    { ...proposal, quote: "This was a completely different show." },
+    { ...verifier, quoteSupported: true },
+    transcript,
+    source.channelId,
+  );
+  assert.equal(r.isNeutral, true);
+  assert.equal(r.snippet, null);
+});
+test("same show scope correction is a preview; wrong production or creator remains held", async () => {
+  const r = await inspectScopedCandidate(
+    source,
+    transcript,
+    stored,
+    keys,
+    "test",
+    ops(),
+  );
+  assert.equal(r.kind, "verified");
+  assert.equal(r.inspection.scopeChanged, true);
+  assert.equal(r.result.isNeutral, true);
+  const mismatch = await inspectScopedCandidate(
+    source,
+    transcript,
+    { ...stored, id: 456 },
+    keys,
+    "test",
+    ops(),
+  );
+  assert.equal(mismatch.reason, "stored_target_mismatch");
+  assert.equal(mismatch.result, undefined);
+  const creator = await inspectScopedCandidate(
+    source,
+    transcript,
+    { ...stored, channelId: "other" },
+    keys,
+    "test",
+    ops(),
+  );
+  assert.equal(creator.reason, "wrong_creator");
+});
+test("catalogue matcher requires an actual exact episode date and number", () => {
+  const hit = {
+    id: 123,
+    name: "Example Show",
+    first_air_date: "2024-01-01",
+    episode_air_date: "2026-12-04",
+    episode_number: 3,
+  };
+  assert.equal(
+    chooseTmdbMatch(identity, source, [], [hit], transcript, true, true)
+      ?.episode,
+    3,
+  );
+  assert.equal(
+    chooseTmdbMatch(
+      identity,
+      source,
+      [],
+      [{ ...hit, episode_number: 4 }],
+      transcript,
+      true,
+      true,
+    ),
+    null,
+  );
+  assert.equal(
+    chooseTmdbMatch(
+      identity,
+      source,
+      [],
+      [{ ...hit, episode_air_date: "2027-01-30" }],
+      transcript,
+      true,
+      true,
+    ),
+    null,
+  );
+  assert.equal(
+    chooseTmdbMatch(identity, source, [], [hit], transcript, true),
+    null,
+  );
+});
+test("actual resolver fetches exact TMDB episode endpoint and rejects mismatched payload", async () => {
+  const old = globalThis.fetch;
+  try {
+    let wrong = false;
+    const urls = [];
+    globalThis.fetch = async (input) => {
+      const u = new URL(String(input));
+      urls.push(u.pathname);
+      if (u.pathname.endsWith("/search/movie"))
+        return Response.json({ results: [], total_pages: 1 });
+      if (u.pathname.endsWith("/search/tv"))
+        return Response.json({
+          results: [
+            { id: 123, name: "Example Show", first_air_date: "2024-01-01" },
+          ],
+          total_pages: 1,
+        });
+      if (u.pathname.endsWith("/tv/123/season/2/episode/3"))
+        return Response.json({
+          season_number: 2,
+          episode_number: wrong ? 4 : 3,
+          air_date: "2026-12-04",
+        });
+      throw Error("Unexpected request");
+    };
+    assert.equal(
+      (await resolveTarget(identity, source, "test", transcript, true, true))
+        ?.episode,
+      3,
+    );
+    assert.ok(urls.includes("/3/tv/123/season/2/episode/3"));
+    wrong = true;
+    assert.equal(
+      await resolveTarget(identity, source, "test", transcript, true, true),
+      null,
+    );
+  } finally {
+    globalThis.fetch = old;
+  }
+});
+test("runtime rejects malformed scope output; no cast of null to neutral", () => {
+  assert.equal(isScopedProposal(proposal), true);
+  assert.equal(isScopedVerification(verifier), true);
+  assert.equal(
+    isScopedProposal({ ...proposal, identity: { ...identity, episode: "3" } }),
+    false,
+  );
+  assert.equal(isScopedProposal({ ...proposal, verdict: null }), false);
+  assert.equal(
+    isScopedVerification({ ...verifier, scopeEvidenceSupported: null }),
+    false,
+  );
+});
+test("candidate API requests use separate strict schemas for extraction and independent verification", async () => {
+  const { extractScopedReview, verifyScopedReview } =
+    await import("../lib/reviews/model.ts");
+  const old = globalThis.fetch;
+  try {
+    let count = 0;
+    globalThis.fetch = async (url, opts) => {
+      const body = JSON.parse(opts.body);
+      assert.equal(String(url), "https://api.openai.com/v1/responses");
+      assert.equal(body.text.format.strict, true);
+      assert.equal(body.text.format.schema.additionalProperties, false);
+      assert.ok(body.input[0].content.some((p) => p.type === "input_image"));
+      if (count++ === 0) {
+        assert.ok(
+          body.text.format.schema.properties.identity.properties.episode,
+        );
+        return Response.json({
+          status: "completed",
+          output: [
+            {
+              content: [
+                { type: "output_text", text: JSON.stringify(proposal) },
+              ],
+            },
+          ],
+        });
+      }
+      assert.ok(body.text.format.schema.properties.scopeEvidenceSupported);
+      return Response.json({
+        status: "completed",
+        output: [
+          {
+            content: [{ type: "output_text", text: JSON.stringify(verifier) }],
+          },
+        ],
+      });
+    };
+    assert.deepEqual(
+      await extractScopedReview(source, transcript, "fake", "gpt-6-luna"),
+      proposal,
+    );
+    assert.deepEqual(
+      await verifyScopedReview(
+        source,
+        transcript,
+        target,
+        proposal,
+        "fake",
+        "gpt-6-luna",
+      ),
+      verifier,
+    );
+  } finally {
+    globalThis.fetch = old;
+  }
+});
+test("a disagreement between named ratings or a directional midpoint isn't neutral", () => {
+  for (const [e, ch] of [
+    ["Full price versus some ol' bullshit.", DOUBLE_TOASTED_CHANNEL],
+    ["A low matinee and a rental.", DOUBLE_TOASTED_CHANNEL],
+    ["Five out of ten but I recommend it.", source.channelId],
+  ]) {
+    assert.notEqual(
+      adjudicateScoped(
+        { ...proposal, basis: "rating", verdictEvidence: e, ratingEvidence: e },
+        verifier,
+        transcript + " " + e,
+        ch,
+      ).status,
+      "verified",
+      e,
+    );
+  }
+});

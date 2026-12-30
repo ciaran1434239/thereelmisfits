@@ -1,4 +1,4 @@
-import { supabase } from "@/lib/supabase";
+import { adminSupabase } from "@/lib/supabase-admin";
 import { qualityFields } from "./quality.ts";
 import type { Source } from "./policy.ts";
 import type { CatalogMatch } from "./resolve.ts";
@@ -8,8 +8,7 @@ export async function storePending(
   target: CatalogMatch,
   creatorId: string,
 ) {
-  let existing = supabase
-    .from("reviews")
+  let existing = adminSupabase().from("reviews")
     .select("id")
     .eq("creator_id", creatorId);
   if (target.medium === "movie") existing = existing.eq("movie_id", target.id);
@@ -34,8 +33,7 @@ export async function storePending(
   const common = { id: target.id, title: target.title, slug };
   const item =
     target.medium === "movie"
-      ? await supabase
-          .from("movies")
+      ? await adminSupabase().from("movies")
           .upsert({
             ...common,
             backdrop_path: target.backdrop_path,
@@ -43,16 +41,14 @@ export async function storePending(
             release_date: target.releaseDate,
           })
       : target.medium === "tv"
-        ? await supabase
-            .from("shows")
+        ? await adminSupabase().from("shows")
             .upsert({
               ...common,
               backdrop_path: target.backdrop_path,
               poster_path: target.poster_path,
               first_air_date: target.showFirstAirDate ?? target.releaseDate,
             })
-        : await supabase
-            .from("games")
+        : await adminSupabase().from("games")
             .upsert({
               ...common,
               cover_image_id: target.cover_image_id ?? null,
@@ -64,8 +60,7 @@ export async function storePending(
       : target.medium === "tv"
         ? { show_id: target.id, season_number: target.season }
         : { game_id: target.id };
-  const result = await supabase
-    .from("reviews")
+  const result = await adminSupabase().from("reviews")
     .insert({
       ...targetFields,
       creator_id: creatorId,

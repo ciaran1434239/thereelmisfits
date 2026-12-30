@@ -68,7 +68,7 @@ async function getWeeklyChart(type: 'movie' | 'tv'): Promise<ChartEntry[]> {
   if (!data?.length) return [];
 
   const map = new Map<number, ChartEntry>();
-  const votes = type === 'tv' ? [...new Set(data.map((r:any)=>r[col]))].flatMap(id=>scopedReviews((data as any[]).filter(r=>r[col]===id),'series').visible.filter(r=>typeof r.recommend==='boolean')) : distinctScored(data as any[], r=>({target:String(r[col]),creator:r.creator_id}));
+  const votes = type === 'tv' ? [...new Set((data as any[]).map(r=>r[col]))].flatMap(id=>scopedReviews((data as any[]).filter(r=>r[col]===id),'series').visible.filter(r=>typeof r.recommend==='boolean')) : distinctScored(data as any[], r=>({target:String(r[col]),creator:r.creator_id}));
   for (const row of votes) {
     const content = Array.isArray(row[table]) ? row[table][0] : row[table];
     if (!content) continue;

@@ -20,6 +20,8 @@ type TmdbHit = {
   release_date?: string;
   first_air_date?: string;
   season_air_date?: string;
+  episode_air_date?: string;
+  episode_number?: number;
   backdrop_path?: string | null;
   poster_path?: string | null;
 };
@@ -81,9 +83,11 @@ function matchHit(
   const releaseDate =
     type === "movie"
       ? hit.release_date
-      : identity.season !== null
-        ? hit.season_air_date
-        : hit.first_air_date;
+      : identity.scope === "episode"
+        ? hit.episode_air_date
+        : identity.season !== null
+          ? hit.season_air_date
+          : hit.first_air_date;
   if (!Number.isInteger(hit.id) || !title || !releaseDate) return null;
   const names = [
     title,
@@ -100,6 +104,9 @@ function matchHit(
     medium: type,
     releaseDate,
     season: type === "tv" ? identity.season : null,
+    ...(type === "tv" && identity.scope === "episode"
+      ? { episode: hit.episode_number }
+      : {}),
     showFirstAirDate: type === "tv" ? hit.first_air_date : undefined,
     backdrop_path: hit.backdrop_path ?? null,
     poster_path: hit.poster_path ?? null,
@@ -114,9 +121,10 @@ export function chooseTmdbMatch(
   shows: TmdbHit[],
   transcript?: string,
   candidate = false,
+  allowExactEpisode = false,
 ): CatalogMatch | null {
   if (
-    identityIssue(identity, source, transcript, candidate) ||
+    identityIssue(identity, source, transcript, candidate, allowExactEpisode) ||
     !identity.title ||
     !identity.medium ||
     identity.medium === "game"
@@ -144,13 +152,25 @@ export function chooseTmdbMatch(
   if (unique.length !== 1) return null;
   const match = unique[0]!;
   // Canonical translated title can differ from title in the source; defer rather than guess.
-  if (targetIssue(identity, source, match, transcript, candidate)) return null;
+  if (
+    targetIssue(
+      identity,
+      source,
+      match,
+      transcript,
+      candidate,
+      allowExactEpisode,
+    )
+  )
+    return null;
   const crossMedium = other
     .map((h) =>
       matchHit(
         h,
         opposite,
-        candidate ? { ...identity, season: null } : identity,
+        candidate
+          ? { ...identity, season: null, episode: null, scope: "whole" }
+          : identity,
         candidate,
       ),
     )
@@ -182,9 +202,10 @@ export async function resolveTarget(
   tmdbKey: string,
   transcript?: string,
   candidate = false,
+  allowExactEpisode = false,
 ): Promise<CatalogMatch | null> {
   if (
-    identityIssue(identity, source, transcript, candidate) ||
+    identityIssue(identity, source, transcript, candidate, allowExactEpisode) ||
     !identity.title ||
     !identity.medium
   )
@@ -246,7 +267,7 @@ export async function resolveTarget(
             language: "en-US",
           });
           const r = await fetch(
-            `https://api.themoviedb.org/3/tv/${s.id}/season/${identity.season}?${q}`,
+            `https://api.themoviedb.org/3/tv/${s.id}/season/${identity.season}${allowExactEpisode && identity.scope === "episode" ? "/episode/" + identity.episode : ""}?${q}`,
             { next: { revalidate: 86400 }, signal: AbortSignal.timeout(10000) },
           );
           if (r.ok) {
@@ -254,8 +275,14 @@ export async function resolveTarget(
             if (
               data.season_number === identity.season &&
               typeof data.air_date === "string"
-            )
-              s.season_air_date = data.air_date;
+            ) {
+              if (allowExactEpisode && identity.scope === "episode") {
+                if (data.episode_number === identity.episode) {
+                  s.episode_air_date = data.air_date;
+                  s.episode_number = data.episode_number;
+                }
+              } else s.season_air_date = data.air_date;
+            }
           }
         } catch {
           /* No verified season date: matchHit rejects. */
@@ -270,5 +297,6 @@ export async function resolveTarget(
     shows,
     transcript,
     candidate,
+    allowExactEpisode,
   );
 }

@@ -18,6 +18,7 @@ import { PUBLIC_QUALITY_STATUSES } from '@/lib/data/review-integrity';
 
 import { unstable_cache } from 'next/cache';
 import { supabase } from '@/lib/supabase';
+import { adminSupabase } from '@/lib/supabase-admin';
 
 // ─── snippet safety ───────────────────────────────────────────────────────────
 
@@ -212,9 +213,9 @@ export async function computePairs(): Promise<BattlePair[]> {
 
   // 9. Stamp `featured_at` on the selected rows so the NEXT rotation skips them.
   //    Awaited so the write completes before the result is cached.
-  await Promise.all(
+  if (process.env.SUPABASE_SERVICE_ROLE_KEY) await Promise.all(
     selected.map(pair =>
-      supabase
+      adminSupabase()
         .from('verdict_matchups')
         .upsert(
           {

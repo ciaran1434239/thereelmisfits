@@ -5,7 +5,7 @@ import { Film, MessageSquare, Users } from 'lucide-react';
 export async function StatsBar() {
   const [{ count: movieCount }, { count: reviewCount }, { count: channelCount }] = await Promise.all([
     supabase.from('movies').select('*', { count: 'exact', head: true }),
-    supabase.from('reviews').select('*', { count: 'exact', head: true }).in('quality_status', PUBLIC_QUALITY_STATUSES),
+    supabase.from('reviews').select('id', { count: 'exact', head: true }).in('quality_status', PUBLIC_QUALITY_STATUSES),
     supabase.from('creators').select('*', { count: 'exact', head: true }),
   ]);
 

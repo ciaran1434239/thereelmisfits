@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { supabase } from '@/lib/supabase';
+import { adminSupabase } from "@/lib/supabase-admin";
 
 export const dynamic = 'force-dynamic';
 
@@ -21,8 +21,7 @@ export async function GET(req: NextRequest) {
   }
 
   // Get the canonical movie title
-  const { data: movie, error: movieErr } = await supabase
-    .from('movies')
+  const { data: movie, error: movieErr } = await adminSupabase().from('movies')
     .select('id, title')
     .eq('id', movieId)
     .single();
@@ -34,8 +33,7 @@ export async function GET(req: NextRequest) {
   const normMovie = movie.title.toLowerCase().replace(/[^a-z0-9]/g, '');
 
   // Find all shows whose normalised title starts with the movie's normalised title
-  const { data: shows } = await supabase
-    .from('shows')
+  const { data: shows } = await adminSupabase().from('shows')
     .select('id, title');
 
   const matchingShows = (shows ?? []).filter(s => {
@@ -52,8 +50,7 @@ export async function GET(req: NextRequest) {
 
   // Get all reviews for those shows
   const showIds = matchingShows.map(s => s.id);
-  const { data: reviews } = await supabase
-    .from('reviews')
+  const { data: reviews } = await adminSupabase().from('reviews')
     .select('id, title, creators(name)')
     .in('show_id', showIds);
 

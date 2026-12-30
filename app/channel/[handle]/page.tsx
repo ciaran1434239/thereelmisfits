@@ -1,3 +1,4 @@
+import { PUBLIC_REVIEW_COLUMNS } from "@/lib/data/public-review-columns";
 import { PUBLIC_QUALITY_STATUSES } from '@/lib/data/review-integrity';
 export const dynamic = 'force-dynamic';
 
@@ -20,7 +21,7 @@ export default async function ChannelPage({ params }: { params: Promise<{ handle
 
   const { data: allReviews } = await supabase
     .from('reviews')
-    .select('*, movies(id, title, backdrop_path), shows(id, title, backdrop_path)').in('quality_status', PUBLIC_QUALITY_STATUSES)
+    .select(`${PUBLIC_REVIEW_COLUMNS}, movies(id, title, backdrop_path), shows(id, title, backdrop_path)`).in('quality_status', PUBLIC_QUALITY_STATUSES)
     .eq('creator_id', creator.id)
     .order('posted_at', { ascending: false });
 
@@ -88,9 +89,11 @@ export default async function ChannelPage({ params }: { params: Promise<{ handle
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
             {reviews!.map((review) => {
               // Support both movies and TV shows
-              const content = review.movies ?? review.shows;
+              const movie = Array.isArray(review.movies) ? review.movies[0] : review.movies;
+              const show = Array.isArray(review.shows) ? review.shows[0] : review.shows;
+              const content = movie ?? show;
               if (!content) return null;
-              const isShow = !review.movies && !!review.shows;
+              const isShow = !movie && !!show;
               const href = isShow ? `/show/${content.id}` + (review.season_number ? "/season/"+review.season_number : "") + (review.episode_number ? "/episode/"+review.episode_number : "") : `/movie/${content.id}`;
 
               return (

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
-import { supabase } from "@/lib/supabase";
+import { adminSupabase } from "@/lib/supabase-admin";
 
 export async function GET() {
   const YT_KEY = process.env.YOUTUBE_API_KEY;
@@ -11,8 +11,7 @@ export async function GET() {
       { status: 503 },
     );
 
-  const { data: creators, error } = await supabase
-    .from("creators")
+  const { data: creators, error } = await adminSupabase().from("creators")
     .select("id, name, youtube_channel_id, avatar_url");
 
   if (error)
@@ -50,8 +49,7 @@ export async function GET() {
   for (const creator of creators) {
     const thumb = results[creator.youtube_channel_id];
     if (thumb && thumb !== creator.avatar_url) {
-      const { error } = await supabase
-        .from("creators")
+      const { error } = await adminSupabase().from("creators")
         .update({ avatar_url: thumb })
         .eq("id", creator.id);
       if (!error) updated++;

@@ -624,8 +624,9 @@ function Channels({creators,onReload,onReview}:{creators:Creator[];onReload:()=>
 }
 
 function ToolsPanel({onReload}:{onReload:()=>void}) {
-  const [panel,setPanel]=useState<'lists'|'boxoffice'|'maintenance'|null>(null);
+  const [panel,setPanel]=useState<'lists'|'boxoffice'|'maintenance'|'security'|null>(null);
   const [busy,setBusy]=useState(false);const [message,setMessage]=useState('');const [error,setError]=useState('');
+  async function security(){setBusy(true);setError('');setMessage('');try{const result=await api('/api/admin/security-status');setMessage(result.message)}catch(e){setError(e instanceof Error?e.message:'Check failed')}finally{setBusy(false)}}
   async function avatars(){setBusy(true);setError('');setMessage('');try{const data=await api('/api/admin/refresh-avatars');setMessage(data.message??'Avatar refresh finished.');onReload()}catch(e){setError(e instanceof Error?e.message:'Refresh failed')}finally{setBusy(false)}}
   return <div className="rd-stack">
     <div className="rd-section-head"><div><h2>Other tools</h2><p>Occasional editorial and maintenance tasks. None are required for daily review imports.</p></div></div>
@@ -634,10 +635,12 @@ function ToolsPanel({onReload}:{onReload:()=>void}) {
         ['lists','Editorial lists','Edit ranked lists and curated film collections.'],
         ['boxoffice','Box office data','Manage manually imported weekend totals. Use only current, sourced figures.'],
         ['maintenance','Channel maintenance','Refresh critic profile pictures only.'],
+        ['security','Database security','Verify the server-only key before locking down public database writes.'],
       ] as const).map(([id,title,copy])=><button key={id} className={'rd-tool '+(panel===id?'active':'')} onClick={()=>setPanel(panel===id?null:id)}><strong>{title}</strong><span>{copy}</span><span className="rd-link">{panel===id?'Close':'Open'} <ArrowUpRight size={14}/></span></button>)}
     </div>
     {panel==='lists'&&<section className="rd-legacy"><ListsTab/></section>}
     {panel==='boxoffice'&&<section className="rd-legacy"><BoxOfficeTab/></section>}
+    {panel==='security'&&<section className="rd-audit"><h3>Database security</h3><p>This checks whether the server-only Supabase credential is ready. It does not change database permissions or show your key.</p><button className="rd-button" disabled={busy} onClick={security}>{busy?'Checking…':'Check server key'}</button>{message&&<p role="status">{message}</p>}{error&&<p className="rd-error" role="alert">{error}</p>}</section>}
     {panel==='maintenance'&&<section className="rd-audit"><h3>Refresh critic pictures</h3><p>Fetches current YouTube avatars. It does not change ratings or quotes.</p><button className="rd-button" onClick={avatars} disabled={busy}>{busy?'Refreshing…':'Refresh avatars'}</button>{message&&<p role="status">{message}</p>}{error&&<p className="rd-error" role="alert">{error}</p>}</section>}
   </div>;
 }

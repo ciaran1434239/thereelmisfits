@@ -1,11 +1,10 @@
 import { NextResponse } from 'next/server';
-import { supabase } from '@/lib/supabase';
+import { adminSupabase } from "@/lib/supabase-admin";
 
 // GET /api/admin/pending-counts
 // Returns a map of creator_id -> count of unscored reviews (recommend IS NULL, not manual override)
 export async function GET() {
-  const { data, error } = await supabase
-    .from('reviews')
+  const { data, error } = await adminSupabase().from('reviews')
     .select('creator_id')
     .is('recommend', null)
     .eq('is_manual_override', false)

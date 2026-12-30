@@ -13,6 +13,7 @@ export type Identity = {
   medium: Medium | null;
   year: number | null;
   season: number | null;
+  episode?: number | null;
   scope: Scope;
   evidence: string | null;
   thumbnailText: string | null;
@@ -39,6 +40,7 @@ export type Target = {
   medium: Medium;
   releaseDate: string;
   season: number | null;
+  episode?: number | null;
 };
 export type Source = {
   title: string;
@@ -143,10 +145,16 @@ export function identityIssue(
   source: Source,
   transcript?: string,
   candidate = false,
+  allowExactEpisode = false,
 ) {
+  const episodeScope =
+    candidate &&
+    allowExactEpisode &&
+    identity.scope === "episode" &&
+    identity.medium === "tv";
   if (identity.status !== "review" || !identity.title || !identity.medium)
     return "not_a_confirmed_review";
-  if (!["whole", "season"].includes(identity.scope))
+  if (!["whole", "season"].includes(identity.scope) && !episodeScope)
     return "episode_multiple_or_unknown_scope";
   if (
     identity.medium !== "tv" &&
@@ -161,10 +169,16 @@ export function identityIssue(
     return "invalid_scope";
   if (
     identity.medium === "tv" &&
-    identity.scope === "season" &&
+    (identity.scope === "season" || episodeScope) &&
     (!Number.isInteger(identity.season) || (identity.season ?? 0) < 1)
   )
     return "season_unknown";
+  if (
+    episodeScope &&
+    (!Number.isInteger(identity.episode) || (identity.episode ?? 0) < 1)
+  )
+    return "episode_unknown";
+  if (!episodeScope && identity.episode != null) return "invalid_scope";
   const text = source.title + "\n" + source.description;
   const evidenceSources = [source.title, source.description, transcript ?? ""];
   // Thumbnail is a conflict signal, never the sole textual proof of an identity.
@@ -207,11 +221,12 @@ export function identityIssue(
     ].map((m) => Number(m[1]));
     if (
       seasons.length &&
-      (identity.scope !== "season" ||
+      ((identity.scope !== "season" && !episodeScope) ||
         seasons.some((n) => n !== identity.season))
     )
       return "wrong_season";
     if (
+      !episodeScope &&
       /\b(?:first\s+(?:\d+|two|three|four|five|six)\s+episodes|episodes?\s+(?:one|two|three|four|five|six)\b|s\d{1,2}\s*e\d{1,3})/i.test(
         source.title + " " + (identity.thumbnailText ?? ""),
       )
@@ -232,6 +247,7 @@ export function identityIssue(
   // podcasts labelled with an episode number only when there is explicit film evidence.
   if (
     identity.medium === "tv" &&
+    !episodeScope &&
     (episodeCue(source.title) ||
       episodeCue(identity.thumbnailText ?? "") ||
       episodeCue(identity.evidence))
@@ -252,8 +268,15 @@ export function targetIssue(
   target: Target,
   transcript?: string,
   candidate = false,
+  allowExactEpisode = false,
 ) {
-  const issue = identityIssue(identity, source, transcript, candidate);
+  const issue = identityIssue(
+    identity,
+    source,
+    transcript,
+    candidate,
+    allowExactEpisode,
+  );
   if (issue) return issue;
   if (
     identity.medium !== target.medium ||
@@ -278,6 +301,11 @@ export function targetIssue(
 
   if (target.medium === "tv" && target.season !== identity.season)
     return "wrong_season";
+  if (
+    allowExactEpisode &&
+    (target.episode ?? null) !== (identity.episode ?? null)
+  )
+    return "wrong_episode";
   const year = yearFromDate(target.releaseDate);
   const release = Date.parse(target.releaseDate);
   const published = Date.parse(source.publishedAt);

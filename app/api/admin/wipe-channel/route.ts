@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { supabase } from '@/lib/supabase';
+import { adminSupabase } from "@/lib/supabase-admin";
 
 // POST /api/admin/wipe-channel — delete all reviews for a single creator
 // Body: { creator_id: string }
@@ -10,13 +10,11 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Missing creator_id' }, { status: 400 });
   }
 
-  const { count: before } = await supabase
-    .from('reviews')
+  const { count: before } = await adminSupabase().from('reviews')
     .select('*', { count: 'exact', head: true })
     .eq('creator_id', creator_id);
 
-  const { error } = await supabase
-    .from('reviews')
+  const { error } = await adminSupabase().from('reviews')
     .delete()
     .eq('creator_id', creator_id);
 

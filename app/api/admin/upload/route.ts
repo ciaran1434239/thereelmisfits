@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { supabase } from '@/lib/supabase';
+import { adminSupabase } from "@/lib/supabase-admin";
 
 export const dynamic = 'force-dynamic';
 
@@ -28,7 +28,7 @@ export async function POST(req: NextRequest) {
 
   const bytes = await file.arrayBuffer();
 
-  const { error } = await supabase.storage
+  const { error } = await adminSupabase().storage
     .from(bucket)
     .upload(filename, bytes, { contentType: file.type, upsert: false });
 
@@ -39,6 +39,6 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const { data: { publicUrl } } = supabase.storage.from(bucket).getPublicUrl(filename);
+  const { data: { publicUrl } } = adminSupabase().storage.from(bucket).getPublicUrl(filename);
   return NextResponse.json({ url: publicUrl });
 }

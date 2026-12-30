@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { supabase } from "@/lib/supabase";
+import { adminSupabase } from "@/lib/supabase-admin";
 export async function POST(req: NextRequest) {
   const { id, recommend, confirmIdentity } = await req.json();
   if (
@@ -14,8 +14,7 @@ export async function POST(req: NextRequest) {
       },
       { status: 400 },
     );
-  const { data: row, error: readError } = await supabase
-    .from("reviews")
+  const { data: row, error: readError } = await adminSupabase().from("reviews")
     .select(
       "id,recommend,quality_status,movie_id,show_id,game_id,season_number,episode_number,is_neutral,score,snippet,quality_audit",
     )
@@ -30,8 +29,7 @@ export async function POST(req: NextRequest) {
   const same = row.recommend === recommend;
   // A manual dismissal isn't permission to publish a withheld review.
   const nextStatus = recommend === null ? "needs_review" : "verified";
-  const { data, error } = await supabase
-    .from("reviews")
+  const { data, error } = await adminSupabase().from("reviews")
     .update({
       ...(recommend === null ? {} : { recommend }),
       is_manual_override: true,

@@ -1,3 +1,4 @@
+import { PUBLIC_REVIEW_COLUMNS } from "@/lib/data/public-review-columns";
 import { MIN_REVIEWS_FOR_VERDICT as MIN_REVIEWS } from '@/lib/utils/consensus-config';
 import { PUBLIC_QUALITY_STATUSES } from '@/lib/data/review-integrity';
 export const dynamic = 'force-dynamic';
@@ -43,7 +44,7 @@ export default async function GamePage({ params }: { params: Promise<{ id: strin
     getGameById(gameId),
     supabase
       .from('reviews')
-      .select('*, creators(id, name, handle, avatar_url)').in('quality_status', PUBLIC_QUALITY_STATUSES)
+      .select(`${PUBLIC_REVIEW_COLUMNS}, creators(id, name, handle, avatar_url)`).in('quality_status', PUBLIC_QUALITY_STATUSES)
       .eq('game_id', gameId)
       .order('posted_at', { ascending: false }),
   ]);
@@ -213,17 +214,18 @@ export default async function GamePage({ params }: { params: Promise<{ id: strin
                 <div className="px-6 py-2">
                   <div className="flex flex-col divide-y divide-[#2A2A2A]">
                     {(reviews ?? []).map(review => {
+                      const critic = Array.isArray(review.creators) ? review.creators[0] : review.creators;
                       const snippet = isUsefulSnippet(review.snippet) ? review.snippet : null;
                       return (
                         <article key={review.id} className="py-5 flex gap-4">
                           <AvatarImg
-                            src={review.creators?.avatar_url}
-                            name={review.creators?.name || 'C'}
+                            src={critic?.avatar_url}
+                            name={critic?.name || 'C'}
                             className="w-11 h-11 mt-0.5"
                           />
                           <div className="flex-1 min-w-0">
                             <div className="flex items-center gap-3 mb-2 flex-wrap">
-                              <span className="text-sm font-black text-white">{review.creators?.name}</span>
+                              <span className="text-sm font-black text-white">{critic?.name}</span>
                               {review.recommend === true && (
                                 <span className="inline-flex items-center gap-1 text-[11px] font-black px-2.5 py-1 rounded-full bg-[#2BA640] text-white">
                                   <ThumbsUp size={11} strokeWidth={2.5} /> Recommends

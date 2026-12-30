@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { supabase } from '@/lib/supabase';
+import { adminSupabase } from "@/lib/supabase-admin";
 
 export const dynamic = 'force-dynamic';
 
@@ -12,8 +12,7 @@ export async function GET(req: NextRequest) {
   const creator = url.searchParams.get('creator_id');
   const id = url.searchParams.get('id');
 
-  let query = supabase
-    .from('reviews')
+  let query = adminSupabase().from('reviews')
     .select(`
       id,
       title,
@@ -69,7 +68,7 @@ export async function PATCH(req: NextRequest) {
 
   // Clear snippet action
   if (action === 'clear_snippet') {
-    const { error } = await supabase.from('reviews').update({ snippet: null }).eq('id', id);
+    const { error } = await adminSupabase().from('reviews').update({ snippet: null }).eq('id', id);
     if (error) {
       return NextResponse.json({ success: false, error: error.message }, { status: 500 });
     }
@@ -88,7 +87,7 @@ export async function PATCH(req: NextRequest) {
   if (show_id && (body.season_number === undefined || (season !== null && (!Number.isInteger(season) || season < 1)))) return NextResponse.json({success:false,error:'Choose a verified TV season or explicitly confirm the whole series'}, {status:400});
   const update = { ...(movie_id ? {movie_id,show_id:null} : {show_id,movie_id:null}), game_id:null, season_number:show_id ? season : null, episode_number:null, is_neutral:false, quality_status:'needs_review', quality_audit:{engine:'manual',checkedAt:new Date().toISOString(),reason:'reassigned_verify_verdict_before_publishing'} };
 
-  const { error } = await supabase.from('reviews').update(update).eq('id', id);
+  const { error } = await adminSupabase().from('reviews').update(update).eq('id', id);
 
   if (error) {
     return NextResponse.json({ success: false, error: error.message }, { status: 500 });
@@ -108,7 +107,7 @@ export async function DELETE(req: NextRequest) {
     if (!body.ids.length) {
       return NextResponse.json({ success: false, error: 'No ids provided' }, { status: 400 });
     }
-    const { error } = await supabase.from('reviews').delete().in('id', body.ids);
+    const { error } = await adminSupabase().from('reviews').delete().in('id', body.ids);
     if (error) {
       return NextResponse.json({ success: false, error: error.message }, { status: 500 });
     }
@@ -121,7 +120,7 @@ export async function DELETE(req: NextRequest) {
     return NextResponse.json({ success: false, error: 'Missing id' }, { status: 400 });
   }
 
-  const { error } = await supabase.from('reviews').delete().eq('id', id);
+  const { error } = await adminSupabase().from('reviews').delete().eq('id', id);
 
   if (error) {
     return NextResponse.json({ success: false, error: error.message }, { status: 500 });
