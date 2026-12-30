@@ -1,3 +1,4 @@
+import { verifiedNeutral } from "@/lib/reviews/scope";
 import { distinctScored, tally } from "@/lib/data/critic-score";
 import { Art, details, Posters } from "@/components/movie/explore";
 import { visitorRegion } from "@/lib/data/home-discovery";
@@ -49,7 +50,7 @@ export default async function Movie({
     supabase
       .from("reviews")
       .select(
-        "id,creator_id,recommend,snippet,posted_at,youtube_video_id,quality_status,creators(name,handle,avatar_url)",
+        "id,creator_id,recommend,snippet,posted_at,youtube_video_id,quality_status,is_neutral,creators(name,handle,avatar_url)",
       )
       .in("quality_status", PUBLIC_QUALITY_STATUSES)
       .eq("movie_id", Number(id))
@@ -66,7 +67,7 @@ export default async function Movie({
     creator: r.critic ? r.creator_id : null,
   }));
   const counted = new Set(votes.map((r) => r.id));
-  const rows = rawRows.filter((r) => counted.has(r.id) || r.recommend === null);
+  const rows = rawRows.filter((r) => counted.has(r.id) || verifiedNeutral(r));
   const yes = votes.filter((r) => r.recommend === true),
     no = votes.filter((r) => r.recommend === false);
   const { total: count, pct } = tally(votes);
@@ -74,6 +75,7 @@ export default async function Movie({
     All: rows,
     Recommends: yes,
     "Skip it": no,
+    Mixed: rows.filter(verifiedNeutral),
   };
   const filter =
     q.filter && Object.hasOwn(choices, q.filter) ? q.filter : "All";
@@ -147,7 +149,7 @@ export default async function Movie({
             }
           >
             {r.recommend === null
-              ? "Unscored"
+              ? "Mixed / neutral"
               : r.recommend
                 ? "Recommends"
                 : "Skip it"}

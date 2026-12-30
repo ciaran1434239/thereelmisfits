@@ -6,7 +6,7 @@ import { Footer } from './footer';
 import { MisfitsMasthead } from '@/components/home/misfits-masthead';
 import type { ReactNode, CSSProperties } from 'react';
 
-const isLight = (path: string) => path === '/' || path.startsWith('/movie/');
+const isLight = (path: string) => path === '/' || path.startsWith('/movie/') || path === '/tv' || path.startsWith('/show/');
 
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname() ?? '/';

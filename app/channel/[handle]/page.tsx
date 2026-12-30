@@ -18,13 +18,15 @@ export default async function ChannelPage({ params }: { params: Promise<{ handle
 
   if (!creator) notFound();
 
-  const { data: reviews } = await supabase
+  const { data: allReviews } = await supabase
     .from('reviews')
     .select('*, movies(id, title, backdrop_path), shows(id, title, backdrop_path)').in('quality_status', PUBLIC_QUALITY_STATUSES)
     .eq('creator_id', creator.id)
     .order('posted_at', { ascending: false });
 
-  const totalReviews = reviews?.length ?? 0;
+  // Unverified TV rows must not accidentally reappear on critic pages.
+  const reviews = (allReviews??[]).filter(r=>r.show_id == null || r.quality_status === 'verified');
+  const totalReviews = reviews.length;
   const scoredReviews = reviews?.filter(r => r.recommend !== null) ?? [];
   const recCount = scoredReviews.filter(r => r.recommend === true).length;
   const recPct = scoredReviews.length === 0 ? 0 : Math.round((recCount / scoredReviews.length) * 100);
@@ -89,7 +91,7 @@ export default async function ChannelPage({ params }: { params: Promise<{ handle
               const content = review.movies ?? review.shows;
               if (!content) return null;
               const isShow = !review.movies && !!review.shows;
-              const href = isShow ? `/show/${content.id}` : `/movie/${content.id}`;
+              const href = isShow ? `/show/${content.id}` + (review.season_number ? "/season/"+review.season_number : "") + (review.episode_number ? "/episode/"+review.episode_number : "") : `/movie/${content.id}`;
 
               return (
                 <div
@@ -126,7 +128,7 @@ export default async function ChannelPage({ params }: { params: Promise<{ handle
                       </h3>
                       {isShow && review.season_number && (
                         <p className="text-[10px] font-bold text-[#777777] uppercase tracking-widest mt-0.5">
-                          Season {review.season_number}
+                          Season {review.season_number}{review.episode_number ? " · Episode "+review.episode_number : ""}
                         </p>
                       )}
                     </div>

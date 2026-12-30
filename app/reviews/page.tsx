@@ -1,3 +1,4 @@
+import { scopedReviews } from "@/lib/reviews/scope";
 import { getCatalogue } from "@/lib/data/film-catalogue";
 import {
   distinctScored,
@@ -71,7 +72,7 @@ export default async function ReviewsPage({ searchParams }: PageProps) {
     supabase
       .from("shows")
       .select(
-        "id, title, backdrop_path, reviews(id, creator_id, season_number, recommend, score, posted_at, quality_status)",
+        "id, title, backdrop_path, reviews(id, creator_id, season_number, episode_number, is_neutral, recommend, score, posted_at, quality_status)",
       )
       .in("reviews.quality_status", PUBLIC_QUALITY_STATUSES)
       .order("title"),
@@ -154,19 +155,15 @@ export default async function ReviewsPage({ searchParams }: PageProps) {
         id: string;
         creator_id: string;
         season_number: number | null;
+        episode_number: number | null;
+        is_neutral: boolean;
         recommend: boolean | null;
         score: number;
         posted_at: string;
         quality_status: string;
       }[];
       // Series scores require verified series-level reviews. Never pool seasons.
-      const votes = distinctScored(
-        reviews.filter(
-          (r) => r.quality_status === "verified" && r.season_number === null,
-        ),
-        (r) => ({ target: String(show.id), creator: r.creator_id }),
-      );
-      const { yes: recCount, no: passCount, pct: recPct } = tally(votes);
+      const { yes: recCount, no: passCount, pct: recPct } = scopedReviews(reviews,"series");
       const latestDate = reviews.reduce(
         (latest, r) => (r.posted_at > latest ? r.posted_at : latest),
         reviews[0]?.posted_at ?? "",

@@ -8,7 +8,7 @@ type Movie = { id: number; title: string; release_date?: string | null; first_ai
 type Review = {
   id:string; title:string; snippet:string|null; score:number|null; recommend:boolean|null; is_manual_override:boolean;
   quality_status:Exclude<Quality,'all'>; quality_audit:{reason?:string;model?:string;checkedAt?:string;verdictEvidence?:string}|null;
-  posted_at:string; youtube_video_id:string; season_number:number|null;
+  posted_at:string; youtube_video_id:string; season_number:number|null; episode_number:number|null; is_neutral:boolean;
   movies:Movie|null; shows:Movie|null; games:Movie|null;
   creators:{id:string;name:string;avatar_url:string|null}|null;
 };
@@ -74,6 +74,16 @@ function ReviewRow({review:r,expanded,toggle,refresh}:{review:Review;expanded:bo
   const [targets,setTargets]=useState<Target[]>([]);
   const [target,setTarget]=useState<Target|null>(null);
   const [season,setSeason]=useState('');
+  const [scope,setScope]=useState(r.episode_number?'episode':r.season_number?'season':'');
+  const [scopeSeason,setScopeSeason]=useState(String(r.season_number??''));
+  const [scopeEpisode,setScopeEpisode]=useState(String(r.episode_number??''));
+  const [evidence,setEvidence]=useState('');
+  function confirmScoped(verdict:string){
+    if(r.shows&&(!scope||(scope!=='series'&&!/^[1-9]\d*$/.test(scopeSeason))||(scope==='episode'&&!/^[1-9]\d*$/.test(scopeEpisode)))){setError('Select the exact series, season or episode reviewed.');return;}
+    if(evidence.trim().length<15){setError('Enter brief evidence from the original video (15 characters minimum).');return;}
+    if(!confirm('Publish this verified scope and verdict? The old quotation will be retained in the audit history, not displayed.'))return;
+    action('scope',async()=>{await api('/api/admin/review-scope',jsonBody({id:r.id,verdict,confirmIdentity:true,evidence,season_number:r.shows&&scope!=='series'?Number(scopeSeason):null,episode_number:r.shows&&scope==='episode'?Number(scopeEpisode):null}));refresh()});
+  }
   const matched=r.movies??r.shows??r.games;
   const year=(matched?.release_date??matched?.first_air_date??'').slice(0,4);
   const medium=r.movies?'Movie':r.shows?'TV series':r.games?'Game':'Unmatched';
@@ -101,8 +111,8 @@ function ReviewRow({review:r,expanded,toggle,refresh}:{review:Review;expanded:bo
   return <article className="rd-review">
     <div className="rd-review-summary">
       <a className="rd-thumb" href={'https://www.youtube.com/watch?v='+encodeURIComponent(r.youtube_video_id)} target="_blank" rel="noreferrer" aria-label="Watch source video"><span>Watch source</span><img loading="lazy" src={'https://i.ytimg.com/vi/'+encodeURIComponent(r.youtube_video_id)+'/mqdefault.jpg'} alt="" onError={e=>{e.currentTarget.style.display="none"}}/></a>
-      <div className="rd-review-main"><div className="rd-review-title">{r.title}</div><div className="rd-muted">{r.creators?.name??'Unknown critic'} · {r.posted_at?new Date(r.posted_at).toLocaleDateString('en-IE'):''}</div><div className="rd-matched"><span>Matched to:</span> {matched?.title??'No title'} {year&&'('+year+')'} · {medium}{r.season_number?' · Season '+r.season_number:''}</div></div>
-      <div className="rd-review-state"><span className={'rd-badge '+statusTone}>{qualityTitles[status]??status}</span>{scopeHint&&<span className="rd-badge warn">{scopeHint}</span>}<span className={r.recommend===true?'rd-positive':r.recommend===false?'rd-negative':'rd-muted'}>{r.recommend!==null?verdictText(r.recommend):'Unscored'}{status==='needs_review'&&r.recommend!==null?' (stored)':''}</span></div>
+      <div className="rd-review-main"><div className="rd-review-title">{r.title}</div><div className="rd-muted">{r.creators?.name??'Unknown critic'} · {r.posted_at?new Date(r.posted_at).toLocaleDateString('en-IE'):''}</div><div className="rd-matched"><span>Matched to:</span> {matched?.title??'No title'} {year&&'('+year+')'} · {medium}{r.season_number?' · Season '+r.season_number:''}{r.episode_number?' · Episode '+r.episode_number:''}</div></div>
+      <div className="rd-review-state"><span className={'rd-badge '+statusTone}>{qualityTitles[status]??status}</span>{scopeHint&&<span className="rd-badge warn">{scopeHint}</span>}<span className={r.recommend===true?'rd-positive':r.recommend===false?'rd-negative':'rd-muted'}>{r.recommend!==null?verdictText(r.recommend):r.is_neutral?'Mixed / neutral':'Unscored'}{status==='needs_review'&&r.recommend!==null?' (stored)':''}</span></div>
       <button className="rd-button quiet" aria-expanded={expanded} onClick={toggle}>{expanded?'Close':'Inspect'}</button>
     </div>
     {expanded && <div className="rd-review-detail">
@@ -115,8 +125,16 @@ function ReviewRow({review:r,expanded,toggle,refresh}:{review:Review;expanded:bo
       </div>
       {audit && <div className="rd-outcome">{audit.reports?.length?audit.reports.map((report,i)=><AuditReport key={i} report={report} showOpen={false}/>):<p>No eligible automatic review found.</p>}</div>}
       <details className="rd-corrections"><summary>Correct match or confirm a verdict manually</summary>
-        <p>Only publish after watching the original. Episode-only videos and videos covering multiple productions should stay withheld.</p>
-        <div className="rd-actions"><button className="rd-button good" disabled={!!busy||!matched} onClick={()=>changeVerdict(true)}>Confirm recommends</button><button className="rd-button bad" disabled={!!busy||!matched} onClick={()=>changeVerdict(false)}>Confirm skips it</button><button className="rd-button" disabled={!!busy} onClick={()=>setEditing(v=>!v)}>{editing?'Cancel match correction':'Correct film / TV match'}</button></div>
+        <p>Only publish after watching the original. Confirm a single exact scope; videos covering multiple episodes or productions should stay withheld.</p>
+        <div className="rd-actions"><button className="rd-button good" disabled={!!busy||!matched||!!r.shows||r.is_neutral} onClick={()=>changeVerdict(true)}>Confirm recommends</button><button className="rd-button bad" disabled={!!busy||!matched||!!r.shows||r.is_neutral} onClick={()=>changeVerdict(false)}>Confirm skips it</button><button className="rd-button" disabled={!!busy} onClick={()=>setEditing(v=>!v)}>{editing?'Cancel match correction':'Correct film / TV match'}</button></div>
+        {process.env.NODE_ENV==='development'&&matched&&<div className="rd-match-panel">
+          <h3>Confirm exact scope and verdict</h3>
+          {r.shows&&<><label>Review covers <select value={scope} onChange={e=>setScope(e.target.value)}><option value="">Select scope</option><option value="series">Whole series</option><option value="season">Full season</option><option value="episode">Single episode</option></select></label>
+          {scope&&scope!=='series'&&<label>Season number <input type="number" min="1" value={scopeSeason} onChange={e=>setScopeSeason(e.target.value)}/></label>}
+          {scope==='episode'&&<label>Episode number <input type="number" min="1" value={scopeEpisode} onChange={e=>setScopeEpisode(e.target.value)}/></label>}</>}
+          <label>Evidence from original video <textarea maxLength={500} value={evidence} onChange={e=>setEvidence(e.target.value)} placeholder="What did the critic actually review and conclude?"/></label>
+          <div className="rd-actions"><button className="rd-button good" disabled={!!busy} onClick={()=>confirmScoped('recommend')}>Recommends</button><button className="rd-button" disabled={!!busy} onClick={()=>confirmScoped('neutral')}>Mixed / neutral</button><button className="rd-button bad" disabled={!!busy} onClick={()=>confirmScoped('skip')}>Skip it</button></div>
+        </div>}
         {editing&&<div className="rd-match-panel">
           <form className="rd-search" onSubmit={searchTargets}><input value={term} onChange={e=>setTerm(e.target.value)} placeholder="Search existing catalogue titles" aria-label="Find correct title"/><button className="rd-button" disabled={!!busy}>Find title</button></form>
           <div className="rd-targets">{targets.map(t=><button key={t.type+t.id} className={'rd-button '+(target?.id===t.id&&target.type===t.type?'chosen':'quiet')} onClick={()=>{setTarget(t);setSeason('')}}>{t.title} ({(t.release_date??'').slice(0,4)||'year unknown'}) · {t.type==='movie'?'Movie':'TV'} · ID {t.id}</button>)}</div>

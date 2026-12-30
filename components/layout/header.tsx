@@ -19,12 +19,11 @@ interface SearchResult {
 // ── Nav structure ─────────────────────────────────────────────────────────────
 
 const HOME_LINKS = [
+  { label: 'TV', href: '/tv' },
   { label: 'The critics', href: '/channels' },
 ] as const;
 
-const EXTRA_LINKS = [
-  { label: 'TV', href: '/reviews?type=tv' },
-] as const;
+
 
 const NAV = [
   {
@@ -199,7 +198,7 @@ export function Header() {
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const router = useRouter();
   const path = usePathname() ?? '/';
-  const home = path === '/' || path.startsWith('/movie/');
+  const home = path === '/' || path.startsWith('/movie/') || path === '/tv' || path.startsWith('/show/');
   const { user, loading, signInWithGoogle, signOut } = useAuth();
 
   useEffect(() => {
@@ -268,8 +267,8 @@ export function Header() {
           {home && <Link href="/" aria-current={path === '/' ? 'page' : undefined} className="whitespace-nowrap aria-[current=page]:border-b-2 border-[#EC252B] py-2 text-sm font-bold text-white">Home</Link>}
           <DesktopNavItem item={NAV[0]} home={home} />
           <DesktopNavItem item={NAV[1]} home={home} />
-          {home && HOME_LINKS.map(item => (
-            <Link key={item.href} href={item.href} className="whitespace-nowrap py-2 text-sm font-bold text-white hover:text-[#ff6464]">{item.label}</Link>
+          {HOME_LINKS.map(item => (
+            <Link key={item.href} href={item.href as any} className="whitespace-nowrap py-2 text-sm font-bold text-white hover:text-[#ff6464]">{item.label}</Link>
           ))}
         </nav>
 
@@ -420,7 +419,7 @@ export function Header() {
           {NAV.map(item => (
             <MobileNavItem key={item.label} item={item} onClose={() => setMobileOpen(false)} />
           ))}
-          {(home ? HOME_LINKS : [...HOME_LINKS, ...EXTRA_LINKS]).map(item => <Link key={item.href} href={item.href} onClick={() => setMobileOpen(false)} className="text-lg font-bold text-white">{item.label}</Link>)}
+          {HOME_LINKS.map(item => <Link key={item.href} href={item.href as any} onClick={() => setMobileOpen(false)} className="text-lg font-bold text-white">{item.label}</Link>)}
 
           <div className="border-t border-white/[0.08] pt-5 mt-1">
             {user ? (

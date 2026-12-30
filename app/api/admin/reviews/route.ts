@@ -26,6 +26,8 @@ export async function GET(req: NextRequest) {
       posted_at,
       youtube_video_id,
       season_number,
+      episode_number,
+      is_neutral,
       movies(id, title, release_date),
       shows(id, title, first_air_date),
       games(id, title),
@@ -84,7 +86,7 @@ export async function PATCH(req: NextRequest) {
   // Keep old score/quote for human review but withhold the record.
   const season = body.season_number ?? null;
   if (show_id && (body.season_number === undefined || (season !== null && (!Number.isInteger(season) || season < 1)))) return NextResponse.json({success:false,error:'Choose a verified TV season or explicitly confirm the whole series'}, {status:400});
-  const update = { ...(movie_id ? {movie_id,show_id:null} : {show_id,movie_id:null}), game_id:null, season_number:show_id ? season : null, quality_status:'needs_review', quality_audit:{engine:'manual',checkedAt:new Date().toISOString(),reason:'reassigned_verify_verdict_before_publishing'} };
+  const update = { ...(movie_id ? {movie_id,show_id:null} : {show_id,movie_id:null}), game_id:null, season_number:show_id ? season : null, episode_number:null, is_neutral:false, quality_status:'needs_review', quality_audit:{engine:'manual',checkedAt:new Date().toISOString(),reason:'reassigned_verify_verdict_before_publishing'} };
 
   const { error } = await supabase.from('reviews').update(update).eq('id', id);
 

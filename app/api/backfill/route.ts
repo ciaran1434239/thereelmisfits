@@ -67,6 +67,8 @@ export async function GET(req: NextRequest) {
     )
     .not("youtube_video_id", "is", null)
     .eq("is_manual_override", false)
+      .is("episode_number", null)
+      .eq("is_neutral", false)
     .order("id", { ascending: true })
     .limit(limit);
   if (!audit)
@@ -153,6 +155,8 @@ export async function GET(req: NextRequest) {
           )
           .eq("id", row.id)
           .eq("is_manual_override", false)
+      .is("episode_number", null)
+      .eq("is_neutral", false)
           .is("recommend", null)
           .in("quality_status", ["legacy", "pending"]);
         if (oldType === "movie") update = update.eq("movie_id", oldId);
@@ -257,6 +261,8 @@ export async function GET(req: NextRequest) {
       })
       .eq("id", row.id)
       .eq("is_manual_override", false)
+      .is("episode_number", null)
+      .eq("is_neutral", false)
       .is("recommend", null)
       .in("quality_status", ["legacy", "pending"]);
     write =

@@ -11,7 +11,7 @@ export default async function ChannelsPage() {
 
   const { data: reviewCounts } = await supabase
     .from('reviews')
-    .select('creator_id').in('quality_status', PUBLIC_QUALITY_STATUSES);
+    .select('creator_id').in('quality_status', PUBLIC_QUALITY_STATUSES).or('show_id.is.null,quality_status.eq.verified');
 
   const countMap = new Map<string, number>();
   for (const r of reviewCounts || []) {

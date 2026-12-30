@@ -1,3 +1,4 @@
+import { scopedReviews } from '@/lib/reviews/scope';
 import { PUBLIC_QUALITY_STATUSES } from '@/lib/data/review-integrity';
 import { MIN_REVIEWS_FOR_VERDICT as MIN_REVIEWS } from '@/lib/utils/consensus-config';
 export const dynamic = 'force-dynamic';
@@ -46,7 +47,7 @@ export default async function AnimePage({ searchParams }: PageProps) {
 
   // ── Pull every reviewed show + movie from DB ────────────────────────────────
   const [{ data: shows }, { data: movies }] = await Promise.all([
-    supabase.from('shows').select('id, title, backdrop_path, reviews(recommend, score, posted_at)').in('reviews.quality_status', PUBLIC_QUALITY_STATUSES).order('title'),
+    supabase.from('shows').select('id, title, backdrop_path, reviews(id, creator_id, recommend, score, posted_at, quality_status, season_number, episode_number, is_neutral)').in('reviews.quality_status', PUBLIC_QUALITY_STATUSES).order('title'),
     supabase.from('movies').select('id, title, backdrop_path, reviews(recommend, score, posted_at)').in('reviews.quality_status', PUBLIC_QUALITY_STATUSES).order('title'),
   ]);
 
@@ -64,13 +65,14 @@ export default async function AnimePage({ searchParams }: PageProps) {
 
       if (!isJpAnime(tmdb)) return null;
 
-      const reviews = show.reviews as { recommend: boolean | null; score: number; posted_at: string }[];
+      const reviews = show.reviews;
 
-      const scored   = reviews.filter(r => r.recommend !== null);
-      const recCount = scored.filter(r => r.recommend === true).length;
-      const passCount = scored.filter(r => r.recommend === false).length;
-      const recPct   = scored.length >= MIN_REVIEWS ? Math.round((recCount / scored.length) * 100) : null;
-      const avgScore = reviews.reduce((s, r) => s + (r.score ?? 0), 0) / reviews.length;
+      const series = scopedReviews(reviews, 'series');
+      const scored = series.visible.filter(r=>typeof r.recommend==='boolean');
+      const recCount = series.yes;
+      const passCount = series.no;
+      const recPct = series.pct;
+      const avgScore = 0;
       const latestDate = reviews.reduce((l, r) => r.posted_at > l ? r.posted_at : l, reviews[0]?.posted_at ?? '');
       const genres: string[] = (tmdb?.genres ?? []).filter((g: any) => g.id !== 16).map((g: any) => g.name);
       const year = tmdb?.first_air_date ? parseInt(tmdb.first_air_date.substring(0, 4)) : 0;

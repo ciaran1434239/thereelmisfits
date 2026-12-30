@@ -17,7 +17,7 @@ export async function POST(req: NextRequest) {
   const { data: row, error: readError } = await supabase
     .from("reviews")
     .select(
-      "id,recommend,quality_status,movie_id,show_id,game_id,season_number,score,snippet,quality_audit",
+      "id,recommend,quality_status,movie_id,show_id,game_id,season_number,episode_number,is_neutral,score,snippet,quality_audit",
     )
     .eq("id", id)
     .maybeSingle();
@@ -26,6 +26,7 @@ export async function POST(req: NextRequest) {
       { success: false, error: "Review not found" },
       { status: 404 },
     );
+  if (recommend !== null && (row.show_id || row.is_neutral)) return NextResponse.json({success:false,error:"Confirm scope and verdict in the local Review Desk."},{status:400});
   const same = row.recommend === recommend;
   // A manual dismissal isn't permission to publish a withheld review.
   const nextStatus = recommend === null ? "needs_review" : "verified";

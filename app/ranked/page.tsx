@@ -1,3 +1,4 @@
+import { scopedReviews } from "@/lib/reviews/scope";
 import { distinctScored, scorePercentage } from "@/lib/data/critic-score";
 import { PUBLIC_QUALITY_STATUSES, displayMovieTitle } from '@/lib/data/review-integrity';
 export const dynamic = 'force-dynamic';
@@ -55,19 +56,19 @@ async function getWeeklyChart(type: 'movie' | 'tv'): Promise<ChartEntry[]> {
 
   let query = supabase
     .from('reviews')
-    .select(`id,creator_id,posted_at,season_number,${col}, recommend, ${table}(id, title, poster_path), creators(name, avatar_url)`)
+    .select(`id,creator_id,posted_at,season_number,episode_number,is_neutral,quality_status,${col}, recommend, ${table}(id, title, poster_path), creators(name, avatar_url)`)
     .in('quality_status', type === 'tv' ? ['verified'] : PUBLIC_QUALITY_STATUSES)
     .not(col, 'is', null)
     .gte('posted_at', monday.toISOString())
     .lte('posted_at', sunday.toISOString())
     .order('posted_at', { ascending: false });
-  if (type === 'tv') query = query.is('season_number', null);
+  if (type === 'tv') query = query.is('season_number', null).is('episode_number', null);
   const { data } = await query;
 
   if (!data?.length) return [];
 
   const map = new Map<number, ChartEntry>();
-  const votes = distinctScored(data as any[], r=>({target:String(r[col]),creator:r.creator_id}));
+  const votes = type === 'tv' ? [...new Set(data.map((r:any)=>r[col]))].flatMap(id=>scopedReviews((data as any[]).filter(r=>r[col]===id),'series').visible.filter(r=>typeof r.recommend==='boolean')) : distinctScored(data as any[], r=>({target:String(r[col]),creator:r.creator_id}));
   for (const row of votes) {
     const content = Array.isArray(row[table]) ? row[table][0] : row[table];
     if (!content) continue;

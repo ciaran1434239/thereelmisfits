@@ -16,7 +16,7 @@ export async function storePending(
   else if (target.medium === "game")
     existing = existing.eq("game_id", target.id);
   else {
-    existing = existing.eq("show_id", target.id);
+    existing = existing.eq("show_id", target.id).is("episode_number", null);
     existing =
       target.season === null
         ? existing.is("season_number", null)

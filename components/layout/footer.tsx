@@ -2,6 +2,7 @@ import Link from 'next/link';
 
 const BROWSE_LINKS = [
   { label: 'Movies',      href: '/reviews?type=movie' },
+  { label: 'TV', href: '/tv' },
   { label: 'Box Office', href: '/box-office' },
   { label: 'The critics',   href: '/channels' },
 ];
