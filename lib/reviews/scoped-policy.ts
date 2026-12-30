@@ -214,8 +214,12 @@ export function adjudicateScoped(
   if (
     v.identity !== "confirmed" ||
     (!v.scopeEvidenceSupported &&
-      !(p.identity.medium === "movie" && p.identity.scope === "whole" &&
-        p.identity.season === null && p.identity.episode === null)) ||
+      !(
+        p.identity.medium === "movie" &&
+        p.identity.scope === "whole" &&
+        p.identity.season === null &&
+        p.identity.episode === null
+      )) ||
     v.medium !== p.identity.medium ||
     v.scope !== p.identity.scope ||
     v.season !== p.identity.season ||

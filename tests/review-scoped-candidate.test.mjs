@@ -521,12 +521,136 @@ test("lower-end matinee wording is never a strong positive price tier", async ()
 });
 
 test("whole-film verification does not require separate TV scope evidence", () => {
-  const p = {...proposal, identity: {...identity, medium: "movie", scope: "whole", season: null, episode: null, scopeEvidence: null}, verdictEvidence: "I have mixed feelings about this movie."};
-  const v = {...verifier, medium: "movie", scope: "whole", season: null, episode: null, scopeEvidenceSupported: false};
+  const p = {
+    ...proposal,
+    identity: {
+      ...identity,
+      medium: "movie",
+      scope: "whole",
+      season: null,
+      episode: null,
+      scopeEvidence: null,
+    },
+    verdictEvidence: "I have mixed feelings about this movie.",
+  };
+  const v = {
+    ...verifier,
+    medium: "movie",
+    scope: "whole",
+    season: null,
+    episode: null,
+    scopeEvidenceSupported: false,
+  };
   const t = p.verdictEvidence;
   assert.equal(adjudicateScoped(p, v, t, source.channelId).status, "verified");
-  for (const change of [{identity:"uncertain"}, {medium:"tv"}, {scope:"episode"}, {season:1}, {episode:1}]) {
-    assert.equal(adjudicateScoped(p, {...v,...change}, t, source.channelId).reason, "independent_scope_not_confirmed");
+  for (const change of [
+    { identity: "uncertain" },
+    { medium: "tv" },
+    { scope: "episode" },
+    { season: 1 },
+    { episode: 1 },
+  ]) {
+    assert.equal(
+      adjudicateScoped(p, { ...v, ...change }, t, source.channelId).reason,
+      "independent_scope_not_confirmed",
+    );
   }
-  assert.equal(adjudicateScoped(proposal, {...verifier, scopeEvidenceSupported:false}, transcript, source.channelId).reason, "independent_scope_not_confirmed");
+  assert.equal(
+    adjudicateScoped(
+      proposal,
+      { ...verifier, scopeEvidenceSupported: false },
+      transcript,
+      source.channelId,
+    ).reason,
+    "independent_scope_not_confirmed",
+  );
+});
+
+test("whole-film scope fix allows supported positive and negative conclusions, not invented evidence or panel attribution", () => {
+  const mid = {
+    ...identity,
+    medium: "movie",
+    scope: "whole",
+    season: null,
+    episode: null,
+    scopeEvidence: null,
+    thumbnailText: null,
+  };
+  for (const [verdict, evidence] of [
+    ["recommend", "I absolutely recommend this film."],
+    ["skip", "I would skip this movie."],
+  ]) {
+    const p = {
+      ...proposal,
+      identity: mid,
+      verdict,
+      verdictEvidence: evidence,
+    };
+    const v = {
+      ...verifier,
+      medium: "movie",
+      scope: "whole",
+      season: null,
+      episode: null,
+      scopeEvidenceSupported: false,
+      verdict,
+    };
+    assert.equal(
+      adjudicateScoped(p, v, evidence, source.channelId).status,
+      "verified",
+    );
+    assert.equal(
+      adjudicateScoped(
+        p,
+        { ...v, channelVerdictSupported: false },
+        evidence,
+        source.channelId,
+      ).reason,
+      "channel_verdict_unconfirmed",
+    );
+    assert.equal(
+      adjudicateScoped(p, v, "A totally different statement.", source.channelId)
+        .reason,
+      "verdict_evidence_missing",
+    );
+  }
+});
+test("preview stops on unusable literal verdict evidence before spending verification credits", async () => {
+  let spent = 0;
+  const bad = {
+    ...ops({ ...proposal, verdictEvidence: null }),
+    resolve: async () => {
+      spent++;
+      return target;
+    },
+    verify: async () => {
+      spent++;
+      return verifier;
+    },
+  };
+  const r = await inspectScopedCandidate(
+    source,
+    transcript,
+    stored,
+    keys,
+    "test",
+    bad,
+  );
+  assert.equal(r.reason, "verdict_evidence_missing");
+  assert.equal(spent, 0);
+  const badRating = {
+    ...proposal,
+    basis: "rating",
+    ratingEvidence: "Five out of ten.",
+  };
+  const rating = await inspectScopedCandidate(
+    source,
+    transcript,
+    stored,
+    keys,
+    "test",
+    { ...bad, extract: async () => badRating },
+  );
+  assert.equal(rating.reason, "rating_not_verifiable");
+  assert.equal(spent, 0);
 });

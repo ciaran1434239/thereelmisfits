@@ -14,6 +14,7 @@ export type RecoveryCase = {
   reason: string;
 };
 export type RecoveryResult = {
+  engine?: string;
   kind: "verified" | "held" | "error" | "missing";
   reason: string;
   result?: {
@@ -36,6 +37,7 @@ export type HumanJudgment = {
   checkedAt: string;
 };
 export const BATCH_SIZE = 3;
+export const CURRENT_RECOVERY_ENGINE = "review-engine-v7.2-scope-preview";
 export const RECOVERY_REPORT_VERSION = "withheld-recovery-v1";
 // Changed target/scope/source/old verdict invalidates a local preview.
 export const recoveryKey = (r: RecoveryCase) =>
@@ -98,6 +100,29 @@ export function nextRecoveryBatch(
     })
     .slice(0, BATCH_SIZE);
 }
+// A versioned retest replaces the current result only after a response arrives.
+// Earlier results remain available for before/after comparison.
+export function nextRecoveryRetestBatch(
+  rows: RecoveryCase[],
+  results: Record<string, RecoveryResult>,
+) {
+  return orderedRecoveryCases(rows)
+    .filter((r) => {
+      const report = results[recoveryKey(r)];
+      return !!report && report.engine !== CURRENT_RECOVERY_ENGINE;
+    })
+    .slice(0, BATCH_SIZE);
+}
+export function currentRecoveryResults<T extends RecoveryResult>(
+  results: Record<string, T>,
+) {
+  return Object.fromEntries(
+    Object.entries(results).filter(
+      ([, result]) => result.engine === CURRENT_RECOVERY_ENGINE,
+    ),
+  );
+}
+
 export function proposedVerdict(report: RecoveryResult | undefined) {
   if (
     report?.kind !== "verified" ||

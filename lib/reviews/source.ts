@@ -99,7 +99,7 @@ export function parseWebVTT(raw: string): string | null {
     : null;
 }
 
-type TranscriptFailure =
+export type TranscriptFailure =
   | "caption_invalid_request"
   | "caption_access_denied"
   | "caption_rate_limited"
@@ -111,13 +111,14 @@ type TranscriptFailure =
   | "caption_payload_too_large"
   | "caption_format_unrecognised"
   | "caption_too_short"
-  | "caption_too_long";
+  | "caption_too_long"
+  | "caption_language_unavailable";
 export type TranscriptFetch =
   | {
       ok: true;
       transcript: string;
       attempts: number;
-      format: "webvtt" | "json_webvtt";
+      format: "webvtt" | "json_webvtt" | "supadata_segments";
     }
   | {
       ok: false;
@@ -127,6 +128,56 @@ export type TranscriptFetch =
     };
 
 const MAX_CAPTION_RESPONSE = 2_000_000;
+
+type CaptionOps = { fetch: typeof fetch; pause: (ms: number) => Promise<void> };
+const defaultCaptionOps = (): CaptionOps => ({
+  fetch: globalThis.fetch,
+  pause: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+});
+
+async function boundedBody(response: Response): Promise<string | null> {
+  if (Number(response.headers.get("content-length")) > MAX_CAPTION_RESPONSE) {
+    await response.body?.cancel().catch(() => {});
+    return null;
+  }
+  if (!response.body) return "";
+  const reader = response.body.getReader(),
+    decoder = new TextDecoder();
+  let count = 0,
+    text = "";
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) return text + decoder.decode();
+      count += value.byteLength;
+      if (count > MAX_CAPTION_RESPONSE) {
+        await reader.cancel().catch(() => {});
+        return null;
+      }
+      text += decoder.decode(value, { stream: true });
+    }
+  } finally {
+    reader.releaseLock();
+  }
+}
+
+function captionHttpFailure(code: number): TranscriptFailure {
+  return code === 401 || code === 403
+    ? "caption_access_denied"
+    : code === 402 || code === 429
+      ? "caption_rate_limited"
+      : code === 404 || code === 410
+        ? "caption_not_found"
+        : code >= 500
+          ? "caption_provider_error"
+          : "caption_http_error";
+}
+function captionException(e: unknown): TranscriptFailure {
+  return e instanceof Error &&
+    (e.name === "TimeoutError" || e.name === "AbortError")
+    ? "caption_timeout"
+    : "caption_network_error";
+}
 
 // Accept only actual VTT, including a bounded JSON envelope containing VTT.
 // Do not turn provider messages, descriptions or arbitrary plain text into evidence.
@@ -172,10 +223,9 @@ export function decodeCaptionBody(
 export async function fetchTranscriptDetailed(
   videoId: string,
   key: string,
-  ops: { fetch: typeof fetch; pause: (ms: number) => Promise<void> } = {
-    fetch: globalThis.fetch,
-    pause: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
-  },
+  ops: CaptionOps = defaultCaptionOps(),
+  // Only preview callers opt into the longer second attempt.
+  timeouts: readonly [number, number] = [20_000, 20_000],
 ): Promise<TranscriptFetch> {
   if (!key || !/^[\w-]{11}$/.test(videoId))
     return { ok: false, reason: "caption_invalid_request", attempts: 0 };
@@ -193,30 +243,21 @@ export async function fetchTranscriptDetailed(
         {
           headers: { "x-rapidapi-host": host, "x-rapidapi-key": key },
           cache: "no-store",
-          signal: AbortSignal.timeout(20_000),
+          signal: AbortSignal.timeout(timeouts[attempts - 1]!),
         },
       );
       if (response.ok) {
-        const length = Number(response.headers.get("content-length"));
-        if (length > MAX_CAPTION_RESPONSE)
+        const raw = await boundedBody(response);
+        if (raw === null)
           return { ok: false, reason: "caption_payload_too_large", attempts };
-        return { ...decodeCaptionBody(await response.text()), attempts };
+        return { ...decodeCaptionBody(raw), attempts };
       }
       const code = response.status;
       failure = {
         ok: false,
         attempts,
         httpStatus: code,
-        reason:
-          code === 401 || code === 403
-            ? "caption_access_denied"
-            : code === 429
-              ? "caption_rate_limited"
-              : code === 404 || code === 410
-                ? "caption_not_found"
-                : code >= 500
-                  ? "caption_provider_error"
-                  : "caption_http_error",
+        reason: captionHttpFailure(code),
       };
       // Quota and auth problems should not spend additional calls. Only
       // transient network/provider errors are retried once.
@@ -225,11 +266,7 @@ export async function fetchTranscriptDetailed(
       failure = {
         ok: false,
         attempts,
-        reason:
-          e instanceof Error &&
-          (e.name === "TimeoutError" || e.name === "AbortError")
-            ? "caption_timeout"
-            : "caption_network_error",
+        reason: captionException(e),
       };
     }
     if (attempts === 1) await ops.pause(500);
@@ -242,4 +279,145 @@ export async function fetchTranscript(
 ): Promise<string | null> {
   const result = await fetchTranscriptDetailed(videoId, key);
   return result.ok ? result.transcript : null;
+}
+
+// Optional recovery-only native-caption fallback. No generated transcription,
+// no audio downloads, no arbitrary URLs or provider-supplied redirects.
+// Contract: https://docs.supadata.ai/get-transcript (text=false, mode=native).
+export function decodeSupadataCaption(raw: string): TranscriptFetch {
+  const fail = (reason: TranscriptFailure): TranscriptFetch => ({
+    ok: false,
+    reason,
+    attempts: 1,
+  });
+  if (raw.length > MAX_CAPTION_RESPONSE)
+    return fail("caption_payload_too_large");
+  try {
+    const o = JSON.parse(raw);
+    if (!o || !Array.isArray(o.content) || typeof o.lang !== "string")
+      return fail("caption_format_unrecognised");
+    const english = (lang: unknown) =>
+      typeof lang === "string" && /^en(?:-[a-z]{2})?$/i.test(lang);
+    if (!english(o.lang)) return fail("caption_language_unavailable");
+    let lastOffset = -1;
+    const lines: string[] = [];
+    for (const segment of o.content) {
+      if (
+        !segment ||
+        typeof segment.text !== "string" ||
+        !Number.isFinite(segment.offset) ||
+        segment.offset < 0 ||
+        segment.offset < lastOffset ||
+        !Number.isFinite(segment.duration) ||
+        segment.duration < 0 ||
+        !english(segment.lang)
+      )
+        return fail("caption_format_unrecognised");
+      lastOffset = segment.offset;
+      lines.push(segment.text.trim());
+    }
+    const transcript = lines
+      .filter(Boolean)
+      .join(" ")
+      .replace(/\s+/g, " ")
+      .trim();
+    if (transcript.length < 50) return fail("caption_too_short");
+    if (transcript.length > MAX_TRANSCRIPT_CHARS)
+      return fail("caption_too_long");
+    return { ok: true, transcript, attempts: 1, format: "supadata_segments" };
+  } catch {
+    return fail("caption_format_unrecognised");
+  }
+}
+async function fetchNativeFallback(
+  videoId: string,
+  key: string,
+  ops: CaptionOps,
+): Promise<TranscriptFetch> {
+  try {
+    const query = new URLSearchParams({
+      url: `https://www.youtube.com/watch?v=${videoId}`,
+      lang: "en",
+      text: "false",
+      mode: "native",
+    });
+    const response = await ops.fetch(
+      "https://api.supadata.ai/v1/transcript?" + query,
+      {
+        headers: { "x-api-key": key },
+        cache: "no-store",
+        redirect: "error",
+        signal: AbortSignal.timeout(25_000),
+      },
+    );
+    // Native captions unavailable returns 206; 202 is not a native transcript.
+    if (response.status !== 200)
+      return {
+        ok: false,
+        attempts: 1,
+        httpStatus: response.status,
+        reason:
+          response.status === 206
+            ? "caption_not_found"
+            : captionHttpFailure(response.status),
+      };
+    const raw = await boundedBody(response);
+    return raw === null
+      ? { ok: false, reason: "caption_payload_too_large", attempts: 1 }
+      : decodeSupadataCaption(raw);
+  } catch (e) {
+    return { ok: false, reason: captionException(e), attempts: 1 };
+  }
+}
+export type CaptionAttempt = {
+  provider: "rapidapi" | "supadata";
+  attempts: number;
+  outcome: "ok" | TranscriptFailure;
+  httpStatus?: number;
+};
+export type RecoveryCaption = TranscriptFetch & {
+  captionChecks: CaptionAttempt[];
+};
+const describeCaption = (
+  provider: CaptionAttempt["provider"],
+  result: TranscriptFetch,
+): CaptionAttempt => ({
+  provider,
+  attempts: result.attempts,
+  outcome: result.ok ? "ok" : result.reason,
+  ...(!result.ok && result.httpStatus !== undefined
+    ? { httpStatus: result.httpStatus }
+    : {}),
+});
+export async function fetchRecoveryTranscript(
+  videoId: string,
+  rapidKey: string,
+  fallbackKey?: string,
+  ops: CaptionOps = defaultCaptionOps(),
+): Promise<RecoveryCaption> {
+  const primary = await fetchTranscriptDetailed(
+    videoId,
+    rapidKey,
+    ops,
+    [20_000, 35_000],
+  );
+  const captionChecks = [describeCaption("rapidapi", primary)];
+  // Don't mask credential/quota problems or retry an invalid/oversized source.
+  const eligible: TranscriptFailure[] = [
+    "caption_timeout",
+    "caption_network_error",
+    "caption_provider_error",
+    "caption_not_found",
+    "caption_format_unrecognised",
+    "caption_too_short",
+  ];
+  if (primary.ok || !fallbackKey?.trim() || !eligible.includes(primary.reason))
+    return { ...primary, captionChecks };
+  const fallback = await fetchNativeFallback(videoId, fallbackKey.trim(), ops);
+  captionChecks.push(describeCaption("supadata", fallback));
+  return {
+    ...fallback,
+    captionChecks,
+    attempts: primary.attempts + fallback.attempts,
+  };
 }

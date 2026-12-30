@@ -3,6 +3,9 @@ import { useEffect, useState } from "react";
 import {
   BATCH_SIZE,
   DEFAULT_RECOVERY_CHANNEL,
+  CURRENT_RECOVERY_ENGINE,
+  currentRecoveryResults,
+  nextRecoveryRetestBatch,
   RECOVERY_REPORT_VERSION,
   nextRecoveryBatch,
   orderedRecoveryCases,
@@ -13,6 +16,7 @@ import {
   type RecoveryResult,
   type HumanJudgment,
 } from "@/lib/reviews/recovery-queue";
+import type { CaptionAttempt } from "@/lib/reviews/source";
 import type { ScopedPreview } from "@/lib/reviews/scoped-candidate";
 const humanReason = (reason: string) => reason.replaceAll("_", " ");
 
@@ -23,10 +27,12 @@ type Result = Partial<ScopedPreview> &
     engine?: string;
     oldVerdict?: string;
     title?: string;
+    captionChecks?: CaptionAttempt[];
   };
 type Stored = {
   version: string;
   results: Record<string, Result>;
+  previousResults: Record<string, Result[]>;
   judgments: Record<string, HumanJudgment>;
   revealed: Record<string, true>;
   cases: Record<string, RecoveryCase>;
@@ -50,6 +56,7 @@ const KEY = "reel-misfits-private-recovery-v1";
 const empty = (): Stored => ({
   version: RECOVERY_REPORT_VERSION,
   results: {},
+  previousResults: {},
   judgments: {},
   revealed: {},
   cases: {},
@@ -116,7 +123,7 @@ export function ReviewRecovery({ onOpen }: { onOpen: (id: string) => void }) {
           parsed.revealed &&
           parsed.cases
         )
-          setData(parsed);
+          setData({ ...parsed, previousResults: parsed.previousResults ?? {} });
       }
     } catch {
       setStorageError(true);
@@ -174,9 +181,14 @@ export function ReviewRecovery({ onOpen }: { onOpen: (id: string) => void }) {
   const selected = orderedRecoveryCases(
     rows.filter((r) => !channel || r.critic === channel),
   );
-  const summary = recoverySummary(selected, data.results, data.judgments);
+  const current = currentRecoveryResults(data.results);
+  const summary = recoverySummary(selected, current, data.judgments);
   const pending = nextRecoveryBatch(selected, data.results);
-  const retry = nextRecoveryBatch(selected, data.results, true);
+  const retest = nextRecoveryRetestBatch(selected, data.results);
+  const olderCount = selected.filter(
+    (r) => data.results[recoveryKey(r)] && !current[recoveryKey(r)],
+  ).length;
+  const retry = nextRecoveryBatch(selected, current, true);
   async function run(batch: RecoveryCase[]) {
     if (busy || !batch.length) return;
     if (
@@ -220,17 +232,31 @@ export function ReviewRecovery({ onOpen }: { onOpen: (id: string) => void }) {
             id: row.id,
             kind: "error",
             reason: "row_no_longer_withheld_or_eligible",
+            engine: CURRENT_RECOVERY_ENGINE,
           };
         } catch (e) {
           // Stop on request/configuration errors rather than charging the rest of the batch.
           setError(e instanceof Error ? e.message : "Recovery failed");
           break;
         }
-        setData((prev) => ({
-          ...prev,
-          results: { ...prev.results, [recoveryKey(row)]: result },
-          cases: { ...prev.cases, [recoveryKey(row)]: row },
-        }));
+        setData((prev) => {
+          const key = recoveryKey(row),
+            old = prev.results[key];
+          // Keep the first result for each older engine, not repeated retries.
+          const history = prev.previousResults[key] ?? [];
+          const archive =
+            old &&
+            old.engine !== result.engine &&
+            !history.some((r) => r.engine === old.engine);
+          return {
+            ...prev,
+            previousResults: archive
+              ? { ...prev.previousResults, [key]: [...history, old] }
+              : prev.previousResults,
+            results: { ...prev.results, [key]: result },
+            cases: { ...prev.cases, [key]: row },
+          };
+        });
         setExpanded(row.id);
         if (
           result.kind === "missing" &&
@@ -286,7 +312,32 @@ export function ReviewRecovery({ onOpen }: { onOpen: (id: string) => void }) {
   function exportReport() {
     // Export short evidence and judgments only. Never include full transcripts or keys.
     const all = Object.values(data.cases);
+    const previousEngines: Record<string, Record<string, Result>> = {};
+    for (const r of all) {
+      const key = recoveryKey(r);
+      for (const report of [
+        ...(data.previousResults[key] ?? []),
+        data.results[key],
+      ]) {
+        if (report && report.engine !== CURRENT_RECOVERY_ENGINE) {
+          const version = report.engine ?? "unknown";
+          (previousEngines[version] ??= {})[key] = report;
+        }
+      }
+    }
     const file = {
+      engine: CURRENT_RECOVERY_ENGINE,
+      currentEngineSummary: recoverySummary(all, current, data.judgments),
+      previousEngineSummaries: Object.fromEntries(
+        Object.entries(previousEngines).map(([engine, reports]) => [
+          engine,
+          recoverySummary(
+            all.filter((r) => !!reports[recoveryKey(r)]),
+            reports,
+            data.judgments,
+          ),
+        ]),
+      ),
       version: RECOVERY_REPORT_VERSION,
       readOnly: true,
       createdAt: new Date().toISOString(),
@@ -295,6 +346,7 @@ export function ReviewRecovery({ onOpen }: { onOpen: (id: string) => void }) {
       cases: all.map((r) => ({
         ...r,
         report: data.results[recoveryKey(r)] ?? null,
+        previousReports: data.previousResults[recoveryKey(r)] ?? [],
         humanJudgment: data.judgments[recoveryKey(r)] ?? null,
         candidateRevealed: !!data.revealed[recoveryKey(r)],
       })),
@@ -401,7 +453,7 @@ export function ReviewRecovery({ onOpen }: { onOpen: (id: string) => void }) {
           </p>
           <div className="rd-compare">
             <div>
-              <small>Source checks completed</small>
+              <small>V7.2 source checks completed</small>
               <strong>
                 {summary.checked} / {summary.total}
               </strong>
@@ -424,17 +476,33 @@ export function ReviewRecovery({ onOpen }: { onOpen: (id: string) => void }) {
               </p>
             </div>
           </div>
+          {olderCount > 0 && (
+            <p className="rd-callout">
+              {olderCount} earlier results saved. Retest them with V7.2; your
+              previous report is preserved for comparison.
+            </p>
+          )}
           <div className="rd-actions">
+            {!!retest.length && (
+              <button
+                className="rd-button primary"
+                disabled={!loaded || busy}
+                onClick={() => run(retest)}
+              >
+                Retest next {retest.length} earlier{" "}
+                {retest.length === 1 ? "result" : "results"}
+              </button>
+            )}
             <button
-              className="rd-button primary"
+              className={"rd-button " + (!retest.length ? "primary" : "quiet")}
               disabled={!loaded || busy || !pending.length}
               onClick={() => run(pending)}
             >
               {pending.length
                 ? "Check next " +
                   Math.min(BATCH_SIZE, pending.length) +
-                  " sources"
-                : "All selected sources checked"}
+                  (pending.length === 1 ? " source" : " sources")
+                : "No new sources"}
             </button>
             {!!retry.length && (
               <button
@@ -564,6 +632,9 @@ function RecoveryRow({
         ) : (
           <span className="rd-muted">Not checked</span>
         )}
+        {report && report.engine !== CURRENT_RECOVERY_ENGINE && (
+          <span className="rd-badge warn">Earlier engine · retest needed</span>
+        )}
         {judgment && (
           <span className="rd-badge">
             {judgment.recordedBeforePreview
@@ -655,6 +726,22 @@ function RecoveryRow({
                   {report.inspection.verdictEvidence}”
                 </p>
               )}
+              {report?.inspection?.ratingEvidence && (
+                <p className="rd-evidence">
+                  Literal final rating: “{report.inspection.ratingEvidence}”
+                </p>
+              )}
+              {report?.captionChecks?.length ? (
+                <p className="rd-muted">
+                  Captions:{" "}
+                  {report.captionChecks
+                    .map(
+                      (c) =>
+                        `${c.provider} (${c.attempts} ${c.attempts === 1 ? "attempt" : "attempts"}): ${humanReason(c.outcome)}`,
+                    )
+                    .join(" · ")}
+                </p>
+              ) : null}
               {report?.inspection?.scopeEvidence && (
                 <p className="rd-evidence">
                   Literal scope evidence: “{report.inspection.scopeEvidence}”
@@ -682,7 +769,9 @@ function RecoveryRow({
                 </p>
               )}
               {report?.model && (
-                <p className="rd-muted">{report.model} · candidate preview</p>
+                <p className="rd-muted">
+                  {report.model} · {report.engine ?? "earlier preview"}
+                </p>
               )}
               <button className="rd-button quiet" onClick={onOpen}>
                 Open in Review Library for manual correction

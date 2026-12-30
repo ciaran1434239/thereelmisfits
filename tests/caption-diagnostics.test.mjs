@@ -95,3 +95,142 @@ test("scope warning applies only to TV and is not a verdict", () => {
     "Episode scope mentioned",
   );
 });
+
+test("recovery fallback uses native English caption segments only after a recoverable failure", async () => {
+  const { fetchRecoveryTranscript, decodeSupadataCaption } =
+    await import("../lib/reviews/source.ts");
+  const segments = {
+    lang: "en",
+    availableLangs: ["en"],
+    content: [
+      {
+        text: "This is a fictional example review for a test.",
+        offset: 0,
+        duration: 3000,
+        lang: "en",
+      },
+      {
+        text: "I absolutely recommend the example film.",
+        offset: 3000,
+        duration: 2000,
+        lang: "en",
+      },
+    ],
+  };
+  const calls = [];
+  const r = await fetchRecoveryTranscript(
+    id,
+    "rapid-secret",
+    "fallback-secret",
+    {
+      fetch: async (url, opts) => {
+        const u = new URL(url);
+        calls.push(u.hostname);
+        if (u.hostname.endsWith("rapidapi.com")) {
+          assert.equal(opts.headers["x-rapidapi-key"], "rapid-secret");
+          assert.equal(opts.headers["x-api-key"], undefined);
+          throw Object.assign(new Error("timeout"), { name: "TimeoutError" });
+        }
+        assert.equal(u.hostname, "api.supadata.ai");
+        assert.equal(
+          u.searchParams.get("url"),
+          "https://www.youtube.com/watch?v=" + id,
+        );
+        assert.equal(u.searchParams.get("mode"), "native");
+        assert.equal(u.searchParams.get("lang"), "en");
+        assert.equal(u.searchParams.get("text"), "false");
+        assert.equal(opts.headers["x-api-key"], "fallback-secret");
+        assert.equal(opts.headers["x-rapidapi-key"], undefined);
+        assert.equal(opts.redirect, "error");
+        return Response.json(segments);
+      },
+      pause: async () => {},
+    },
+  );
+  assert.equal(calls.length, 3);
+  assert.equal(r.ok, true);
+  assert.equal(r.format, "supadata_segments");
+  assert.equal(r.attempts, 3);
+  assert.deepEqual(r.captionChecks, [
+    { provider: "rapidapi", attempts: 2, outcome: "caption_timeout" },
+    { provider: "supadata", attempts: 1, outcome: "ok" },
+  ]);
+  assert.equal(r.transcript, segments.content.map((x) => x.text).join(" "));
+  for (const [body, reason] of [
+    [{ ...segments, lang: "es" }, "caption_language_unavailable"],
+    [
+      { ...segments, content: "provider said something" },
+      "caption_format_unrecognised",
+    ],
+    [
+      { ...segments, content: segments.content.toReversed() },
+      "caption_format_unrecognised",
+    ],
+    [
+      { ...segments, content: [{ ...segments.content[0], text: "hi" }] },
+      "caption_too_short",
+    ],
+    [
+      {
+        ...segments,
+        content: [{ ...segments.content[0], text: "abc ".repeat(26000) }],
+      },
+      "caption_too_long",
+    ],
+  ])
+    assert.equal(decodeSupadataCaption(JSON.stringify(body)).reason, reason);
+});
+test("native fallback remains opt-in, never hides primary auth/quota, and rejects unavailable or async response", async () => {
+  const { fetchRecoveryTranscript } = await import("../lib/reviews/source.ts");
+  for (const [primary, fallbackKey, expectedCalls, reason] of [
+    [403, "configured", 1, "caption_access_denied"],
+    [429, "configured", 1, "caption_rate_limited"],
+    [404, undefined, 1, "caption_not_found"],
+    [200, "configured", 1, null],
+  ]) {
+    let calls = 0;
+    const result = await fetchRecoveryTranscript(id, "rapid", fallbackKey, {
+      fetch: async () => {
+        calls++;
+        return new Response(primary === 200 ? vtt : "", { status: primary });
+      },
+      pause: async () => {},
+    });
+    assert.equal(calls, expectedCalls);
+    assert.equal(result.ok ? null : result.reason, reason);
+  }
+  for (const [status, reason] of [
+    [206, "caption_not_found"],
+    [202, "caption_http_error"],
+    [402, "caption_rate_limited"],
+  ]) {
+    let calls = 0;
+    const result = await fetchRecoveryTranscript(id, "rapid", "fallback", {
+      fetch: async () =>
+        ++calls === 1
+          ? new Response("", { status: 404 })
+          : new Response("{}", { status }),
+      pause: async () => {},
+    });
+    assert.equal(result.reason, reason);
+    assert.equal(calls, 2);
+    assert.equal(result.captionChecks.length, 2);
+  }
+});
+test("caption streaming response is rejected at the byte limit even without content-length", async () => {
+  let cancelled = false;
+  const stream = new ReadableStream({
+    pull(controller) {
+      controller.enqueue(new Uint8Array(1_100_000));
+    },
+    cancel() {
+      cancelled = true;
+    },
+  });
+  const result = await fetchTranscriptDetailed(id, "key", {
+    fetch: async () => new Response(stream),
+    pause: async () => {},
+  });
+  assert.equal(result.reason, "caption_payload_too_large");
+  assert.equal(cancelled, true);
+});

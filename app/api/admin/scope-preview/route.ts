@@ -3,7 +3,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { adminSupabase } from "@/lib/supabase-admin";
 import {
   fetchVideoSource,
-  fetchTranscriptDetailed,
+  fetchRecoveryTranscript,
+  type CaptionAttempt,
 } from "@/lib/reviews/source";
 import {
   inspectScopedCandidate,
@@ -151,7 +152,7 @@ export async function POST(req: NextRequest) {
   const report = (
     kind: ScopedPreview["kind"],
     reason: string,
-    extra: Partial<ScopedPreview> = {},
+    extra: Partial<ScopedPreview> & { captionChecks?: CaptionAttempt[] } = {},
   ) =>
     NextResponse.json({
       success: true,
@@ -174,8 +175,15 @@ export async function POST(req: NextRequest) {
   if (source.channelId !== c.youtube_channel_id)
     return report("held", "wrong_creator");
   if (!source.thumbnailUrl) return report("missing", "thumbnail_unavailable");
-  const caption = await fetchTranscriptDetailed(row.youtube_video_id, rapid);
-  if (!caption.ok) return report("missing", caption.reason);
+  const caption = await fetchRecoveryTranscript(
+    row.youtube_video_id,
+    rapid,
+    process.env.SUPADATA_API_KEY,
+  );
+  if (!caption.ok)
+    return report("missing", caption.reason, {
+      captionChecks: caption.captionChecks,
+    });
   const [medium, id] = targets[0]!;
   const inspection = await inspectScopedCandidate(
     source,
@@ -190,5 +198,8 @@ export async function POST(req: NextRequest) {
     { ai, tmdb },
     model,
   );
-  return report(inspection.kind, inspection.reason, inspection);
+  return report(inspection.kind, inspection.reason, {
+    ...inspection,
+    captionChecks: caption.captionChecks,
+  });
 }

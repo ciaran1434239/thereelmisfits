@@ -12,14 +12,15 @@ import {
   containsExactWords,
   targetIssue,
   MAX_TRANSCRIPT_CHARS,
-  DEFAULT_MODEL,
+  words,
   thumbnailForVideo,
   type Source,
 } from "./policy.ts";
 import { focusedCommentary } from "./candidate-pilot.ts";
 import type { StoredReview } from "./evaluate.ts";
 
-export const SCOPED_ENGINE = "review-engine-v7.1-scope-preview";
+import { CURRENT_RECOVERY_ENGINE } from "./recovery-queue.ts";
+export const SCOPED_ENGINE = CURRENT_RECOVERY_ENGINE;
 export const SCOPED_MODEL = "gpt-6-luna";
 type ScopedStored = StoredReview & { episode?: number | null };
 type Result = ReturnType<typeof adjudicateScoped>;
@@ -37,6 +38,7 @@ export type ScopedPreview = {
     verdict: ScopedProposal["verdict"] | null;
     scopeEvidence: string | null;
     verdictEvidence: string | null;
+    ratingEvidence: string | null;
     verification: ScopedVerification | null;
     scopeChanged: boolean;
   };
@@ -65,6 +67,7 @@ export async function inspectScopedCandidate(
     verdict: null,
     scopeEvidence: null,
     verdictEvidence: null,
+    ratingEvidence: null,
     verification: null,
     scopeChanged: false,
   };
@@ -110,10 +113,33 @@ export async function inspectScopedCandidate(
     containsExactWords(transcript, p.verdictEvidence)
       ? p.verdictEvidence
       : null;
+  inspection.ratingEvidence =
+    p.ratingEvidence &&
+    p.ratingEvidence.length <= 240 &&
+    containsExactWords(transcript, p.ratingEvidence)
+      ? p.ratingEvidence
+      : null;
   const issue = exactScopeIssue(i, source, transcript);
   if (issue) return stop("held", issue);
   if (p.verdict === "unclear" || p.basis === "none")
     return stop("held", "no_clear_verdict");
+  // A verifier cannot repair missing or fabricated literal evidence. Stop
+  // before spending additional model/catalogue credits in this case.
+  if (
+    !inspection.verdictEvidence ||
+    words(inspection.verdictEvidence).length <
+      (p.basis === "rating" || p.verdict === "neutral" ? 2 : 3)
+  )
+    return stop("held", "verdict_evidence_missing");
+  if (
+    p.basis === "rating" &&
+    (!inspection.ratingEvidence ||
+      !containsExactWords(
+        inspection.verdictEvidence,
+        inspection.ratingEvidence,
+      ))
+  )
+    return stop("held", "rating_not_verifiable");
   const target = await ops.resolve(p, source, transcript, keys.tmdb);
   if (!target) return stop("held", "catalogue_match_unconfirmed");
   const targetProblem = targetIssue(i, source, target, transcript, true, true);

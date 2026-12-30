@@ -112,3 +112,34 @@ test("old verdicts and post-preview judgments are never independent accuracy lab
     [1, 0, 1, 1],
   );
 });
+
+test("older results can be retested exactly once per version without treating them as current", async () => {
+  const {
+    CURRENT_RECOVERY_ENGINE,
+    currentRecoveryResults,
+    nextRecoveryRetestBatch,
+  } = await import("../lib/reviews/recovery-queue.ts");
+  const old = { ...held, engine: "review-engine-v7.1-scope-preview" };
+  const results = {
+    [recoveryKey(dune)]: old,
+    [recoveryKey(hunger)]: { ...accept, engine: CURRENT_RECOVERY_ENGINE },
+    [recoveryKey(werwulf)]: { ...old, kind: "missing" },
+    [recoveryKey(other)]: old,
+  };
+  assert.deepEqual(
+    nextRecoveryRetestBatch(cases, results).map((x) => x.id),
+    ["a", "b", "d"],
+  );
+  assert.deepEqual(Object.keys(currentRecoveryResults(results)), [
+    recoveryKey(hunger),
+  ]);
+  assert.deepEqual(
+    nextRecoveryBatch(cases, results).map((x) => x.id),
+    ["e"],
+  );
+  results[recoveryKey(dune)] = { ...accept, engine: CURRENT_RECOVERY_ENGINE };
+  assert.deepEqual(
+    nextRecoveryRetestBatch(cases, results).map((x) => x.id),
+    ["b", "d"],
+  );
+});
