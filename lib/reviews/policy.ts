@@ -1,7 +1,7 @@
 // Pure, deterministic checks shared by sync, backfill, and the offline benchmark.
 // A missing signal is not a negative review.
 export const ENGINE_VERSION = "review-engine-v3";
-export const CANDIDATE_ENGINE_VERSION = "review-engine-v4-candidate";
+export const CANDIDATE_ENGINE_VERSION = "review-engine-v5-candidate";
 export const DEFAULT_MODEL = "gpt-4o-mini";
 export const MAX_TRANSCRIPT_CHARS = 100_000;
 export type Medium = "movie" | "tv" | "game";
@@ -110,6 +110,18 @@ export function multipleReviewCue(text: string) {
     )
   );
 }
+// Explicit multiple-review metadata overrides an AI assertion of single scope.
+// A generic podcast or a list of background topics is not on its own a block.
+export function candidateMultiReview(source: Source) {
+  return (
+    /\breview\b[^\n]{0,20}(?:[!?.]\s*)?\bplus\b[^\n]{1,100}/i.test(
+      source.title,
+    ) ||
+    /\b(?:two|three|four|five|six|[2-9])\s+(?:(?:big|new|full)\s+)?(?:movie|film|series|tv|television)\s+reviews\b/i.test(
+      source.description,
+    )
+  );
+}
 function yearFromDate(date: string) {
   return /^\d{4}-\d{2}-\d{2}/.test(date) ? Number(date.slice(0, 4)) : null;
 }
@@ -165,8 +177,9 @@ export function identityIssue(
     !titleMention(transcript ?? "", identity.title, candidate)
   )
     return "title_not_in_source";
-  if (!candidate && /\bthe merri hour\b/i.test(source.title))
-    return "multi_topic_show";
+  if (/\bthe merri hour\b/i.test(source.title)) return "multi_topic_show";
+  if (candidate && candidateMultiReview(source))
+    return "multi_review_or_commentary";
   if (
     candidate &&
     transcript &&

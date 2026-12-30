@@ -186,3 +186,16 @@ test("precision, coverage, unsafe publications, and contextual quote grading are
   assert.equal(m.contextMisleading, 1);
   assert.equal(m.nonVerbatimQuotes, 0);
 });
+
+test("fresh holdout requires 25 films and 25 TV cases, never development cases", () => {
+  const rows = Array.from({ length: 55 }, (_, i) => ({
+    ...gold(i),
+    cohort: "fresh-v5",
+    kind: i < 30 ? "movie" : "tv",
+  }));
+  const chosen = selectGold(rows);
+  assert.equal(chosen.filter((r) => r.kind === "movie").length, 25);
+  assert.equal(chosen.filter((r) => r.kind === "tv").length, 25);
+  assert.throws(() => selectGold(rows.slice(0, 54)), /50/);
+  assert.throws(() => selectGold([...rows, { ...gold(80) }]), /mix/);
+});

@@ -6,7 +6,7 @@ import {
   adjudicate,
   numericRating,
 } from "../lib/reviews/policy.ts";
-import { chooseTmdbMatch } from "../lib/reviews/resolve.ts";
+import { chooseTmdbMatch, resolveTarget } from "../lib/reviews/resolve.ts";
 import { evaluateCandidate } from "../lib/reviews/candidate.ts";
 
 const source = {
@@ -279,5 +279,93 @@ test("candidate blocks a short promotional excerpt pointing to a separate full r
       true,
     ),
     "film_tv_conflict",
+  );
+});
+
+test("candidate blocks known multi-topic programmes and explicit multiple-review metadata before inference", async () => {
+  for (const s of [
+    { ...source, title: "The Great Film Review | The Merri Hour" },
+    { ...source, title: "The Great Film Review! Plus Another Movie" },
+    { ...source, description: "Two big movie reviews today!" },
+  ]) {
+    const result = await evaluateCandidate(
+      s,
+      transcript,
+      stored,
+      keys,
+      "gpt-6-luna",
+      {
+        extract: async () => assert.fail("Unsafe whole-video extraction"),
+        resolve: async () => assert.fail("Unsafe catalogue match"),
+        verify: async () => assert.fail("Unsafe verification"),
+      },
+    );
+    assert.equal(result.kind, "held");
+    assert.equal(result.reason, "multi_topic_show");
+  }
+  // Incidental chat is fine; a blanket podcast block would lose real reviews.
+  assert.equal(
+    identityIssue(
+      identity,
+      {
+        ...source,
+        title: "The Great Film Review | Podcast",
+        description: "Plus some industry news",
+      },
+      transcript,
+      true,
+    ),
+    null,
+  );
+});
+
+test("candidate catalogue can check later pages but never assumes uniqueness from a truncated search", async (t) => {
+  const requests = [];
+  t.mock.method(globalThis, "fetch", async (url) => {
+    const u = new URL(url);
+    const page = Number(u.searchParams.get("page"));
+    const movie = u.pathname.endsWith("/movie");
+    requests.push([movie, page]);
+    const results =
+      movie && page === 6
+        ? [{ id: 123, title: "The Great Film", release_date: "2026-12-01" }]
+        : [];
+    return new Response(
+      JSON.stringify({ total_pages: movie ? 6 : 1, results }),
+      { status: 200 },
+    );
+  });
+  assert.equal(
+    (await resolveTarget(identity, source, "fake", transcript, true))?.id,
+    123,
+  );
+  assert.ok(requests.some(([movie, page]) => movie && page === 6));
+  assert.equal(
+    await resolveTarget(
+      { ...identity, title: "The Great Film" },
+      source,
+      "fake",
+      transcript,
+    ),
+    null,
+  );
+  t.mock.restoreAll();
+  t.mock.method(
+    globalThis,
+    "fetch",
+    async () =>
+      new Response(
+        JSON.stringify({
+          total_pages: 16,
+          results: [
+            { id: 123, title: "The Great Film", release_date: "2026-12-01" },
+          ],
+        }),
+        { status: 200 },
+      ),
+  );
+  assert.equal(
+    await resolveTarget(identity, source, "fake", transcript, true),
+    null,
   );
 });

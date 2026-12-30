@@ -8,6 +8,7 @@ import { extractCandidateReview, verifyCandidateReview } from "./model.ts";
 import { resolveTarget } from "./resolve.ts";
 import {
   checkedQuote,
+  candidateMultiReview,
   adjudicate,
   isSecondhand,
   type Extraction,
@@ -58,6 +59,14 @@ export async function evaluateCandidate(
     verify: verifyCandidateReview,
   },
 ): Promise<Evaluation> {
+  // Whole-video processing cannot safely attribute individual segments of
+  // known multi-review programmes. Stop before spending any AI/TMDB calls.
+  if (
+    /\bthe merri hour\b/i.test(source.title) ||
+    candidateMultiReview(source)
+  ) {
+    return { kind: "held", reason: "multi_topic_show", target: null };
+  }
   let first: Extraction | null = null;
   let proposal: Extraction | null = null;
   let failedReason: string | undefined;

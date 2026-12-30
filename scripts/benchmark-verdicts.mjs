@@ -17,8 +17,15 @@ import {
   summarizeBenchmark,
 } from "./benchmark-metrics.mjs";
 
-const [mode, file = path.resolve(".benchmark-private/benchmark.json")] =
-  process.argv.slice(2);
+const [mode, inputFile] = process.argv.slice(2);
+const fresh = mode === "prepare-fresh";
+const file =
+  inputFile ??
+  path.resolve(
+    fresh
+      ? ".benchmark-private/fresh.json"
+      : ".benchmark-private/benchmark.json",
+  );
 const sample = JSON.parse(
   await fs.readFile(
     new URL("./benchmark-review-sample.json", import.meta.url),
@@ -34,9 +41,14 @@ const {
 } = process.env;
 if (!/^[\w.-]{1,80}$/.test(candidate))
   throw Error("Invalid candidate model ID.");
-const experimental = mode === "compare-v4" || mode === "report-v4";
-const resultsFile =
-  file + "." + candidate + (experimental ? ".v4" : "") + ".results.json";
+// Preserve historical V4 results without accidentally labelling V5 outputs V4.
+if (mode === "compare-v4")
+  throw Error(
+    "V4 is archived. Use compare-v5; report-v4 still reads saved results.",
+  );
+const experimental = mode === "compare-v5" || mode === "report-v5";
+const suffix = mode === "report-v4" ? ".v4" : experimental ? ".v5" : "";
+const resultsFile = file + "." + candidate + suffix + ".results.json";
 const engine = experimental ? CANDIDATE_ENGINE_VERSION : ENGINE_VERSION;
 const read = async (p, fallback) => {
   try {
@@ -55,7 +67,7 @@ async function save(p, data) {
 }
 const hash = (data) =>
   createHash("sha256").update(JSON.stringify(data)).digest("hex");
-if (mode === "prepare") {
+if (mode === "prepare" || fresh) {
   if (!yt || !rapid)
     throw Error("YOUTUBE_API_KEY and RAPIDAPI_KEY must be configured locally.");
   const siblings = await fs.readdir(path.dirname(file)).catch((e) => {
@@ -73,7 +85,20 @@ if (mode === "prepare") {
       "Source set is frozen after comparison. Archive results first.",
     );
   const previous = await read(file, []);
-  const rows = sample.map((s) => ({
+  if (fresh && previous.length && previous.some((r) => r.cohort !== "fresh-v5"))
+    throw Error(
+      "Refusing to overwrite an existing non-holdout benchmark. Choose a new file.",
+    );
+  const selected = fresh
+    ? previous.length
+      ? previous
+      : await (
+          await import("./benchmark-fresh-sample.mjs")
+        ).freshSampleFromDatabase(sample)
+    : sample;
+  if (!fresh && previous.some((r) => r.cohort === "fresh-v5"))
+    throw Error("Use prepare-fresh for the holdout file.");
+  const rows = selected.map((s) => ({
     ...s,
     ...(previous.find(
       (r) => r.id === s.id && r.youtube_video_id === s.youtube_video_id,
@@ -83,8 +108,19 @@ if (mode === "prepare") {
   // Preserve all previously judged sources and avoid paying for repeat failed requests.
   // Stop after a small buffer beyond the required 50 usable cases.
   const retryMissing = process.env.BENCHMARK_RETRY_MISSING === "1";
+  await save(file, rows);
+  const usableCount = (kind) =>
+    rows.filter(
+      (r) => usable(r) && !r.expected?.excluded && (!kind || r.kind === kind),
+    ).length;
   for (const row of rows) {
-    if (rows.filter(usable).length >= 54) break;
+    if (
+      fresh
+        ? usableCount("movie") >= 27 && usableCount("tv") >= 27
+        : usableCount() >= 54
+    )
+      break;
+    if (fresh && usableCount(row.kind) >= 27) continue;
     if (usable(row)) continue;
     if (
       !retryMissing &&
@@ -118,6 +154,10 @@ if (mode === "prepare") {
     );
   }
   await save(file, rows);
+  if (fresh)
+    console.log(
+      `Fresh holdout usable: ${usableCount("movie")} film / ${usableCount("tv")} TV. Need 25 independently judged each.`,
+    );
   console.log(
     "Usable sources: " +
       rows.filter(usable).length +
@@ -125,7 +165,7 @@ if (mode === "prepare") {
       rows.length +
       ". Judge 50 cases independently before comparison. Missing captions do not count as a verdict.",
   );
-} else if (mode === "compare" || mode === "compare-v4") {
+} else if (mode === "compare" || mode === "compare-v5") {
   if (!ai || !tmdb)
     throw Error("OPENAI_API_KEY and TMDB_API_KEY must be configured locally.");
   const rows = await read(file, []);
@@ -157,6 +197,7 @@ if (mode === "prepare") {
     createdAt: new Date().toISOString(),
     results: gold.map((row) => ({
       id: row.id,
+      kind: row.kind,
       expected: row.expected,
       outputs: {},
       quoteJudgments: {},
@@ -168,6 +209,7 @@ if (mode === "prepare") {
     if (!entry) {
       entry = {
         id: row.id,
+        kind: row.kind,
         expected: row.expected,
         outputs: {},
         quoteJudgments: {},
@@ -228,14 +270,38 @@ if (mode === "prepare") {
     }
   }
   console.log(JSON.stringify(summarizeBenchmark(result.results), null, 2));
+  if (result.results.some((r) => r.kind === "tv")) {
+    for (const kind of ["movie", "tv"])
+      console.log(
+        kind +
+          " results: " +
+          JSON.stringify(
+            summarizeBenchmark(result.results.filter((r) => r.kind === kind)),
+            null,
+            2,
+          ),
+      );
+  }
   console.log(
     "Comparison complete. Review every proposed quote in context, blind to model name, before deciding. No production writes.",
   );
-} else if (mode === "report" || mode === "report-v4") {
+} else if (mode === "report" || mode === "report-v4" || mode === "report-v5") {
   const result = await read(resultsFile, null);
   if (!result) throw Error("No comparison results yet.");
   console.log(JSON.stringify(summarizeBenchmark(result.results), null, 2));
+  if (result.results.some((r) => r.kind === "tv")) {
+    for (const kind of ["movie", "tv"])
+      console.log(
+        kind +
+          " results: " +
+          JSON.stringify(
+            summarizeBenchmark(result.results.filter((r) => r.kind === kind)),
+            null,
+            2,
+          ),
+      );
+  }
 } else
   throw Error(
-    "Usage: node --env-file=.env.local scripts/benchmark-verdicts.mjs prepare|compare|compare-v4|report|report-v4 [private-file]",
+    "Usage: node --env-file=.env.local scripts/benchmark-verdicts.mjs prepare|prepare-fresh|compare|compare-v5|report|report-v4|report-v5 [private-file]",
   );

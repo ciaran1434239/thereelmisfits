@@ -39,7 +39,16 @@ export function selectGold(rows) {
       unfinished.length +
         " usable primary cases still need a judgment or documented exclusion.",
     );
-  const valid = rows.filter(validGold).slice(0, GOLD_COUNT);
+  const fresh = rows.some((r) => r.cohort === "fresh-v5");
+  if (fresh && rows.some((r) => r.cohort !== "fresh-v5"))
+    throw Error("Cannot mix holdout and development cases.");
+  const judged = rows.filter(validGold);
+  const valid = fresh
+    ? [
+        ...judged.filter((r) => r.kind === "movie").slice(0, 25),
+        ...judged.filter((r) => r.kind === "tv").slice(0, 25),
+      ]
+    : judged.slice(0, GOLD_COUNT);
   if (valid.length !== GOLD_COUNT)
     throw Error(
       "Require exactly 50 independently judged, usable source cases (" +

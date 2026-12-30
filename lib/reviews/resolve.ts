@@ -35,6 +35,7 @@ async function tmdbSearch(
   title: string,
   type: "movie" | "tv",
   key: string,
+  candidate = false,
 ): Promise<TmdbHit[] | null> {
   if (!key) return null;
   try {
@@ -58,7 +59,7 @@ async function tmdbSearch(
     };
     const first = await pages(1);
     // Don't silently ignore potentially competing exact-name hits.
-    if (!first || first.total_pages > 5) return null;
+    if (!first || first.total_pages > (candidate ? 15 : 5)) return null;
     const rest = await Promise.all(
       Array.from({ length: Math.max(0, first.total_pages - 1) }, (_, i) =>
         pages(i + 2),
@@ -222,8 +223,8 @@ export async function resolveTarget(
     }
   }
   const [movies, shows] = await Promise.all([
-    tmdbSearch(identity.title, "movie", tmdbKey),
-    tmdbSearch(identity.title, "tv", tmdbKey),
+    tmdbSearch(identity.title, "movie", tmdbKey, candidate),
+    tmdbSearch(identity.title, "tv", tmdbKey, candidate),
   ]);
   if (!movies || !shows) return null;
   // A later-season review must use that season's own air date, not the
