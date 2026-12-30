@@ -1,3 +1,4 @@
+import { TmdbAttribution } from "./tmdb-attribution";
 import Link from 'next/link';
 
 const BROWSE_LINKS = [
@@ -143,9 +144,7 @@ export function Footer({ wide = false }: { wide?: boolean } = {}) {
             © {new Date().getFullYear()} THE REEL MISFITS · ALL RIGHTS RESERVED
           </p>
           <div className="flex items-center gap-3 text-white/75 text-xs max-w-sm">
-            <a href="https://www.themoviedb.org/" aria-label="The Movie Database">
-              <img src="https://www.themoviedb.org/assets/2/v4/logos/v2/blue_square_2-d537fb228cf3ded904ef09b136fe3fec72548ebc1fea3fbbd1ad9e36364db38b.svg" alt="TMDB" width="56" height="41" loading="lazy" />
-            </a>
+            <TmdbAttribution />
             <span>This product uses the TMDB API but is not endorsed or certified by TMDB.</span>
           </div>
 

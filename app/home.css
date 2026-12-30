@@ -1,18 +1,18 @@
 @font-face {
   font-family: Barlow;
-  src: url('/brand/barlow-condensed-bold.ttf') format('truetype');
+  src: url("/brand/barlow-condensed-bold.ttf") format("truetype");
   font-weight: 700;
   font-display: swap;
 }
 @font-face {
   font-family: DM;
-  src: url('/brand/dm-400.ttf') format('truetype');
+  src: url("/brand/dm-400.ttf") format("truetype");
   font-weight: 400;
   font-display: swap;
 }
 @font-face {
   font-family: DM;
-  src: url('/brand/dm-700.ttf') format('truetype');
+  src: url("/brand/dm-700.ttf") format("truetype");
   font-weight: 700;
   font-display: swap;
 }
@@ -107,7 +107,7 @@
 .rm-home .hero-copy h1 {
   font:
     700 clamp(44px, 4.65vw, 78px)/0.94 Barlow,
-    'Arial Narrow',
+    "Arial Narrow",
     Arial,
     sans-serif;
   letter-spacing: -0.4px;
@@ -308,7 +308,7 @@
 .rm-home .tabs a:hover {
   background: #eee;
 }
-.rm-home .tabs a[aria-current='page'] {
+.rm-home .tabs a[aria-current="page"] {
   color: white;
   background: #202020;
 }
@@ -613,7 +613,7 @@
   object-position: center top;
 }
 .rm-home .clash-film::after {
-  content: '';
+  content: "";
   position: absolute;
   inset: 0;
   background: linear-gradient(transparent 25%, #000c 88%);
@@ -1299,35 +1299,244 @@
   gap: 12px;
   margin: 0 0 24px;
 }
-.rm-home .availability-control .availability { margin: 0; flex: 1 1 280px; }
-.rm-home .region-form { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 13px; font-weight: 700; }
-.rm-home .region-form select, .rm-home .region-form button { border: 1px solid #b8b2a7; padding: 6px 8px; border-radius: 3px; background: transparent; color: var(--ink); }
-.rm-home .region-form button { background: var(--ink); color: white; cursor: pointer; border-color: var(--ink); }
-.rm-home .discovery :is(.panned-shelf,.hidden-gems,.upcoming-shelf) { margin-top: var(--section-gap); }
-.rm-home .shelf-note { font-size: 14px; color: var(--muted); margin: -12px 0 24px; }
-.rm-home .roster-rate { margin-top: 6px; }
-.rm-home .roster-tag { order: 2; min-height: 0; margin-top: 10px; }
-.rm-home .weekly-shelf { margin-top: var(--section-gap); }
-.rm-home .weekly-credit { display: flex; align-items: center; gap: 12px; margin: -8px 0 24px; }
-.rm-home .weekly-credit .shelf-note { margin: 0; }
+.rm-home .availability-control .availability {
+  margin: 0;
+  flex: 1 1 280px;
+}
+.rm-home .region-form {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 700;
+}
+.rm-home .region-form select,
+.rm-home .region-form button {
+  border: 1px solid #b8b2a7;
+  padding: 6px 8px;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--ink);
+}
+.rm-home .region-form button {
+  background: var(--ink);
+  color: white;
+  cursor: pointer;
+  border-color: var(--ink);
+}
+.rm-home .discovery :is(.panned-shelf, .hidden-gems, .upcoming-shelf) {
+  margin-top: var(--section-gap);
+}
+.rm-home .shelf-note {
+  font-size: 14px;
+  color: var(--muted);
+  margin: -12px 0 24px;
+}
+.rm-home .roster-rate {
+  margin-top: 6px;
+}
+.rm-home .roster-tag {
+  order: 2;
+  min-height: 0;
+  margin-top: 10px;
+}
+.rm-home .weekly-shelf {
+  margin-top: var(--section-gap);
+}
+.rm-home .weekly-credit {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: -8px 0 24px;
+}
+.rm-home .weekly-credit .shelf-note {
+  margin: 0;
+}
 
 /* Visible, independent release shelves; the country selector applies to all of them. */
-.rm-home .availability-shelves { scroll-margin-top: 85px; }
-.rm-home .availability-control { margin-bottom: 30px; gap: 14px; align-items: center; }
-.rm-home .availability-region { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 14px; }
-.rm-home .availability-region strong { font-weight: 700; font-size: 15px; }
-.rm-home .availability-region span { font-size: 14px; color: var(--muted); }
-.rm-home .region-form { align-items: center; }
-.rm-home .region-form select { min-width: 154px; cursor: pointer; }
-.rm-home .region-form .mx-country small { display: block; color: var(--muted); font-weight: 400; }
-.rm-home .release-shelf + .release-shelf, .rm-home .watch-shelf { margin-top: var(--section-gap); }
-.rm-home .release-shelf, .rm-home .upcoming-shelf { scroll-margin-top: 85px; }
-.rm-home .release-detail { font-size: 14px; font-weight: 700; color: var(--muted); margin: 5px 0 8px; line-height: 1.35; }
-.rm-home .release-card .film-meta { margin-top: 2px; }
-.rm-home .release-card { min-width: 0; }
+.rm-home .availability-shelves {
+  scroll-margin-top: 85px;
+}
+.rm-home .availability-control {
+  margin-bottom: 30px;
+  gap: 14px;
+  align-items: center;
+}
+.rm-home .availability-region {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px 14px;
+}
+.rm-home .availability-region strong {
+  font-weight: 700;
+  font-size: 15px;
+}
+.rm-home .availability-region span {
+  font-size: 14px;
+  color: var(--muted);
+}
+.rm-home .region-form {
+  align-items: center;
+}
+.rm-home .region-form select {
+  min-width: 154px;
+  cursor: pointer;
+}
+.rm-home .region-form .mx-country small {
+  display: block;
+  color: var(--muted);
+  font-weight: 400;
+}
+.rm-home .release-shelf + .release-shelf,
+.rm-home .watch-shelf {
+  margin-top: var(--section-gap);
+}
+.rm-home .release-shelf,
+.rm-home .upcoming-shelf {
+  scroll-margin-top: 85px;
+}
+.rm-home .release-detail {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--muted);
+  margin: 5px 0 8px;
+  line-height: 1.35;
+}
+.rm-home .release-card .film-meta {
+  margin-top: 2px;
+}
+.rm-home .release-card {
+  min-width: 0;
+}
 @media (max-width: 680px) {
-  .rm-home .availability-control { gap: 10px; margin-bottom: 24px; }
-  .rm-home .availability-region { flex-direction: column; gap: 2px; }
-  .rm-home .region-form select { min-width: 120px; max-width: 165px; }
-  .rm-home .release-detail { font-size: 13px; }
+  .rm-home .availability-control {
+    gap: 10px;
+    margin-bottom: 24px;
+  }
+  .rm-home .availability-region {
+    flex-direction: column;
+    gap: 2px;
+  }
+  .rm-home .region-form select {
+    min-width: 120px;
+    max-width: 165px;
+  }
+  .rm-home .release-detail {
+    font-size: 13px;
+  }
+}
+
+/* Interleave an editorial dark band and a critic profile with the catalogue shelves. */
+.rm-home .panned-band {
+  background: #191818;
+  color: #fff;
+  padding-block: 54px 60px;
+}
+.rm-home .panned-band .section-heading h2 {
+  color: #fff;
+}
+.rm-home .panned-band .section-heading h2 em {
+  color: #ff6964;
+}
+.rm-home .panned-band .shelf-note,
+.rm-home .panned-band .film-count {
+  color: #e2d6d1;
+}
+.rm-home .panned-band .film-name {
+  color: #fff;
+}
+.rm-home .panned-band .film-score {
+  color: #ff6964;
+}
+.rm-home .panned-band .film-image {
+  background-color: #292525;
+}
+.rm-home .discovery-tail > :first-child {
+  margin-top: 0 !important;
+}
+.rm-home .weekly-feature {
+  display: grid;
+  grid-template-columns: minmax(180px, 1fr) minmax(0, 3fr);
+  gap: 38px;
+  align-items: start;
+}
+.rm-home .weekly-profile {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 18px 0;
+}
+.rm-home .weekly-profile > strong {
+  font:
+    700 30px/1.1 Barlow,
+    Impact,
+    sans-serif;
+}
+.rm-home .weekly-profile > span {
+  font-size: 15px;
+  color: var(--muted);
+}
+.rm-home .weekly-picks {
+  display: grid;
+  gap: 20px;
+}
+.rm-home .weekly-pick {
+  display: grid;
+  grid-template-columns: minmax(150px, 1fr) minmax(0, 1.65fr);
+  gap: 20px;
+  align-items: center;
+}
+.rm-home .weekly-pick-media {
+  display: block;
+  position: relative;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+}
+.rm-home .weekly-pick .film-name {
+  margin-top: 0;
+}
+.rm-home .weekly-pick blockquote {
+  margin: 8px 0;
+  line-height: 1.45;
+  color: #423c36;
+  font-size: 15px;
+}
+.rm-home .weekly-pick .text-link {
+  font-size: 13px;
+}
+.rm-home .review-excerpt {
+  display: block;
+  overflow: visible;
+  -webkit-line-clamp: unset;
+}
+@media (max-width: 700px) {
+  .rm-home .panned-band {
+    padding-block: 36px;
+  }
+  .rm-home .weekly-feature {
+    grid-template-columns: 1fr;
+    gap: 18px;
+  }
+  .rm-home .weekly-profile {
+    align-items: center;
+    text-align: center;
+    padding: 0 0 12px;
+  }
+  .rm-home .weekly-pick {
+    grid-template-columns: minmax(100px, 0.9fr) minmax(0, 1.1fr);
+    gap: 12px;
+  }
+  .rm-home .weekly-pick blockquote {
+    font-size: 14px;
+  }
+}
+.rm-home
+  :is(.hero-image, .review-thumb, .film-image, .clash-film)
+  img[data-artwork-poster="true"] {
+  object-fit: contain;
+  object-position: center;
+  background: #191919;
 }

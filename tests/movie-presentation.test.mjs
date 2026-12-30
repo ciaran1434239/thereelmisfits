@@ -70,6 +70,14 @@ test("Dune remains selectable as a lead at the new 60% boundary", () => {
   assert.equal(charts([film]).hero.id, 1170608);
   assert.equal(
     headline(film.title, film.pct, film.count),
-    "Thumbs up for Dune: Part Three",
+    "Dune: Part Three breaks the comments section",
   );
+});
+
+test("known weak backdrops are excluded and text-free alternatives considered", async () => {
+  const { preferredStills } = await import("../lib/data/movie-presentation.ts");
+  const weak = "/9Wf1xwPOycnxvdVnpr6Di381Zf.jpg";
+  const alt = {file_path:"/better.jpg",width:1920,height:1080,iso_639_1:null,vote_count:5};
+  assert.deepEqual(preferredStills(1422011,weak,[{...alt,file_path:weak,vote_count:20},alt]),["/better.jpg"]);
+  assert.deepEqual(preferredStills(1422011,weak,[]),[]);
 });

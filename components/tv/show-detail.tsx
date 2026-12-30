@@ -15,7 +15,7 @@ import { videoId } from "@/lib/data/home-rules";
 import { MIN_REVIEWS_FOR_VERDICT } from "@/lib/utils/consensus-config";
 import { CountryPicker } from "@/components/movie/country-picker";
 import { visitorRegion } from "@/lib/data/home-discovery";
-import { REGIONS } from "@/lib/data/availability-rules";
+import { REGIONS, providerNames } from "@/lib/data/availability-rules";
 import { Play } from "lucide-react";
 import "@/app/home.css";
 import "./tv.css";
@@ -208,7 +208,7 @@ export async function ShowDetail({
                   providers[k]?.length ? (
                     <p key={k}>
                       <strong>{["Subscription", "Rent", "Buy"][i]}</strong>
-                      {providers[k].map((p: any) => p.provider_name).join(", ")}
+                      {providerNames(providers[k]).join(", ")}
                     </p>
                   ) : null,
                 )

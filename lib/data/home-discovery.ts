@@ -1,3 +1,8 @@
+import {
+  needsAlternateStill,
+  preferredStills,
+  type Backdrop,
+} from "./movie-presentation";
 import { isHiddenGem, type GemSignals } from "./hidden-gem-rules";
 import { hiddenGems, type Film } from "./home-rules";
 import { headers } from "next/headers";
@@ -33,6 +38,7 @@ interface TmdbResult extends ReleaseEvidence {
   keywords?: { keywords?: { name: string }[] };
   title?: string;
   adult?: boolean;
+  images?: { backdrops?: Backdrop[] };
 }
 
 const KEY = process.env.TMDB_API_KEY;
@@ -176,9 +182,28 @@ export async function homeArtwork(
   backdrop: string | null,
   hero = false,
 ) {
+  const size = hero ? "w1280" : "w780";
+  if (needsAlternateStill(movieId)) {
+    const d = await tmdb<TmdbResult>(
+      "movie/" +
+        movieId +
+        "?append_to_response=images&include_image_language=en,null",
+    );
+    if (d?.id === movieId) {
+      const alternative = preferredStills(
+        movieId,
+        d.backdrop_path,
+        d.images?.backdrops,
+      )[0];
+      return (
+        filmArtwork(alternative, size) ?? filmArtwork(d.poster_path, "w500")
+      );
+    }
+    // Preserve the known artwork if the API is temporarily unavailable.
+  }
   const path =
     backdrop || (await tmdb<TmdbResult>("movie/" + movieId))?.backdrop_path;
-  return filmArtwork(path, hero ? "w1280" : "w780");
+  return filmArtwork(path, size);
 }
 
 export async function visitorRegion(requested?: string) {
@@ -231,7 +256,6 @@ const releaseDetails = (id: number) =>
 export async function getAvailabilityShelves(
   films: Film[],
   region: Region,
-  excluded: Set<number>,
   limit = 4,
 ) {
   const today = new Date().toISOString().slice(0, 10);
@@ -263,7 +287,8 @@ export async function getAvailabilityShelves(
       }),
     ),
   ]);
-  const used = new Set(excluded);
+  // Availability is a separate browsing intent from editorial rows.
+  const used = new Set<number>();
   const scores = new Map(films.map((f) => [f.id, f]));
   const checked = new Map<number, Promise<TmdbResult | null>>();
   const getDetails = (id: number) => {
@@ -275,11 +300,18 @@ export async function getAvailabilityShelves(
   };
   async function select(list: CatalogueCandidate[], kind: AvailabilityShelf) {
     // Keep TMDB relevance order, but don't duplicate a film from another row.
-    const reviewRank = (id: number) =>
-      (scores.get(id)?.count ?? 0) >= 5 ? 2 : scores.has(id) ? 1 : 0;
+    const reviewRank = (id: number) => scores.get(id)?.count ?? 0;
     const candidates = list
-      .filter((f) => !used.has(f.id))
-      .sort((a, b) => reviewRank(b.id) - reviewRank(a.id))
+      .filter(
+        (f) => !used.has(f.id) && (kind !== "new" || reviewRank(f.id) >= 5),
+      )
+      .sort((a, b) =>
+        kind === "cinemas"
+          ? // Within now playing, preserve TMDB's relevance order for films with
+            // any reviews, including recent releases with a score still pending.
+            Number(scores.has(b.id)) - Number(scores.has(a.id))
+          : reviewRank(b.id) - reviewRank(a.id),
+      )
       .slice(0, 32);
     const selected: AvailabilityCardFilm[] = [];
     for (let i = 0; i < candidates.length && selected.length < limit; i += 8) {
@@ -298,6 +330,9 @@ export async function getAvailabilityShelves(
         );
         if (!evidence) continue;
         const artwork =
+          (needsAlternateStill(f.id)
+            ? await homeArtwork(f.id, d.backdrop_path ?? null)
+            : null) ??
           filmArtwork(d.backdrop_path) ??
           filmArtwork(f.backdrop_path) ??
           filmArtwork(d.poster_path, "w500") ??
@@ -310,13 +345,16 @@ export async function getAvailabilityShelves(
           ...evidence,
           score: scores.get(f.id),
         });
-        used.add(f.id);
+        if (kind !== "new") used.add(f.id);
       }
     }
     return selected;
   }
   const cinemas = await select(cinemaList, "cinemas");
-  const recent = await select(newList, "new");
+  const newScored = await select(newList, "new");
+  // A shelf of pending scores does not add useful review content.
+  const recent = newScored.length >= 2 ? newScored : [];
+  recent.forEach((f) => used.add(f.id));
   const streaming = await select(streamList, "streaming");
   return { cinemas, recent, streaming };
 }

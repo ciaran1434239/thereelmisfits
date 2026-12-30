@@ -77,3 +77,18 @@ test('weekly picks contain genuine recent recommends and exclude previously disp
   assert.ok(chosen.picks.every(p=>p.recommend===true && p.movie_id>2 && p.creator.id===chosen.critic.id));
   assert.equal(weeklyCriticPicks(pool,now,new Set([1,2])).critic.id,chosen.critic.id);
 });
+
+test('launch week prefers an eligible known critic; later selection is stable and rotating', async () => {
+  const { weeklyCriticPicks } = await import('../lib/data/critic-roster.ts');
+  const pool = [...rows('a',25,20), ...rows('jeremyjahns',25,15)];
+  const launch = Date.parse('2026-12-30T12:00:00Z');
+  assert.equal(weeklyCriticPicks(pool,launch,new Set()).critic.handle,'jeremyjahns');
+  assert.equal(weeklyCriticPicks(pool,launch+7*86400000,new Set()).critic.handle,'a');
+});
+
+test('weekly picks do not feature an older recommendation superseded by a skip', async () => {
+  const { weeklyCriticPicks } = await import('../lib/data/critic-roster.ts');
+  const pool = rows('a',25,20);
+  pool.push({...pool[0], reviewId:'z-later', recommend:false});
+  assert.ok(weeklyCriticPicks(pool,now,new Set()).picks.every(v=>v.movie_id!==1));
+});

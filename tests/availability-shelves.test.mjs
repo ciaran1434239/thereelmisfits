@@ -191,3 +191,22 @@ test("Coming soon is an actual first future local theatrical release; invalid da
     null,
   );
 });
+
+test("Prime Video aliases and repeated names become one provider per viewing method", async () => {
+  const { providerNames } = await import("../lib/data/availability-rules.ts");
+  assert.deepEqual(
+    providerNames([
+      { provider_name: "Amazon Prime Video" },
+      { provider_name: "Prime Video" },
+      { provider_name: "Amazon Prime Video with Ads" },
+      { provider_name: "Netflix" },
+      { provider_name: "Netflix " },
+      { provider_name: "Amazon Video" },
+    ]),
+    ["Prime Video", "Netflix", "Amazon Video"],
+  );
+  assert.deepEqual(
+    providerNames([{ provider_name: "Amazon Prime Video with Ads" }]),
+    ["Prime Video (with ads)"],
+  );
+});

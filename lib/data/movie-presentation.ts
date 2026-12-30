@@ -41,7 +41,7 @@ export function standoutTake<T extends Take>(
         a.quote!.length - b.quote!.length,
     )[0];
 }
-type Backdrop = {
+export type Backdrop = {
   file_path?: string;
   width?: number;
   height?: number;
@@ -71,4 +71,27 @@ export function stillCandidates(
     .map((i) => i.file_path!);
   // Try the catalogue's best-rated text-free alternatives, then its default.
   return [...new Set([...candidates.slice(0, 3), primary].filter(valid))];
+}
+
+// Exact catalogue IDs and previously reported weak artwork, not fuzzy title matching.
+// Exclude the bad defaults and prefer text-free landscape alternatives.
+const weakBackdrops: Record<number, string> = {
+  1422011: "/9Wf1xwPOycnxvdVnpr6Di381Zf.jpg", // It Ends
+  1400940: "/xSDoxv4pHvs4xZjvTb0Iqg1A6ro.jpg", // Clayface
+  1300968: "/aqFZcr2dxSZ2UwWSo1WC6C0rwDf.jpg", // Hunger Games
+};
+export function needsAlternateStill(id: number) {
+  return Object.hasOwn(weakBackdrops, id);
+}
+export function preferredStills(
+  id: number,
+  primary?: string | null,
+  images: Backdrop[] = [],
+) {
+  const weak = weakBackdrops[id];
+  const ordered = stillCandidates(
+    primary,
+    images.filter((i) => !weak || i.file_path !== weak),
+  );
+  return weak ? ordered.filter((path) => path !== weak) : ordered;
 }

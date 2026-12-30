@@ -2,7 +2,7 @@ import { verifiedNeutral } from "@/lib/reviews/scope";
 import { distinctScored, tally } from "@/lib/data/critic-score";
 import { Art, details, Posters } from "@/components/movie/explore";
 import { visitorRegion } from "@/lib/data/home-discovery";
-import { REGIONS } from "@/lib/data/availability-rules";
+import { REGIONS, providerNames } from "@/lib/data/availability-rules";
 import {
   displayMovieTitle,
   displayQuote,
@@ -17,7 +17,7 @@ import "../../home.css";
 import { CountryPicker } from "@/components/movie/country-picker";
 import { MovieStill } from "@/components/movie/movie-still";
 import { Play } from "lucide-react";
-import { standoutTake, stillCandidates } from "@/lib/data/movie-presentation";
+import { standoutTake, preferredStills } from "@/lib/data/movie-presentation";
 
 type Person = {
   id: number;
@@ -188,7 +188,7 @@ export default async function Movie({
           <div className="mx-still">
             <MovieStill
               key={id}
-              paths={stillCandidates(m.backdrop_path, m.images?.backdrops)}
+              paths={preferredStills(Number(id), m.backdrop_path, m.images?.backdrops)}
               poster={m.poster_path}
             />
           </div>
@@ -294,7 +294,7 @@ export default async function Movie({
                 providers[k]?.length ? (
                   <p key={k}>
                     <strong>{["Subscription", "Rent", "Buy"][i]}</strong>
-                    {providers[k].map((p: any) => p.provider_name).join(", ")}
+                    {providerNames(providers[k]).join(", ")}
                   </p>
                 ) : null,
               )

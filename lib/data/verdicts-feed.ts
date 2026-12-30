@@ -2,10 +2,12 @@ import { getCatalogue } from "./film-catalogue";
 import {
   PUBLIC_QUALITY_STATUSES,
   displayMovieTitle,
+  displayQuote,
 } from "@/lib/data/review-integrity";
 import { supabase } from "@/lib/supabase";
 import { durationSeconds, isShortReview } from "./review-format";
 import { videoId } from "./home-rules";
+import { selectDiverseReviews } from "./latest-review-rules";
 
 export interface VerdictItem {
   reviewId: string;
@@ -44,7 +46,7 @@ export async function getVerdictsFeed(
   filter: VerdictFilter = "all",
   limit = 24,
   excludeMovieIds: number[] = [],
-  options: { excludeShorts?: boolean } = {},
+  options: { excludeShorts?: boolean; distinctCritics?: boolean } = {},
 ): Promise<VerdictItem[]> {
   // One entry per movie (its latest verdict). Widen the window until there are enough movies.
   for (const days of [7, 30, 365, null]) {
@@ -55,9 +57,11 @@ export async function getVerdictsFeed(
     const candidates = rows.filter((v) => !excludeMovieIds.includes(v.movieId));
     // Check format before grouping so a full-length review can replace a Short.
     const eligible = options.excludeShorts
-      ? await landscapeReviews(candidates, limit)
+      ? await landscapeReviews(candidates, limit, !!options.distinctCritics)
       : candidates;
-    const items = groupByMovie(eligible);
+    const items = options.distinctCritics
+      ? selectDiverseReviews(eligible, limit)
+      : groupByMovie(eligible);
     if (items.length >= limit || days === null)
       return withTotals(items.slice(0, limit));
   }
@@ -66,7 +70,11 @@ export async function getVerdictsFeed(
 
 // Only used on the homepage. Metadata is cached; score totals and other feeds
 // continue to include all scored reviews. Do not send API keys to the browser.
-async function landscapeReviews(rows: VerdictItem[], limit: number) {
+async function landscapeReviews(
+  rows: VerdictItem[],
+  limit: number,
+  distinctCritics: boolean,
+) {
   const candidates = rows.filter((r) => !isShortReview(r));
   const eligible: VerdictItem[] = [];
   const seen = new Set<number>();
@@ -87,7 +95,12 @@ async function landscapeReviews(rows: VerdictItem[], limit: number) {
         seen.add(review.movieId);
       }
     }
-    if (seen.size >= limit) break;
+    if (
+      distinctCritics
+        ? selectDiverseReviews(eligible, limit).length >= limit
+        : seen.size >= limit
+    )
+      break;
   }
   return eligible;
 }
@@ -258,4 +271,22 @@ export async function getPosterRailFilms(limit = 6): Promise<PosterFilm[]> {
       reviewCount: b.count,
       pctPositive: Math.round((b.recs / b.count) * 100),
     }));
+}
+
+// The weekly feature uses the exact review chosen by the roster, not a random
+// quote from the same film. Withheld reviews cannot supply editorial excerpts.
+export async function getPickQuotes(ids: string[]) {
+  if (!ids.length) return new Map<string, string>();
+  const { data } = await supabase
+    .from("reviews")
+    .select("id,snippet,recommend")
+    .in("id", ids)
+    .in("quality_status", PUBLIC_QUALITY_STATUSES)
+    .eq("recommend", true);
+  return new Map(
+    (data ?? []).flatMap((r) => {
+      const quote = displayQuote(r.snippet, true, 180);
+      return quote ? [[String(r.id), quote] as const] : [];
+    }),
+  );
 }

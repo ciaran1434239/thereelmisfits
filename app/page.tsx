@@ -22,7 +22,11 @@ import {
   filmArtwork,
   type AvailabilityCardFilm,
 } from "@/lib/data/home-discovery";
-import { getVerdictsFeed, type VerdictItem } from "@/lib/data/verdicts-feed";
+import {
+  getVerdictsFeed,
+  getPickQuotes,
+  type VerdictItem,
+} from "@/lib/data/verdicts-feed";
 import { getScoreTier } from "@/lib/utils/score-tier";
 import { CountryPicker } from "@/components/movie/country-picker";
 import "./home.css";
@@ -140,7 +144,7 @@ async function Review({
 }) {
   const video = videoId(r.youtubeVideoId);
   const still = await homeArtwork(r.movieId, r.movieBackdropPath ?? null);
-  const snippet = displayQuote(r.snippet, r.recommend, 95);
+  const snippet = displayQuote(r.snippet, r.recommend, 180);
   const verdict = r.recommend ? "Recommends" : "Skip it";
   return (
     <article className="review-card">
@@ -356,6 +360,7 @@ export default async function HomePage({
   );
   const reviews = await getVerdictsFeed("all", 6, [...featured], {
     excludeShorts: true,
+    distinctCritics: true,
   });
   const used = new Set([
     ...featured,
@@ -366,17 +371,23 @@ export default async function HomePage({
   panned.forEach((f) => used.add(f.id));
   const gems = await selectHiddenGems(films, used);
   gems.forEach((f) => used.add(f.id));
-  const availability = await getAvailabilityShelves(films, region, used);
+  const availability = await getAvailabilityShelves(films, region);
   [
     ...availability.cinemas,
     ...availability.recent,
     ...availability.streaming,
   ].forEach((f) => used.add(f.id));
-  const watchList = picks.filter((f) => !used.has(f.id)).slice(0, 8);
-  watchList.forEach((f) => used.add(f.id));
+  // Reserve the weekly feature before the generic recommendations shelf.
   const weekly = weeklyCriticPicks(votes, Date.now(), used);
   weekly?.picks.forEach((v) => used.add(v.movie_id));
-  const upcoming = await comingSoon(region, used);
+  const watchList = picks.filter((f) => !used.has(f.id)).slice(0, 8);
+  watchList.forEach((f) => used.add(f.id));
+  const [upcoming, pickQuotes] = await Promise.all([
+    comingSoon(region, used),
+    getPickQuotes(
+      weekly?.picks.flatMap((v) => (v.reviewId ? [v.reviewId] : [])) ?? [],
+    ),
+  ]);
   const hasAvailability =
     availability.cinemas.length +
       availability.recent.length +
@@ -469,7 +480,7 @@ export default async function HomePage({
             id="in-cinemas"
             title="In"
             emphasis="cinemas"
-            note="Listed as now playing · Local theatrical releases within 45 days"
+            note="Recent theatrical releases listed as now playing · Check local cinema listings"
             films={availability.cinemas}
             region={region}
           />
@@ -485,7 +496,7 @@ export default async function HomePage({
             id="streaming"
             title="Now"
             emphasis="streaming"
-            note="Included with streaming subscriptions · Availability via JustWatch / TMDB"
+            note="Included with streaming subscriptions · via JustWatch"
             films={availability.streaming}
             region={region}
             streaming
@@ -514,23 +525,28 @@ export default async function HomePage({
           </section>
         )}
         <MeetCritics critics={critics} />
-        {!!panned.length && (
-          <section className="panned-shelf">
+      </div>
+      {!!panned.length && (
+        <section className="panned-band">
+          <div className="wrap">
             <div className="section-heading">
               <h2>
                 Thumbs <em>down</em>
               </h2>
             </div>
             <p className="shelf-note">
-              Below 40% recommended · 5+ scored reviews in the last 90 days
+              The critics weren't impressed. Below 40% recommended in the last
+              90 days (5+ scored reviews).
             </p>
             <div className="film-grid">
               {panned.map((f) => (
                 <FilmCard region={region} key={f.id} film={f} recent />
               ))}
             </div>
-          </section>
-        )}
+          </div>
+        </section>
+      )}
+      <div className="wrap discovery discovery-tail">
         {!!gems.length && (
           <section className="hidden-gems">
             <div className="section-heading">
@@ -539,8 +555,8 @@ export default async function HomePage({
               </h2>
             </div>
             <p className="shelf-note">
-              80%+ recommended · 5–10 scored reviews · Low audience reach on
-              TMDB
+              Great films hardly anyone's talking about. 80%+ recommended from
+              5–10 scored reviews.
             </p>
             <div className="film-grid">
               {gems.map((f) => (
@@ -553,7 +569,7 @@ export default async function HomePage({
           <section className="weekly-shelf">
             <div className="section-heading">
               <h2>
-                {weekly.critic.name}’s <em>picks</em>
+                Picks from <em>{weekly.critic.name}</em>
               </h2>
               {weekly.critic.handle && (
                 <Link
@@ -564,33 +580,54 @@ export default async function HomePage({
                 </Link>
               )}
             </div>
-            <div className="weekly-credit">
-              <Avatar
-                size={44}
-                name={weekly.critic.name}
-                src={weekly.critic.avatarUrl}
-              />
-              <p className="shelf-note">
-                One critic, different each week · Recent recommendations
-              </p>
-            </div>
-            <div className="film-grid">
-              {weekly.picks.map((v) => (
-                <Link
-                  key={v.movie_id}
-                  className="watch-card"
-                  href={`/movie/${v.movie_id}?region=${region}`}
-                >
-                  <div className="film-image">
-                    <ReviewArtwork
-                      src={filmArtwork(v.backdrop)}
-                      title={v.title}
-                    />
-                  </div>
-                  <h3 className="film-name">{v.title}</h3>
-                  <Verdict yes />
-                </Link>
-              ))}
+            <div className="weekly-feature">
+              <div className="weekly-profile">
+                <Avatar
+                  size={132}
+                  name={weekly.critic.name}
+                  src={weekly.critic.avatarUrl}
+                />
+                <strong>{weekly.critic.name}</strong>
+                <span>Recent recommendations</span>
+              </div>
+              <div className="weekly-picks">
+                {weekly.picks.map(async (v) => {
+                  const quote = v.reviewId ? pickQuotes.get(v.reviewId) : null;
+                  const video = videoId(v.youtubeVideoId ?? null);
+                  return (
+                    <article className="weekly-pick" key={v.movie_id}>
+                      <Link
+                        href={`/movie/${v.movie_id}?region=${region}`}
+                        className="weekly-pick-media film-image"
+                      >
+                        <ReviewArtwork
+                          src={await homeArtwork(v.movie_id, v.backdrop)}
+                          title={v.title}
+                        />
+                      </Link>
+                      <div className="weekly-pick-copy">
+                        <Link
+                          href={`/movie/${v.movie_id}?region=${region}`}
+                          className="film-name"
+                        >
+                          {v.title}
+                        </Link>
+                        {quote && <blockquote>“{quote}”</blockquote>}
+                        {video && (
+                          <a
+                            className="text-link"
+                            href={watch(video)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          >
+                            Watch the review
+                          </a>
+                        )}
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
             </div>
           </section>
         )}

@@ -40,6 +40,25 @@ export function regionalDate(
 
 export type AvailabilityShelf = "cinemas" | "new" | "streaming";
 export type Provider = { provider_name?: string };
+// Merge repeated labels within a viewing method, not across rent/buy/subscription.
+export function providerNames(providers: Provider[] = []): string[] {
+  const names = new Map<string, string>();
+  for (const p of providers) {
+    const raw = p.provider_name?.trim().replace(/\s+/g, " ");
+    if (!raw) continue;
+    const prime = /^(?:amazon )?prime video(?: with ads)?$/i.test(raw);
+    if (prime) {
+      const label = /with ads$/i.test(raw)
+        ? "Prime Video (with ads)"
+        : "Prime Video";
+      if (!names.has("prime video") || label === "Prime Video")
+        names.set("prime video", label);
+    } else {
+      names.set(raw.toLowerCase(), names.get(raw.toLowerCase()) ?? raw);
+    }
+  }
+  return [...names.values()];
+}
 export type ReleaseEvidence = {
   status?: string;
   release_date?: string | null;
@@ -125,13 +144,9 @@ export function qualifyAvailability(
   }
   // Subscription listings are not a release date and do not imply novelty.
   // An exact regional provider entry is required; rental/purchase do not count.
-  const providers = [
-    ...new Set(
-      (movie["watch/providers"]?.results?.[region]?.flatrate ?? [])
-        .map((p) => p.provider_name?.trim())
-        .filter((name): name is string => !!name),
-    ),
-  ];
+  const providers = providerNames(
+    movie["watch/providers"]?.results?.[region]?.flatrate ?? [],
+  );
   if (!providers.length || (localPublic && localPublic > today)) return null;
   return { date: localPublic ?? primary, providers };
 }

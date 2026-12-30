@@ -1,8 +1,9 @@
-import type { Vote } from './home-rules';
+import { distinctScored } from "./critic-score.ts";
+import type { Vote } from "./home-rules";
 
 export const CRITIC_MINIMUM = 20;
 const WINDOW_MS = 90 * 86400000;
-export type Critic = NonNullable<Vote['creator']> & {
+export type Critic = NonNullable<Vote["creator"]> & {
   count: number;
   yes: number;
   pct: number;
@@ -33,10 +34,10 @@ export function summarizeCritics(votes: Vote[], now: number): Critic[] {
     };
     c.count++;
     if (v.recommend) c.yes++;
-    const date = Date.parse(v.posted_at ?? '');
+    const date = Date.parse(v.posted_at ?? "");
     if (Number.isFinite(date) && date <= now) {
       if (date >= now - WINDOW_MS) c.recent++;
-      const reviewId = v.reviewId ?? '';
+      const reviewId = v.reviewId ?? "";
       if (
         !c.latest ||
         date > c.latest.date ||
@@ -93,23 +94,82 @@ export function selectCritics(critics: Critic[], limit = 6): FeaturedCritic[] {
     highest &&
     lowest.yes * highest.count !== highest.yes * lowest.count
   ) {
-    add(lowest, 'Hardest to please');
-    add(highest, 'Most generous');
+    add(lowest, "Hardest to please");
+    add(highest, "Most generous");
   }
-  if (activity.length > 1) add(activity[0], 'Most active lately');
+  if (activity.length > 1) add(activity[0], "Most active lately");
   for (const c of activity) add(c, null);
   return selected;
 }
 
-export function weeklyCriticPicks(votes: Vote[], now: number, excluded: Set<number>) {
-  const active = summarizeCritics(votes, now).filter(c => c.count >= CRITIC_MINIMUM && c.recent > 0);
-  const candidates = active.map(critic => {
-    const recent = votes.filter(v => v.creator?.id === critic.id && v.recommend === true && !excluded.has(v.movie_id)
-      && Date.parse(v.posted_at ?? '') >= now - WINDOW_MS && Date.parse(v.posted_at ?? '') <= now)
-      .sort((a,b) => Date.parse(b.posted_at ?? '') - Date.parse(a.posted_at ?? '') || a.movie_id-b.movie_id);
-    const picks = [...new Map(recent.map(v => [v.movie_id,v])).values()].slice(0,4);
-    return {critic,picks};
-  }).filter(c => c.picks.length >= 3).sort((a,b)=>a.critic.id.localeCompare(b.critic.id));
-  const week = Math.floor((now + 3*86400000)/(7*86400000)); // UTC Monday
-  return candidates.length ? candidates[week % candidates.length] ?? null : null;
+export function weeklyCriticPicks(
+  votes: Vote[],
+  now: number,
+  excluded: Set<number>,
+) {
+  // A critic who later changes their verdict should not still have the old
+  // recommendation displayed as a current pick.
+  const currentVotes = distinctScored(
+    votes.map((v, i) => ({ ...v, id: v.reviewId ?? String(i) })),
+    (v) => ({
+      target: String(v.movie_id),
+      creator: v.creator?.id,
+    }),
+  );
+  const active = summarizeCritics(currentVotes, now).filter(
+    (c) => c.count >= CRITIC_MINIMUM && c.recent > 0,
+  );
+  const candidates = active
+    .map((critic) => {
+      const recent = currentVotes
+        .filter(
+          (v) =>
+            v.creator?.id === critic.id &&
+            v.recommend === true &&
+            !excluded.has(v.movie_id) &&
+            Date.parse(v.posted_at ?? "") >= now - WINDOW_MS &&
+            Date.parse(v.posted_at ?? "") <= now,
+        )
+        .sort(
+          (a, b) =>
+            Date.parse(b.posted_at ?? "") - Date.parse(a.posted_at ?? "") ||
+            a.movie_id - b.movie_id,
+        );
+      const picks = recent
+        .filter(
+          (v, i) =>
+            recent.findIndex((other) => other.movie_id === v.movie_id) === i,
+        )
+        .slice(0, 3);
+      return { critic, picks };
+    })
+    .filter((c) => c.picks.length >= 3)
+    .sort((a, b) => a.critic.id.localeCompare(b.critic.id));
+  const week = Math.floor((now + 3 * 86400000) / (7 * 86400000)); // UTC Monday
+  // Lead launch week with a recognizable eligible channel, then rotate.
+  const launch = Math.floor(
+    (Date.parse("2026-12-30") + 3 * 86400000) / (7 * 86400000),
+  );
+  const preferred = [
+    "jeremyjahns",
+    "thecriticaldrinker",
+    "danmurrell",
+    "seanchandler",
+    "seanchandlertalksabout",
+    "nerdrotic",
+  ];
+  const first = preferred
+    .map((handle) =>
+      candidates.findIndex(
+        (c) => c.critic.handle?.toLowerCase().replace(/^@/, "") === handle,
+      ),
+    )
+    .find((i) => i >= 0);
+  const index = first ?? 0;
+  const offset =
+    (((week - launch) % candidates.length) + candidates.length) %
+    candidates.length;
+  return candidates.length
+    ? (candidates[(index + offset) % candidates.length] ?? null)
+    : null;
 }

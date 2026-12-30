@@ -33,8 +33,7 @@ const NAV = [
       {
         heading: 'Now',
         items: [
-          { label: 'In Cinemas Now', href: '/#availability' },
-          { label: 'New releases', href: '/#new-releases' },
+          { label: 'In Cinemas Now', href: '/#in-cinemas' },
           { label: 'Now streaming', href: '/#streaming' },
           { label: 'Coming Soon', href: '/#coming-soon' },
         ],

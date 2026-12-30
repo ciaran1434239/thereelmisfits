@@ -3,7 +3,7 @@ export function verdictKicker(pct: number, count: number) {
   if (count < 5) return "Early verdicts";
   if (pct === 0) return "Not one like";
   if (pct < 40) return "Thumbs down";
-  if (pct < 60) return "Comments section broken";
+  if (pct <= 60) return "Comments section broken";
   if (pct < 75) return "Thumbs up";
   if (pct < 100) return "Smash that like button";
   return "Zero dislikes";
@@ -11,9 +11,9 @@ export function verdictKicker(pct: number, count: number) {
 
 export function headline(title: string, pct: number, count: number) {
   const kicker = verdictKicker(pct, count);
-  if (count >= 5 && pct >= 40 && pct < 60)
+  if (count >= 5 && pct >= 40 && pct <= 60)
     return title + " breaks the comments section";
-  if (count >= 5 && ((pct >= 1 && pct < 40) || (pct >= 60 && pct < 75)))
+  if (count >= 5 && ((pct >= 1 && pct < 40) || (pct > 60 && pct < 75)))
     return kicker + " for " + title;
   return kicker + ": " + title;
 }
