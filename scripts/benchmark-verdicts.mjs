@@ -75,8 +75,18 @@ if (mode === "prepare") {
     ) ?? {}),
     ...s,
   }));
+  // Preserve all previously judged sources and avoid paying for repeat failed requests.
+  // Stop after a small buffer beyond the required 50 usable cases.
+  const retryMissing = process.env.BENCHMARK_RETRY_MISSING === "1";
   for (const row of rows) {
+    if (rows.filter(usable).length >= 54) break;
     if (usable(row)) continue;
+    if (
+      !retryMissing &&
+      Object.hasOwn(row, "metadata") &&
+      Object.hasOwn(row, "source")
+    )
+      continue;
     const [metadata, source] = await Promise.all([
       fetchVideoSource(row.youtube_video_id, yt),
       fetchTranscript(row.youtube_video_id, rapid),
