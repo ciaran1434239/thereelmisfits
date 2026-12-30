@@ -47,8 +47,20 @@ if (mode === "compare-v4")
     "V4 is archived. Use compare-v5; report-v4 still reads saved results.",
   );
 const experimental = mode === "compare-v5" || mode === "report-v5";
-const suffix = mode === "report-v4" ? ".v4" : experimental ? ".v5" : "";
-const resultsFile = file + "." + candidate + suffix + ".results.json";
+const baselineOnly = mode === "compare-baseline" || mode === "report-baseline";
+const suffix = baselineOnly
+  ? ".baseline"
+  : mode === "report-v4"
+    ? ".v4"
+    : experimental
+      ? ".v5"
+      : "";
+const resultsFile =
+  file +
+  "." +
+  (baselineOnly ? DEFAULT_MODEL : candidate) +
+  suffix +
+  ".results.json";
 const engine = experimental ? CANDIDATE_ENGINE_VERSION : ENGINE_VERSION;
 const read = async (p, fallback) => {
   try {
@@ -165,15 +177,21 @@ if (mode === "prepare" || fresh) {
       rows.length +
       ". Judge 50 cases independently before comparison. Missing captions do not count as a verdict.",
   );
-} else if (mode === "compare" || mode === "compare-v5") {
+} else if (
+  mode === "compare" ||
+  mode === "compare-v5" ||
+  mode === "compare-baseline"
+) {
   if (!ai || !tmdb)
     throw Error("OPENAI_API_KEY and TMDB_API_KEY must be configured locally.");
   const rows = await read(file, []);
   const valid = selectGold(rows);
-  const models = experimental
-    ? [candidate]
-    : [...new Set([DEFAULT_MODEL, candidate])];
-  if (!experimental && models.length !== 2)
+  const models = baselineOnly
+    ? [DEFAULT_MODEL]
+    : experimental
+      ? [candidate]
+      : [...new Set([DEFAULT_MODEL, candidate])];
+  if (!experimental && !baselineOnly && models.length !== 2)
     throw Error(
       "Choose a different candidate model from the production baseline.",
     );
@@ -285,7 +303,12 @@ if (mode === "prepare" || fresh) {
   console.log(
     "Comparison complete. Review every proposed quote in context, blind to model name, before deciding. No production writes.",
   );
-} else if (mode === "report" || mode === "report-v4" || mode === "report-v5") {
+} else if (
+  mode === "report" ||
+  mode === "report-v4" ||
+  mode === "report-v5" ||
+  mode === "report-baseline"
+) {
   const result = await read(resultsFile, null);
   if (!result) throw Error("No comparison results yet.");
   console.log(JSON.stringify(summarizeBenchmark(result.results), null, 2));
@@ -303,5 +326,5 @@ if (mode === "prepare" || fresh) {
   }
 } else
   throw Error(
-    "Usage: node --env-file=.env.local scripts/benchmark-verdicts.mjs prepare|prepare-fresh|compare|compare-v5|report|report-v4|report-v5 [private-file]",
+    "Usage: node --env-file=.env.local scripts/benchmark-verdicts.mjs prepare|prepare-fresh|compare|compare-v5|compare-baseline|report|report-v4|report-v5|report-baseline [private-file]",
   );
