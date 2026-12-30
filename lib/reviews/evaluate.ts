@@ -36,6 +36,7 @@ export async function evaluateReview(
   keys: { ai: string; tmdb: string },
   model?: string,
   ops = { extractReview, resolveTarget, verifyReview },
+  candidate = false,
 ): Promise<Evaluation> {
   const stop = (
     kind: "held" | "error" | "missing",
@@ -51,13 +52,14 @@ export async function evaluateReview(
     return stop("missing", "transcript_missing_unusable_or_too_long");
   const proposal = await ops.extractReview(source, transcript, keys.ai, model);
   if (!proposal) return stop("error", "extraction_unavailable");
-  const issue = identityIssue(proposal.identity, source, transcript);
+  const issue = identityIssue(proposal.identity, source, transcript, candidate);
   if (issue) return stop("held", issue);
   const target = await ops.resolveTarget(
     proposal.identity,
     source,
     keys.tmdb,
     transcript,
+    candidate,
   );
   if (!target) return stop("held", "catalogue_match_unconfirmed");
   if (
@@ -71,6 +73,7 @@ export async function evaluateReview(
     source,
     target,
     transcript,
+    candidate,
   );
   if (targetProblem) return stop("held", targetProblem, target);
   const verification = await ops.verifyReview(
@@ -87,6 +90,7 @@ export async function evaluateReview(
     verification,
     transcript,
     source.channelId,
+    candidate,
   );
   if (result.status !== "verified") return stop("held", result.reason, target);
   return { kind: "verified", target, result };

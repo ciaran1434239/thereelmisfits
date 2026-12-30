@@ -2,6 +2,7 @@ import {
   identityIssue,
   targetIssue,
   normalizeTitle,
+  catalogueTitle,
   televisionCue,
   explicitlyYear,
   titleMention,
@@ -73,6 +74,7 @@ function matchHit(
   hit: TmdbHit,
   type: "movie" | "tv",
   identity: Identity,
+  candidate = false,
 ): CatalogMatch | null {
   const title = type === "movie" ? hit.title : hit.name;
   const releaseDate =
@@ -87,8 +89,9 @@ function matchHit(
     type === "movie" ? hit.original_title : hit.original_name,
   ]
     .filter(Boolean)
-    .map((t) => normalizeTitle(t!));
-  if (!names.includes(normalizeTitle(identity.title ?? ""))) return null;
+    .map((t) => catalogueTitle(t!, candidate));
+  if (!names.includes(catalogueTitle(identity.title ?? "", candidate)))
+    return null;
   if (type === "tv" && BLOCKED_SHOWS.has(hit.id)) return null;
   return {
     id: hit.id,
@@ -109,9 +112,10 @@ export function chooseTmdbMatch(
   movies: TmdbHit[],
   shows: TmdbHit[],
   transcript?: string,
+  candidate = false,
 ): CatalogMatch | null {
   if (
-    identityIssue(identity, source, transcript) ||
+    identityIssue(identity, source, transcript, candidate) ||
     !identity.title ||
     !identity.medium ||
     identity.medium === "game"
@@ -122,7 +126,9 @@ export function chooseTmdbMatch(
   const opposite = identity.medium === "movie" ? "tv" : "movie";
   const date = Date.parse(source.publishedAt);
   const ownCandidates = own
-    .map((h) => matchHit(h, identity.medium as "movie" | "tv", identity))
+    .map((h) =>
+      matchHit(h, identity.medium as "movie" | "tv", identity, candidate),
+    )
     .filter((h): h is CatalogMatch => !!h)
     .filter(
       (h) =>
@@ -137,9 +143,16 @@ export function chooseTmdbMatch(
   if (unique.length !== 1) return null;
   const match = unique[0]!;
   // Canonical translated title can differ from title in the source; defer rather than guess.
-  if (targetIssue(identity, source, match, transcript)) return null;
+  if (targetIssue(identity, source, match, transcript, candidate)) return null;
   const crossMedium = other
-    .map((h) => matchHit(h, opposite, identity))
+    .map((h) =>
+      matchHit(
+        h,
+        opposite,
+        candidate ? { ...identity, season: null } : identity,
+        candidate,
+      ),
+    )
     .filter((h): h is CatalogMatch => !!h)
     .some(
       (h) =>
@@ -167,9 +180,10 @@ export async function resolveTarget(
   source: Source,
   tmdbKey: string,
   transcript?: string,
+  candidate = false,
 ): Promise<CatalogMatch | null> {
   if (
-    identityIssue(identity, source, transcript) ||
+    identityIssue(identity, source, transcript, candidate) ||
     !identity.title ||
     !identity.medium
   )
@@ -200,7 +214,9 @@ export async function resolveTarget(
         poster_path: null,
         cover_image_id: hit.cover?.image_id ?? null,
       };
-      return targetIssue(identity, source, match, transcript) ? null : match;
+      return targetIssue(identity, source, match, transcript, candidate)
+        ? null
+        : match;
     } catch {
       return null;
     }
@@ -215,7 +231,10 @@ export async function resolveTarget(
   if (identity.medium === "tv" && identity.season !== null) {
     const hits = shows.filter((s) =>
       [s.name, s.original_name].some(
-        (n) => n && normalizeTitle(n) === normalizeTitle(identity.title!),
+        (n) =>
+          n &&
+          catalogueTitle(n, candidate) ===
+            catalogueTitle(identity.title!, candidate),
       ),
     );
     await Promise.all(
@@ -243,5 +262,12 @@ export async function resolveTarget(
       }),
     );
   }
-  return chooseTmdbMatch(identity, source, movies, shows, transcript);
+  return chooseTmdbMatch(
+    identity,
+    source,
+    movies,
+    shows,
+    transcript,
+    candidate,
+  );
 }

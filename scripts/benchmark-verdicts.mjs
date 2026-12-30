@@ -3,9 +3,11 @@ import fs from "node:fs/promises";
 import { createHash } from "node:crypto";
 import path from "node:path";
 import { fetchVideoSource, fetchTranscript } from "../lib/reviews/source.ts";
+import { evaluateCandidate } from "../lib/reviews/candidate.ts";
 import { evaluateReview } from "../lib/reviews/evaluate.ts";
 import {
   DEFAULT_MODEL,
+  CANDIDATE_ENGINE_VERSION,
   ENGINE_VERSION,
   containsExactWords,
 } from "../lib/reviews/policy.ts";
@@ -32,7 +34,10 @@ const {
 } = process.env;
 if (!/^[\w.-]{1,80}$/.test(candidate))
   throw Error("Invalid candidate model ID.");
-const resultsFile = file + "." + candidate + ".results.json";
+const experimental = mode === "compare-v4" || mode === "report-v4";
+const resultsFile =
+  file + "." + candidate + (experimental ? ".v4" : "") + ".results.json";
+const engine = experimental ? CANDIDATE_ENGINE_VERSION : ENGINE_VERSION;
 const read = async (p, fallback) => {
   try {
     return JSON.parse(await fs.readFile(p, "utf8"));
@@ -120,13 +125,15 @@ if (mode === "prepare") {
       rows.length +
       ". Judge 50 cases independently before comparison. Missing captions do not count as a verdict.",
   );
-} else if (mode === "compare") {
+} else if (mode === "compare" || mode === "compare-v4") {
   if (!ai || !tmdb)
     throw Error("OPENAI_API_KEY and TMDB_API_KEY must be configured locally.");
   const rows = await read(file, []);
   const valid = selectGold(rows);
-  const models = [...new Set([DEFAULT_MODEL, candidate])];
-  if (models.length !== 2)
+  const models = experimental
+    ? [candidate]
+    : [...new Set([DEFAULT_MODEL, candidate])];
+  if (!experimental && models.length !== 2)
     throw Error(
       "Choose a different candidate model from the production baseline.",
     );
@@ -137,7 +144,7 @@ if (mode === "prepare") {
       correctCreator: r.metadata.channelId === r.storedChannelId,
     },
   }));
-  const signature = hash({ engine: ENGINE_VERSION, models, rows: gold });
+  const signature = hash({ engine, models, rows: gold });
   const existing = await read(resultsFile, null);
   if (existing && existing.signature !== signature)
     throw Error(
@@ -145,7 +152,7 @@ if (mode === "prepare") {
     );
   const result = existing ?? {
     signature,
-    engine: ENGINE_VERSION,
+    engine,
     models,
     createdAt: new Date().toISOString(),
     results: gold.map((row) => ({
@@ -170,7 +177,9 @@ if (mode === "prepare") {
     for (const model of models) {
       if (entry.outputs[model]) continue;
       try {
-        const evaluated = await evaluateReview(
+        const evaluated = await (
+          experimental ? evaluateCandidate : evaluateReview
+        )(
           row.metadata,
           row.source,
           {
@@ -222,11 +231,11 @@ if (mode === "prepare") {
   console.log(
     "Comparison complete. Review every proposed quote in context, blind to model name, before deciding. No production writes.",
   );
-} else if (mode === "report") {
+} else if (mode === "report" || mode === "report-v4") {
   const result = await read(resultsFile, null);
   if (!result) throw Error("No comparison results yet.");
   console.log(JSON.stringify(summarizeBenchmark(result.results), null, 2));
 } else
   throw Error(
-    "Usage: node --env-file=.env.local scripts/benchmark-verdicts.mjs prepare|compare|report [private-file]",
+    "Usage: node --env-file=.env.local scripts/benchmark-verdicts.mjs prepare|compare|compare-v4|report|report-v4 [private-file]",
   );

@@ -232,3 +232,59 @@ export function verifyReview(
     model,
   );
 }
+
+// Candidate prompts are isolated from the active production prompts until the
+// benchmark passes. A second attempt receives failure reasons, never gold labels.
+const CANDIDATE_RULES = `
+Candidate review policy (takes precedence over earlier rules where they differ):
+* Use the exact title as spoken/written, including all sequel numbers. A leading "The" may differ from the catalogue. Copy literal identity evidence from a single source field; don't combine title, thumbnail and transcript. For TV season reviews, year means the actual reviewed season's release year, not the series premiere year. If that year isn't explicitly established return null. Distinguish S3 from season 1, and whole limited-series reviews from episodes, initial screeners or partial seasons. A review of only the first few episodes is not a full-season review.
+* A programme with incidental chat can qualify if it has exactly one complete, named film/season review, and all evidence is from that segment. Do not count trailers, promotional excerpts linking to a full review, previews, or separately reviewed multiple titles as one vote. Don't guess when unsure.
+* Identify the actual reviewer. A host who did not watch the film isn't a voting panelist. A designated reviewer can give a channel verdict while the host asks questions. If two actual reviewers disagree and no declared channel verdict exists, abstain.
+* Accept literal spoken ratings such as "eight out of ten" or "three and a half out of five" without rewriting the evidence. A midpoint (5/10 or equivalent) alone is neutral; accept it only with a distinct explicit overall recommendation or discouragement consistent with the rest of the review. Do not convert named rating tiers to numbers.
+* A short excerpt consisting of the critic's own complete overall verdict is preferable to a vague compliment, commercial prediction or isolated praise. Preserve all relevant qualifiers. Use verbatim contiguous words and punctuation; a final period can be supplied for an unpunctuated complete caption. Avoid co-host remarks, quote fragments, censorship markers, promotion and other titles. If unsure, return no quote.
+`;
+
+export function extractCandidateReview(
+  source: Source,
+  transcript: string,
+  key: string,
+  model = "gpt-6-luna",
+  failedReason?: string,
+): Promise<Extraction | null> {
+  return request(
+    key,
+    "review_candidate_extraction",
+    EXTRACTION_PROMPT +
+      CANDIDATE_RULES +
+      (failedReason
+        ? "\nReassess from scratch. The earlier attempt was held for: " +
+          failedReason +
+          ". Correct it only if the actual source supports it. Do not force a verdict."
+        : ""),
+    EXTRACTION_SCHEMA,
+    sourceParts(source, transcript),
+    isExtraction,
+    model,
+  );
+}
+
+export function verifyCandidateReview(
+  source: Source,
+  transcript: string,
+  target: Target,
+  proposal: Extraction,
+  key: string,
+  model = "gpt-6-luna",
+): Promise<Verification | null> {
+  return request(
+    key,
+    "review_candidate_verification",
+    VERIFIER_PROMPT +
+      CANDIDATE_RULES +
+      "\nThe catalogue title and stored target are not proof: reject a different edition, sequel, series or season. Independently validate the actual segment and speaker, including any suggested fallback quote.",
+    VERIFICATION_SCHEMA,
+    sourceParts(source, transcript, { target, proposal }),
+    isVerification,
+    model,
+  );
+}

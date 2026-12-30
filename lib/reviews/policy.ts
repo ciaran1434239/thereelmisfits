@@ -1,6 +1,7 @@
 // Pure, deterministic checks shared by sync, backfill, and the offline benchmark.
 // A missing signal is not a negative review.
 export const ENGINE_VERSION = "review-engine-v3";
+export const CANDIDATE_ENGINE_VERSION = "review-engine-v4-candidate";
 export const DEFAULT_MODEL = "gpt-4o-mini";
 export const MAX_TRANSCRIPT_CHARS = 100_000;
 export type Medium = "movie" | "tv" | "game";
@@ -77,8 +78,12 @@ export function containsExactWords(
     (" " + words(source).join(" ") + " ").includes(" " + needle + " ")
   );
 }
-export function titleMention(text: string, title: string) {
-  const normalized = normalizeTitle(title);
+export function catalogueTitle(text: string, candidate = false) {
+  const normalized = normalizeTitle(text);
+  return candidate ? normalized.replace(/^the /, "") : normalized;
+}
+export function titleMention(text: string, title: string, candidate = false) {
+  const normalized = catalogueTitle(title, candidate);
   return (
     !!normalized &&
     (" " + normalizeTitle(text) + " ").includes(" " + normalized + " ")
@@ -124,6 +129,7 @@ export function identityIssue(
   identity: Identity,
   source: Source,
   transcript?: string,
+  candidate = false,
 ) {
   if (identity.status !== "review" || !identity.title || !identity.medium)
     return "not_a_confirmed_review";
@@ -155,11 +161,49 @@ export function identityIssue(
   )
     return "unverified_identity_evidence";
   if (
-    !titleMention(text, identity.title) &&
-    !titleMention(transcript ?? "", identity.title)
+    !titleMention(text, identity.title, candidate) &&
+    !titleMention(transcript ?? "", identity.title, candidate)
   )
     return "title_not_in_source";
-  if (/\bthe merri hour\b/i.test(source.title)) return "multi_topic_show";
+  if (!candidate && /\bthe merri hour\b/i.test(source.title))
+    return "multi_topic_show";
+  if (
+    candidate &&
+    transcript &&
+    words(transcript).length < 200 &&
+    /\b(?:watch|see|check out) (?:my|our|the) full\b[^\n]{0,100}\breview\b/i.test(
+      source.description,
+    )
+  )
+    return "promotional_excerpt";
+  if (
+    candidate &&
+    identity.medium === "movie" &&
+    /\bs\d{1,2}\s+(?:review|recap|finale)\b/i.test(
+      source.title + " " + (identity.thumbnailText ?? ""),
+    )
+  )
+    return "film_tv_conflict";
+  if (candidate && identity.medium === "tv") {
+    const seasonCue = /\b(?:season\s*|s)(\d{1,2})\b/gi;
+    const seasons = [
+      ...(source.title + " " + (identity.thumbnailText ?? "")).matchAll(
+        seasonCue,
+      ),
+    ].map((m) => Number(m[1]));
+    if (
+      seasons.length &&
+      (identity.scope !== "season" ||
+        seasons.some((n) => n !== identity.season))
+    )
+      return "wrong_season";
+    if (
+      /\b(?:first\s+(?:\d+|two|three|four|five|six)\s+episodes|episodes?\s+(?:one|two|three|four|five|six)\b|s\d{1,2}\s*e\d{1,3})/i.test(
+        source.title + " " + (identity.thumbnailText ?? ""),
+      )
+    )
+      return "episode_not_season";
+  }
   if (multipleReviewCue(source.title)) return "multi_review_or_commentary";
   if (
     identity.medium === "movie" &&
@@ -193,15 +237,17 @@ export function targetIssue(
   source: Source,
   target: Target,
   transcript?: string,
+  candidate = false,
 ) {
-  const issue = identityIssue(identity, source, transcript);
+  const issue = identityIssue(identity, source, transcript, candidate);
   if (issue) return issue;
   if (
     identity.medium !== target.medium ||
-    normalizeTitle(identity.title ?? "") !== normalizeTitle(target.title)
+    catalogueTitle(identity.title ?? "", candidate) !==
+      catalogueTitle(target.title, candidate)
   )
     return "wrong_target";
-  const normalizedTitle = normalizeTitle(target.title);
+  const normalizedTitle = catalogueTitle(target.title, candidate);
   const normalizedVideo = " " + normalizeTitle(source.title) + " ";
   const index = normalizedVideo.indexOf(" " + normalizedTitle + " ");
   if (index >= 0 && target.medium === "movie") {
@@ -266,6 +312,7 @@ export function thumbnailForVideo(videoId: string, url: unknown) {
 export function numericRating(
   evidence: string | null,
   transcript: string,
+  candidate = false,
 ): number | null {
   if (
     !evidence ||
@@ -273,7 +320,30 @@ export function numericRating(
     !containsExactWords(transcript, evidence)
   )
     return null;
-  const normalized = evidence.toLowerCase().replace(/½/g, ".5");
+  let normalized = evidence.toLowerCase().replace(/½/g, ".5");
+  if (candidate) {
+    const nums: Record<string, string> = {
+      zero: "0",
+      one: "1",
+      two: "2",
+      three: "3",
+      four: "4",
+      five: "5",
+      six: "6",
+      seven: "7",
+      eight: "8",
+      nine: "9",
+      ten: "10",
+      hundred: "100",
+    };
+    normalized = normalized.replace(
+      /\b(zero|one|two|three|four|five|six|seven|eight|nine|ten|hundred)\b/g,
+      (w) => nums[w]!,
+    );
+    normalized = normalized
+      .replace(/\b(\d+)\s+point\s+(\d)\b/g, "$1.$2")
+      .replace(/\b(\d+)\s+and a half\b/g, "$1.5");
+  }
   const matches = [
     ...normalized.matchAll(
       /\b(\d{1,3}(?:\.\d+)?)\s*(?:\/|out of)\s*(4|5|10|100)\b/g,
@@ -345,6 +415,7 @@ export function adjudicate(
   verification: Verification,
   transcript: string,
   channelId?: string,
+  candidate = false,
 ) {
   const held = (reason: string) => ({
     status: "held" as const,
@@ -384,7 +455,11 @@ export function adjudicate(
     verification.recommend !== extraction.recommend
   )
     return held("verifier_disagrees");
-  const rating = numericRating(extraction.ratingEvidence, transcript);
+  const rating = numericRating(
+    extraction.ratingEvidence,
+    transcript,
+    candidate,
+  );
   const named =
     channelId === DOUBLE_TOASTED_CHANNEL &&
     extraction.ratingEvidence &&
@@ -418,7 +493,18 @@ export function adjudicate(
       !containsExactWords(evidence, extraction.ratingEvidence))
   )
     return held("rating_not_verifiable");
-  if (rating !== null && rating >= 5 !== rec)
+  if (candidate && rating === 5 && extraction.basis === "rating")
+    return held("borderline_numeric_rating");
+  if (
+    rating !== null &&
+    !(
+      candidate &&
+      rating === 5 &&
+      extraction.basis === "explicit" &&
+      !containsExactWords(evidence, extraction.ratingEvidence)
+    ) &&
+    rating >= 5 !== rec
+  )
     return held("rating_verdict_conflict");
   return {
     status: "verified" as const,
