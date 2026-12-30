@@ -1,6 +1,6 @@
 // Pure, deterministic checks shared by sync, backfill, and the offline benchmark.
 // A missing signal is not a negative review.
-export const ENGINE_VERSION = "review-engine-v2";
+export const ENGINE_VERSION = "review-engine-v3";
 export const DEFAULT_MODEL = "gpt-4o-mini";
 export const MAX_TRANSCRIPT_CHARS = 100_000;
 export type Medium = "movie" | "tv" | "game";
@@ -28,6 +28,8 @@ export type Verification = {
   recommend: boolean | null;
   verdictSupported: boolean;
   quoteSupported: boolean;
+  firsthandVerdictSupported: boolean;
+  channelVerdictSupported: boolean;
 };
 export type Target = {
   id: number;
@@ -291,6 +293,7 @@ export function checkedQuote(quote: string | null, transcript: string) {
     .trim();
   if (
     !q ||
+    /\[Speaker:/i.test(q) ||
     q.length < 12 ||
     q.length > 180 ||
     words(q).length < 4 ||
@@ -305,10 +308,43 @@ export function checkedQuote(quote: string | null, transcript: string) {
     return null;
   return containsExactWords(transcript, q) ? q : null;
 }
+// These are our editorial mappings, not invented numerical scores.
+export const DOUBLE_TOASTED_CHANNEL = "UCp4cuWZKxR5ZNbcWrP1DozA";
+export const KERMODE_MAYO_CHANNEL = "UCErmMCK1sHF-kCtyHpuSXtQ";
+export function isSecondhand(text: string | null) {
+  return /\b(?:from (?:the way|what) you (?:describe|say|said|tell)|as you describe it|(?:i haven['’]t|i have not|i didn['’]t|i did not) (?:actually |personally |even )?(?:seen|see|watch|watched) (?:it|the film|this|the movie)\b)/i.test(
+    text ?? "",
+  );
+}
+export function namedRating(
+  text: string | null,
+): "positive" | "negative" | "borderline" | null {
+  const lower = (text ?? "")
+    .toLowerCase()
+    .replace(/matinée/g, "matinee")
+    .replace(/[’‘]/g, "'");
+  // Multiple categories in a single excerpt cannot establish the latest/final rating.
+  const positive = /\b(?:better than sex|full price|matinees?)\b/.test(lower);
+  const negative = /\b(?:some ol'? bullshit|fuck you)\b/.test(lower);
+  const borderline =
+    /\b(?:rentals?|(?:low|lowest(?: of)?|lower end of (?:a )?) matinees?)\b/.test(
+      lower,
+    );
+  if (borderline || (positive && negative)) return "borderline";
+  return positive ? "positive" : negative ? "negative" : null;
+}
+export function channelRatingPolicy(channelId: string): string | null {
+  if (channelId === DOUBLE_TOASTED_CHANNEL)
+    return "Double Toasted uses named price-tier ratings. Better than sex, full price and ordinary/high matinee = recommend (a matinee is qualified). Low/lowest matinee and any rental = borderline, no binary vote from that rating alone. Some ol' bullshit or a clearly stated final bottom-tier rating = skip. Never convert these to numerical scores. A borderline rating can only be scored if distinct explicit overall recommendation/discouragement evidence is present and consistent across the channel's applicable reviewers. If ratings disagree or the panel's position cannot be established, return null.";
+  if (channelId === KERMODE_MAYO_CHANNEL)
+    return "Mark Kermode is the designated reviewer; Simon Mayo's questions, summaries, responses based on hearing Mark's description, and listener correspondence must never be treated as Mark's verdict. Confirm Mark's own words and whether he actually reviewed this title.";
+  return null;
+}
 export function adjudicate(
   extraction: Extraction,
   verification: Verification,
   transcript: string,
+  channelId?: string,
 ) {
   const held = (reason: string) => ({
     status: "held" as const,
@@ -325,6 +361,10 @@ export function adjudicate(
   if (extraction.recommend === null || extraction.basis === "none")
     return held("no_clear_verdict");
   const evidence = extraction.verdictEvidence;
+  if (!verification.firsthandVerdictSupported || isSecondhand(evidence))
+    return held("firsthand_verdict_unconfirmed");
+  if (!verification.channelVerdictSupported)
+    return held("channel_verdict_unconfirmed");
   if (
     extraction.identity.medium === "movie" &&
     /\b(?:(?:second|third|next|another|first) season|season (?:one|two|three|\d+)|this episode|episodes? \d+|games? of the year)\b/i.test(
@@ -345,10 +385,36 @@ export function adjudicate(
   )
     return held("verifier_disagrees");
   const rating = numericRating(extraction.ratingEvidence, transcript);
+  const named =
+    channelId === DOUBLE_TOASTED_CHANNEL &&
+    extraction.ratingEvidence &&
+    containsExactWords(transcript, extraction.ratingEvidence)
+      ? namedRating(extraction.ratingEvidence)
+      : null;
   const rec = extraction.recommend;
+  if (channelId === DOUBLE_TOASTED_CHANNEL) {
+    const evidenceRating = namedRating(evidence);
+    const quoteRating = namedRating(extraction.quote);
+    if (
+      named === "borderline" ||
+      evidenceRating === "borderline" ||
+      quoteRating === "borderline"
+    ) {
+      // A borderline rating by itself cannot justify an explicit or rating-based vote.
+      // It can coexist with a distinct explicit overall recommendation.
+      if (extraction.basis !== "explicit" || evidenceRating !== null)
+        return held("borderline_channel_rating");
+    }
+    const strong =
+      named === "positive" || named === "negative" ? named : evidenceRating;
+    if ((strong === "positive" && !rec) || (strong === "negative" && rec))
+      return held("channel_rating_verdict_conflict");
+    // Disallow a hallucinated numeric proxy for a named rating.
+    if (named !== null && rating !== null) return held("rating_not_verifiable");
+  }
   if (
     extraction.basis === "rating" &&
-    (rating === null ||
+    ((rating === null && named !== "positive" && named !== "negative") ||
       !containsExactWords(evidence, extraction.ratingEvidence))
   )
     return held("rating_not_verifiable");
@@ -359,9 +425,15 @@ export function adjudicate(
     reason: null,
     recommend: rec,
     score: rating ?? 0,
-    snippet: verification.quoteSupported
-      ? checkedQuote(extraction.quote, transcript)
-      : null,
+    snippet:
+      verification.quoteSupported &&
+      !isSecondhand(extraction.quote) &&
+      !(
+        channelId === DOUBLE_TOASTED_CHANNEL &&
+        namedRating(extraction.quote) === "borderline"
+      )
+        ? checkedQuote(extraction.quote, transcript)
+        : null,
     verdictEvidence: evidence,
   };
 }
@@ -405,6 +477,8 @@ export function isVerification(v: unknown): v is Verification {
     ["confirmed", "contradicted", "uncertain"].includes(v.identity as string) &&
     nullableBool(v.recommend) &&
     typeof v.verdictSupported === "boolean" &&
-    typeof v.quoteSupported === "boolean"
+    typeof v.quoteSupported === "boolean" &&
+    typeof v.firsthandVerdictSupported === "boolean" &&
+    typeof v.channelVerdictSupported === "boolean"
   );
 }

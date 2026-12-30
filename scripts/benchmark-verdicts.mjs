@@ -181,7 +181,7 @@ if (mode === "prepare") {
           outputs[model] = { error: "verification unavailable" };
           continue;
         }
-        const result = adjudicate(proposal, check, row.source);
+        const result = adjudicate(proposal, check, row.source, row.metadata.channelId);
         outputs[model] = {
           published: result.status === "verified",
           recommend: result.recommend,

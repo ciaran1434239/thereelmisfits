@@ -50,13 +50,26 @@ export function parseWebVTT(raw: string): string | null {
   if (!/^\s*WEBVTT\b/.test(raw)) return null;
   const blocks = raw.replace(/\r/g, "").split(/\n\s*\n/);
   const tokens: string[] = [];
+  let lastSpeaker: string | null = null;
   for (const block of blocks) {
     const lines = block.split("\n");
     const timing = lines.findIndex((l) => l.includes("-->"));
     if (timing < 0) continue;
-    const next = lines
-      .slice(timing + 1)
-      .join(" ")
+    const markup = lines.slice(timing + 1).join(" ");
+    let unlabelled = "";
+    if (lastSpeaker && !/<v(?:\.[^\s>]+)*\s+[^>]+>/i.test(markup)) {
+      unlabelled = "[Speaker: unknown] ";
+      lastSpeaker = null;
+    }
+    const next = (unlabelled + markup)
+      // WebVTT voice tags are real source evidence. Preserve them when they
+      // identify a new speaker, instead of flattening a panel into one voice.
+      .replace(/<v(?:\.[^\s>]+)*\s+([^>]+)>/gi, (_, name: string) => {
+        const speaker = name.trim().replace(/[[\]<>]/g, "");
+        if (!speaker || speaker === lastSpeaker) return "";
+        lastSpeaker = speaker;
+        return " [Speaker: " + speaker + "] ";
+      })
       .replace(/<[^>]+>/g, "")
       .replace(/&amp;/g, "&")
       .replace(/&lt;/g, "<")

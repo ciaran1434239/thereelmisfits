@@ -1,40 +1,50 @@
 // app/layout.tsx
-import type { Metadata } from 'next';
-import { GeistSans } from 'geist/font/sans';
-import { GeistMono } from 'geist/font/mono';
-import { Bebas_Neue, Bitter, Source_Serif_4 } from 'next/font/google';
-import { Providers } from '@/components/layout/providers';
-import { AppShell } from '@/components/layout/app-shell';
-import './globals.css';
+import type { Metadata } from "next";
+import { GeistSans } from "geist/font/sans";
+import { GeistMono } from "geist/font/mono";
+import localFont from "next/font/local";
+import { Providers } from "@/components/layout/providers";
+import { AppShell } from "@/components/layout/app-shell";
+import "./globals.css";
 
-const bebasNeue = Bebas_Neue({
-  weight: '400',
-  subsets: ['latin'],
-  variable: '--font-display',
-  display: 'swap',
+// Keep the existing typefaces local so development and production builds
+// do not need a connection to Google Fonts.
+const bebasNeue = localFont({
+  src: "./fonts/bebas-neue-latin.woff2",
+  weight: "400",
+  variable: "--font-display",
+  display: "swap",
 });
-
-const bitter = Bitter({
-  weight: ['400', '700'],
-  subsets: ['latin'],
-  variable: '--font-editorial',
-  display: 'swap',
+const bitter = localFont({
+  src: "./fonts/bitter-latin.woff2",
+  weight: "100 900",
+  variable: "--font-editorial",
+  display: "swap",
 });
-
-const headline = Source_Serif_4({
-  style: ['normal', 'italic'],
-  subsets: ['latin'],
-  variable: '--font-headline',
-  display: 'swap',
+const headline = localFont({
+  src: [
+    {
+      path: "./fonts/source-serif-4-latin.woff2",
+      weight: "200 900",
+      style: "normal",
+    },
+    {
+      path: "./fonts/source-serif-4-italic-latin.woff2",
+      weight: "200 900",
+      style: "italic",
+    },
+  ],
+  variable: "--font-headline",
+  display: "swap",
 });
 
 export const metadata: Metadata = {
   title: {
-    default: 'The Reel Misfits — YouTube film criticism, aggregated',
-    template: '%s · The Reel Misfits',
+    default: "The Reel Misfits — YouTube film criticism, aggregated",
+    template: "%s · The Reel Misfits",
   },
   description:
-    'Honest film scores from the YouTube critics you actually trust. Not invited. Never stopped us.',
+    "Honest film scores from the YouTube critics you actually trust. Not invited. Never stopped us.",
 };
 
 export default function RootLayout({

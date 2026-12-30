@@ -102,7 +102,7 @@
   padding: 4px 14px;
 }
 .mx-page .recommend {
-  background: #176c3a;
+  background: #16713a;
 }
 .mx-page .pass {
   background: #be211e;
@@ -120,7 +120,10 @@
 }
 .mx-info {
   display: grid;
-  grid-template-columns: 2fr 1fr 1fr;
+  grid-template-columns: minmax(0, 2fr) minmax(145px, 0.8fr) minmax(
+      230px,
+      1.2fr
+    );
   gap: 32px;
   align-items: start;
   margin: 34px 0;
@@ -135,11 +138,10 @@
   font-size: clamp(19px, 1.8vw, 27px);
   letter-spacing: -0.04em;
 }
-.mx-body,
 .mx-pair {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 320px;
-  gap: 7%;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5%;
 }
 .mx-body,
 .mx-wrap > section:not(.mx-info) {
@@ -268,10 +270,7 @@
   .mx-posters {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
-  .mx-body {
-    grid-template-columns: 1fr 265px;
-    gap: 28px;
-  }
+
   .mx-hero {
     grid-template-columns: 48% 1fr;
   }
@@ -293,9 +292,7 @@
     min-height: 0;
     aspect-ratio: 16/9;
   }
-  .mx-page aside {
-    margin-top: 42px;
-  }
+
   .mx-take blockquote,
   .mx-take .mx-link {
     margin-left: 0;
@@ -363,29 +360,56 @@
 }
 .mx-split {
   display: block;
-  background: #df393e;
+  background: #be211e;
   height: 11px;
   margin-top: 12px;
 }
 .mx-split span {
   display: block;
   height: 100%;
-  background: #32b76b;
+  background: #16713a;
 }
 .mx-wrap > section.mx-clash {
   margin-top: 0;
   border-top: 3px solid #cf2027;
 }
-.mx-clash h2 {
-  display: flex;
+/* Each fighter is a separate crop of the existing transparent illustration. */
+.mx-clash-head {
+  display: grid;
+  grid-template-columns: minmax(100px, 160px) minmax(0, max-content) minmax(
+      100px,
+      160px
+    );
   align-items: center;
   justify-content: center;
-  gap: 0.22em;
-  flex-wrap: wrap;
+  gap: clamp(16px, 5vw, 80px);
+  margin: 0 auto 15px;
 }
-.mx-clash h2 img {
-  width: 120px;
-  margin-right: 12px;
+.mx-clash-head h2 {
+  text-align: center;
+  margin: 0;
+  font-size: clamp(32px, 3.8vw, 56px);
+}
+.mx-fighter {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  overflow: hidden;
+}
+.mx-fighter img {
+  position: absolute;
+  height: 100%;
+  width: 300%;
+  max-width: none;
+  object-fit: fill;
+  top: 0;
+}
+.mx-fighter-left img {
+  left: 0;
+}
+.mx-fighter-right img {
+  right: 0;
 }
 .mx-clash em {
   color: #ff585d;
@@ -418,14 +442,116 @@
   .mx-wrap {
     width: calc(100% - 32px);
   }
-  .mx-clash h2 img {
-    width: 98px;
-    margin: 0 30% 10px;
+  .mx-clash-head {
+    grid-template-columns: 65px minmax(0, 1fr) 65px;
+    gap: 8px;
+    margin-bottom: 12px;
   }
-  .mx-clash h2 {
-    font-size: 29px;
+  .mx-clash-head h2 {
+    font-size: clamp(23px, 6.6vw, 32px);
   }
   .mx-cover {
     width: 27%;
+  }
+}
+
+.mx-kicker {
+  color: #ff6267;
+  font-weight: 700;
+  font-size: clamp(16px, 1.45vw, 22px);
+  margin-top: 22px;
+}
+.mx-copy .mx-kicker + h1 {
+  margin-top: 7px;
+}
+.mx-art-credit {
+  position: absolute;
+  bottom: 8px;
+  right: 10px;
+  font-size: 12px;
+  background: #191918d9;
+  color: #fff;
+  padding: 3px 7px;
+  z-index: 1;
+}
+.mx-info {
+  padding-top: 32px;
+  margin-top: 0;
+}
+.mx-info h2 {
+  font-size: clamp(29px, 2.4vw, 36px);
+  margin-bottom: 16px;
+}
+.mx-finances {
+  display: grid;
+  gap: 24px;
+  padding-top: 6px;
+  min-width: 0;
+}
+.mx-finances strong {
+  display: block;
+  margin-top: 3px;
+}
+.mx-watch {
+  border-left: 1px solid #d6d1c6;
+  padding-left: 28px;
+  min-width: 0;
+}
+.mx-watch h2 {
+  white-space: normal;
+}
+.mx-country select {
+  width: min(100%, 240px);
+  cursor: pointer;
+}
+.mx-country small {
+  margin-top: 6px;
+}
+.mx-watch > p {
+  font-size: 15px;
+  line-height: 1.55;
+}
+.mx-watch > p strong {
+  font-size: 15px;
+  letter-spacing: normal;
+}
+.mx-review-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 40px;
+}
+.mx-review-grid .mx-take {
+  padding-top: 23px;
+  padding-bottom: 24px;
+}
+.mx-page #watch {
+  scroll-margin-top: 95px;
+}
+@media (max-width: 950px) {
+  .mx-watch {
+    padding-left: 22px;
+  }
+  .mx-info {
+    gap: 26px;
+  }
+}
+@media (max-width: 720px) {
+  .mx-info {
+    display: block;
+  }
+  .mx-finances {
+    grid-template-columns: 1fr 1fr;
+    margin: 22px 0;
+  }
+  .mx-watch {
+    border-left: 0;
+    padding: 24px 0 0;
+    border-top: 1px solid #d6d1c6;
+  }
+  .mx-review-grid {
+    grid-template-columns: 1fr;
+  }
+  .mx-pair .mx-take + .mx-take {
+    border-top: 1px solid #ffffff22;
   }
 }

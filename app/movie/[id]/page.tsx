@@ -6,12 +6,14 @@ import {
   displayQuote,
   PUBLIC_QUALITY_STATUSES,
 } from "@/lib/data/review-integrity";
-import { headline, videoId } from "@/lib/data/home-rules";
+import { verdictKicker, videoId } from "@/lib/data/home-rules";
 import { getScoreTier } from "@/lib/utils/score-tier";
 import { MIN_REVIEWS_FOR_VERDICT as minimum } from "@/lib/utils/consensus-config";
 import { supabase } from "@/lib/supabase";
 import { AvatarPlain } from "@/components/ui/avatar-plain";
 import "../../home.css";
+import { CountryPicker } from "@/components/movie/country-picker";
+import { MovieStill } from "@/components/movie/movie-still";
 import { Play } from "lucide-react";
 
 type Person = {
@@ -119,12 +121,20 @@ export default async function Movie({
     /\b(?:boring|tedious|worst|hated|awful|terrible|painful|disaster|a mess|dreadful|unwatchable|waste)\b/i,
     pro?.critic?.handle,
   );
+  const hasClash =
+    pct !== null && !!pro && !!con && pro.critic?.handle !== con.critic?.handle;
+  const featuredIds = new Set(hasClash ? [pro.id, con.id] : []);
   const selected = choices[filter] ?? rows;
+  const initialReviews = selected
+    .filter((r) => !featuredIds.has(r.id))
+    .slice(0, 6);
+  const expanded = q.all === "1";
+  const displayed = expanded ? selected : initialReviews;
   function take(r: Review) {
     const v = videoId(r.youtube_video_id),
       name = r.critic?.name || "Unknown channel";
     return (
-      <article key={r.id} className="mx-take">
+      <article key={r.id} data-review-id={r.id} className="mx-take">
         <header>
           <AvatarPlain
             src={r.critic?.avatar_url}
@@ -190,7 +200,11 @@ export default async function Movie({
       <div className="mx-wrap">
         <header className="mx-hero">
           <div className="mx-still">
-            <Art wide path={m.backdrop_path || m.poster_path} />
+            <MovieStill
+              key={id}
+              movieId={Number(id)}
+              path={m.backdrop_path || m.poster_path}
+            />
             {m.poster_path && m.backdrop_path && (
               <div className="mx-cover">
                 <Art path={m.poster_path} />
@@ -207,11 +221,10 @@ export default async function Movie({
                 .filter(Boolean)
                 .join(" · ")}
             </small>
-            <h1>
-              {pct === null
-                ? displayMovieTitle(m.title)
-                : headline(displayMovieTitle(m.title), pct, count)}
-            </h1>
+            {!reviews.error && count > 0 && (
+              <div className="mx-kicker">{verdictKicker(pct ?? 0, count)}</div>
+            )}
+            <h1>{displayMovieTitle(m.title)}</h1>
             {!!director.length && <p>Directed by {director}</p>}
             <a href="#reviews" className="mx-score">
               <b className={pct === null ? "" : getScoreTier(pct)}>
@@ -253,34 +266,70 @@ export default async function Movie({
             </nav>
           </div>
         </header>
-        {pct !== null &&
-          pro &&
-          con &&
-          pro.critic?.handle !== con.critic?.handle && (
-            <section className="mx-clash">
-              <h2>
+        {hasClash && pro && con && (
+          <section className="mx-clash" aria-labelledby="movie-clash-title">
+            <div className="mx-clash-head">
+              <span className="mx-fighter mx-fighter-left" aria-hidden="true">
                 <img src="/brand/critic-clash.webp" alt="" />
+              </span>
+              <h2 id="movie-clash-title">
                 Best take <em>v</em> worst take
               </h2>
-              <div className="mx-pair">
-                {take(pro)}
-                {take(con)}
-              </div>
-            </section>
-          )}
+              <span className="mx-fighter mx-fighter-right" aria-hidden="true">
+                <img src="/brand/critic-clash.webp" alt="" />
+              </span>
+            </div>
+            <div className="mx-pair">
+              {take(pro)}
+              {take(con)}
+            </div>
+          </section>
+        )}
         <section className="mx-info">
           <div>
+            <h2>
+              About the <em>movie</em>
+            </h2>
             {m.overview && <p>{m.overview}</p>}
             {!!writers.length && <div>Writing credits · {writers}</div>}
           </div>
-          <div>
-            <small>Production budget</small>
-            <strong>{money(m.budget)}</strong>
+          <div className="mx-finances">
+            <div>
+              <small>Production budget</small>
+              <strong>{money(m.budget)}</strong>
+            </div>
+            <div>
+              <small>Worldwide box office</small>
+              <strong>{money(m.revenue)}</strong>
+            </div>
           </div>
-          <div>
-            <small>Worldwide box office</small>
-            <strong>{money(m.revenue)}</strong>
-          </div>
+          <aside className="mx-watch" id="watch">
+            <h2>
+              Where to <em>watch</em>
+            </h2>
+            <CountryPicker key={region} region={region} />
+            {["flatrate", "rent", "buy"].some((k) => providers?.[k]?.length) ? (
+              ["flatrate", "rent", "buy"].map((k, i) =>
+                providers[k]?.length ? (
+                  <p key={k}>
+                    <strong>{["Subscription", "Rent", "Buy"][i]}</strong>
+                    {providers[k].map((p: any) => p.provider_name).join(", ")}
+                  </p>
+                ) : null,
+              )
+            ) : (
+              <p>No viewing options listed for {REGIONS[region]}.</p>
+            )}
+            <small>
+              Availability via{" "}
+              {providers?.link ? (
+                <a href={providers.link}>JustWatch</a>
+              ) : (
+                "JustWatch"
+              )}{" "}
+              / TMDB
+            </small>
+          </aside>
         </section>
         <div className="mx-body">
           <section id="reviews">
@@ -310,10 +359,17 @@ export default async function Movie({
                 </nav>
                 {choices[filter]?.length ? (
                   <>
-                    {selected
-                      .slice(0, q.all === "1" ? selected.length : 6)
-                      .map(take)}
-                    {selected.length > 6 && (
+                    {displayed.length ? (
+                      <div className="mx-review-grid">
+                        {displayed.map(take)}
+                      </div>
+                    ) : (
+                      <p>
+                        The matching reviews are featured in Best take v worst
+                        take above.
+                      </p>
+                    )}
+                    {selected.length > initialReviews.length && (
                       <a
                         className="mx-expand"
                         href={
@@ -340,42 +396,6 @@ export default async function Movie({
               <p>No critic reviews yet.</p>
             )}
           </section>
-          <aside>
-            <h2>
-              Where to <em>watch</em>
-            </h2>
-            <form action={"/movie/" + id + "#watch"} id="watch">
-              <select aria-label="Country" name="region" defaultValue={region}>
-                {Object.entries(REGIONS).map(([k, label]) => (
-                  <option key={k} value={k}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-              <button>Apply</button>
-            </form>
-            {["flatrate", "rent", "buy"].some((k) => providers?.[k]?.length) ? (
-              ["flatrate", "rent", "buy"].map((k, i) =>
-                providers[k]?.length ? (
-                  <p key={k}>
-                    <strong>{["Subscription", "Rent", "Buy"][i]}</strong>
-                    {providers[k].map((p: any) => p.provider_name).join(", ")}
-                  </p>
-                ) : null,
-              )
-            ) : (
-              <p>No viewing options listed for {REGIONS[region]}.</p>
-            )}
-            <small>
-              Availability via{" "}
-              {providers?.link ? (
-                <a href={providers.link}>JustWatch</a>
-              ) : (
-                "JustWatch"
-              )}{" "}
-              / TMDB
-            </small>
-          </aside>
         </div>
         {!!cast.length && (
           <section id="cast">

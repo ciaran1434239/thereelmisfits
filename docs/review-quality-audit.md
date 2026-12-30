@@ -61,3 +61,20 @@ Default /admin opens **Review desk**, with exact counts from the database.
 
 ## Hidden gems
 80%+ recommendations, 5–10 scored Misfits reviews, verified TMDB audience-reach metadata: released at least 120 days ago, 20–500 TMDB audience votes, popularity no greater than 15, no TMDB collection, known budget at most $30m and known worldwide revenue at most $50m. Zero financial figures mean unknown (not proof of a small release); the audience and release checks still apply. These are conservative editorial heuristics, not an absolute definition of obscurity. Do not fall back to popular or unverified titles when the API fails; show fewer films or hide the shelf when fewer than two qualify.
+
+## Review engine v3 (30 December 2026)
+
+A second verifier must establish that the verdict is first-hand, belongs to the designated reviewer, and represents the channel's verdict. Where several critics give conflicting verdicts and there is no declared channel verdict, hold the review for human review. Keep actual WebVTT speaker labels, but do not guess missing speaker identities. On Kermode & Mayo, Mark Kermode's review is the evidence; Simon Mayo's second-hand responses, questions and listener correspondence are not a review.
+
+Double Toasted uses price-tier ratings. The following is the Reel Misfits editorial conversion, not a claim that the channel uses numerical scores or this cutoff.
+
+| Original rating | Binary verdict if agreed and verified |
+| --- | --- |
+| Better than sex / full price (including low full price) | Recommends |
+| High or ordinary matinee | Recommends, qualified |
+| Low or lowest matinee / any rental | Unscored unless separate, first-hand and explicit overall endorsement or discouragement is verified |
+| Some ol' bullshit / clearly stated final bottom-tier rating | Skips it |
+
+A named rating alone must be literal and verified. Do not invent a numeric equivalent. Suppress a borderline quote on a scored review even when the score is supported by a separate clear recommendation. A panel must agree in the applicable binary direction or have an established channel verdict. The numeric scale for other reviewers is unchanged pending the benchmark.
+
+The live database triage held 14 borderline Double Toasted records (including conflicting low matinee and rental classifications), and the Kermode & Mayo Hunger Games record with second-hand wording. Their stored scores and snippets were preserved. A subsequent podcast discussion corroborated Mark's negative opinion, but the original YouTube video's precise speaker/verdict could not be verified in this environment. Restore held reviews only from the actual source via the review library; no automatic sign reversal. No paid AI benchmark or backfill was performed for this update.

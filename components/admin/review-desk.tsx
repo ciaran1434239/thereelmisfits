@@ -33,6 +33,10 @@ export const qualityTitles: Record<Quality, string> = {
 export function humanReason(reason?: string) {
   const names: Record<string, string> = {
     verified: 'Evidence checks passed',
+    firsthand_verdict_unconfirmed: 'The verdict may come from someone who did not review the title',
+    channel_verdict_unconfirmed: 'The designated reviewer or panel verdict could not be established',
+    borderline_channel_rating: 'The channel’s rating is borderline; a separate explicit recommendation is required',
+    channel_rating_verdict_conflict: 'The stated channel rating contradicts the proposed verdict',
     stored_target_mismatch: 'The original video appears to review a different production',
     catalogue_match_unconfirmed: 'The exact film or series could not be confirmed',
     wrong_creator: 'The source channel does not match the stored critic',

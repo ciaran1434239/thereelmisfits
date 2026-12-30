@@ -1,12 +1,19 @@
+export function verdictKicker(pct: number, count: number) {
+  if (count < 5) return 'Early verdicts';
+  if (pct === 0) return 'Not one like';
+  if (pct < 25) return 'Dead on upload';
+  if (pct < 40) return 'Thumbs down';
+  if (pct < 60) return 'Comments section broken';
+  if (pct < 75) return 'Thumbs up';
+  if (pct < 100) return 'Smash that like button';
+  return 'Zero dislikes';
+}
+
 export function headline(title: string, pct: number, count: number) {
-  if (count < 5) return 'Early verdicts: ' + title;
-  if (pct === 0) return 'Not one like: ' + title;
-  if (pct < 25) return 'Dead on upload: ' + title;
-  if (pct < 40) return 'Thumbs down for ' + title;
-  if (pct < 60) return title + ' breaks the comments section';
-  if (pct < 75) return 'Thumbs up for ' + title;
-  if (pct < 100) return 'Smash that like button: ' + title;
-  return 'Zero dislikes: ' + title;
+  const kicker = verdictKicker(pct, count);
+  if (count >= 5 && pct >= 40 && pct < 60) return title + ' breaks the comments section';
+  if (count >= 5 && ((pct >= 25 && pct < 40) || (pct >= 60 && pct < 75))) return kicker + ' for ' + title;
+  return kicker + ': ' + title;
 }
 
 export type Vote = {

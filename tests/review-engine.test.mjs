@@ -4,6 +4,9 @@ import {
   identityIssue,
   targetIssue,
   adjudicate,
+  namedRating,
+  DOUBLE_TOASTED_CHANNEL,
+  isSecondhand,
   checkedQuote,
   numericRating,
   thumbnailForVideo,
@@ -199,6 +202,8 @@ const verification = {
   recommend: false,
   verdictSupported: true,
   quoteSupported: true,
+  firsthandVerdictSupported: true,
+  channelVerdictSupported: true,
 };
 test("explicit verdict backed by transcript and second verifier may score", () => {
   assert.equal(
@@ -434,4 +439,135 @@ test("Hold mixed programmes and movie evidence about a series", () => {
       "movie_evidence_medium_conflict",
     );
   }
+});
+
+test("firsthand verdict and panel attribution are required; secondhand quotes are suppressed", () => {
+  const q =
+    "It sounds from the way you describe it as though it is that film again.";
+  assert.equal(isSecondhand(q), true);
+  assert.equal(
+    adjudicate(
+      { ...extraction, verdictEvidence: q },
+      verification,
+      transcript + " " + q,
+    ).reason,
+    "firsthand_verdict_unconfirmed",
+  );
+  assert.equal(
+    adjudicate({ ...extraction, quote: q }, verification, transcript + " " + q)
+      .snippet,
+    null,
+  );
+  assert.equal(
+    adjudicate(
+      extraction,
+      { ...verification, firsthandVerdictSupported: false },
+      transcript,
+    ).reason,
+    "firsthand_verdict_unconfirmed",
+  );
+  assert.equal(
+    adjudicate(
+      extraction,
+      { ...verification, channelVerdictSupported: false },
+      transcript,
+    ).reason,
+    "channel_verdict_unconfirmed",
+  );
+});
+test("Double Toasted named ratings are consistent, borderline ratings need a distinct verdict", () => {
+  for (const [label, expected] of [
+    ["high full price", "positive"],
+    ["low matinee", "borderline"],
+    ["lowest of matinees", "borderline"],
+    ["high rental", "borderline"],
+    ["matinee", "positive"],
+    ["some ol' bullshit", "negative"],
+    ["full price or rental", "borderline"],
+  ]) {
+    assert.equal(namedRating(label), expected);
+    const evidence = "I give it a " + label + ".";
+    const e = {
+      ...extraction,
+      basis: "rating",
+      recommend: expected !== "negative",
+      verdictEvidence: evidence,
+      ratingEvidence: label,
+      quote: evidence,
+    };
+    const result = adjudicate(
+      e,
+      { ...verification, recommend: e.recommend },
+      evidence,
+      DOUBLE_TOASTED_CHANNEL,
+    );
+    if (expected === "borderline")
+      assert.equal(result.reason, "borderline_channel_rating");
+    else {
+      assert.equal(result.status, "verified");
+      assert.equal(result.score, 0);
+    }
+    const fakeExplicit = adjudicate(
+      { ...e, basis: "explicit" },
+      { ...verification, recommend: e.recommend },
+      evidence,
+      DOUBLE_TOASTED_CHANNEL,
+    );
+    if (expected === "borderline") assert.equal(fakeExplicit.status, "held");
+  }
+  const t =
+    "I give it a low matinee. I recommend watching this movie on a discount.";
+  const e = {
+    ...extraction,
+    recommend: true,
+    basis: "explicit",
+    ratingEvidence: "low matinee",
+    verdictEvidence: "I recommend watching this movie on a discount.",
+    quote: "I give it a low matinee.",
+  };
+  assert.equal(
+    adjudicate(
+      e,
+      { ...verification, recommend: true },
+      t,
+      DOUBLE_TOASTED_CHANNEL,
+    ).status,
+    "verified",
+  );
+  assert.equal(
+    adjudicate(
+      {
+        ...e,
+        ratingEvidence: "full price",
+        verdictEvidence: "I give it a full price.",
+        recommend: false,
+      },
+      verification,
+      "I give it a full price.",
+      DOUBLE_TOASTED_CHANNEL,
+    ).status,
+    "held",
+  );
+});
+
+test("WebVTT preserves real speaker changes without repeating the same voice label", () => {
+  const vtt =
+    "WEBVTT\n\n00:00:00.000 --> 00:00:05.000\n<v Mark Kermode>I saw it yesterday and found it boring.</v>\n\n00:00:05.000 --> 00:00:10.000\n<v Mark Kermode>I would skip this film.</v>\n\n00:00:10.000 --> 00:00:15.000\n<v Simon Mayo>It sounds from the way you describe it like a disappointment.</v>";
+  const parsed = parseWebVTT(vtt);
+  assert.match(parsed, /\[Speaker: Mark Kermode\] I saw it/);
+  assert.match(parsed, /I would skip this film\. \[Speaker: Simon Mayo\]/);
+  assert.equal(parsed.match(/Speaker: Mark Kermode/g).length, 1);
+  assert.equal(
+    checkedQuote(
+      "[Speaker: Mark Kermode] I saw it yesterday and found it boring.",
+      parsed,
+    ),
+    null,
+  );
+});
+
+test("untagged captions after an identified speaker do not inherit their name", () => {
+  const vtt =
+    "WEBVTT\n\n00:00:00.000 --> 00:00:05.000\n<v Mark>I saw this film yesterday and thought it was awful.</v>\n\n00:00:05.000 --> 00:00:10.000\nWhat do you mean by the ending of the movie?";
+  assert.match(parseWebVTT(vtt), /\[Speaker: unknown\] What do you mean/);
 });

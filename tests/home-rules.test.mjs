@@ -147,3 +147,10 @@ test('Best reviewed uses actual 90-day votes and counts, while film scores stay 
   assert.equal(films.find((f) => f.id === 2).recentCount, 4);
   assert.equal(films.find((f) => f.id === 3).recentPct, 60);
 });
+
+test('movie page kicker is separate from the film title', async () => {
+  const {verdictKicker}=await import('../lib/data/home-rules.ts');
+  assert.equal(verdictKicker(84,19),'Smash that like button');
+  assert.equal(verdictKicker(55,8),'Comments section broken');
+  assert.equal(verdictKicker(100,4),'Early verdicts');
+});

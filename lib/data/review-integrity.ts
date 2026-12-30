@@ -26,7 +26,7 @@ export function displayQuote(
   if (
     !text ||
     text.length < 12 ||
-    /https?:|subscribe|patreon|sponsored by|\.\.\.|…/i.test(text)
+    /https?:|subscribe|patreon|sponsored by|\.\.\.|…|from (?:the way|what) you (?:describe|say|said|tell)|as you describe it/i.test(text)
   )
     return null;
   if (

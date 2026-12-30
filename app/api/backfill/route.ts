@@ -219,7 +219,7 @@ export async function GET(req: NextRequest) {
       report("verification_unavailable");
       continue;
     }
-    const result = adjudicate(proposed, verification, transcript);
+    const result = adjudicate(proposed, verification, transcript, source.channelId);
     if (result.status !== "verified") {
       await hold(result.reason, transcript);
       continue;
