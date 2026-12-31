@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { isBlocklisted } from "../lib/sync-helpers.ts";
 import {
+  discoverChannelPlaylists,
   fetchPlaylistVideos,
   intakePriority,
   orderIntakeCandidates,
@@ -225,4 +226,70 @@ test("bounded first 24 inspections reserve a third for unconventional titles, ro
     intakePriority({ id: "y", title: "Trailer reaction review" }),
     "other",
   );
+});
+
+test("every channel's first page is checked before any second page, with bounded concurrency", async () => {
+  const playlists = ["A", "B", "C", "D", "E"];
+  const calls = [];
+  let active = 0,
+    peak = 0;
+  const fakeFetch = async (input) => {
+    const u = new URL(String(input)),
+      id = u.searchParams.get("playlistId"),
+      token = u.searchParams.get("pageToken");
+    active++;
+    peak = Math.max(peak, active);
+    calls.push([id, token]);
+    await new Promise((resolve) => setTimeout(resolve, 2));
+    active--;
+    if (id === "B") return new Response(null, { status: 503 });
+    return Response.json({
+      items: [item(ids[playlists.indexOf(id)], "Movie review", "2026-12-30")],
+      ...(token ? {} : { nextPageToken: "second" }),
+    });
+  };
+  const report = await discoverChannelPlaylists(
+    playlists,
+    "fixture",
+    2,
+    cutoff,
+    2000,
+    fakeFetch,
+    () => 1000,
+  );
+  assert.deepEqual(
+    calls.slice(0, 5),
+    playlists.map((id) => [id, null]),
+  );
+  assert.deepEqual(
+    calls.slice(5),
+    ["A", "C", "D", "E"].map((id) => [id, "second"]),
+  );
+  assert.equal(peak, 3);
+  assert.equal(report.get("B").failed, true);
+  assert.equal(report.get("E").complete, true);
+  assert.equal(report.get("E").discovered.length, 1);
+});
+test("shared discovery deadline reports unread channels and preserves successful pages", async () => {
+  let now = 1000;
+  const fakeFetch = async () => {
+    now = 2000;
+    return Response.json({
+      items: [item(ids[0], "Movie review", "2026-12-30")],
+      nextPageToken: "more",
+    });
+  };
+  const report = await discoverChannelPlaylists(
+    ["A", "B", "C", "D"],
+    "fixture",
+    4,
+    cutoff,
+    2000,
+    fakeFetch,
+    () => now,
+  );
+  assert.equal(report.get("A").pagesRead, 1);
+  assert.equal(report.get("A").complete, false);
+  assert.equal(report.get("D").pagesRead, 0);
+  assert.equal(report.get("D").complete, false);
 });

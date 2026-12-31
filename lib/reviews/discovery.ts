@@ -92,11 +92,12 @@ export async function fetchPlaylistVideos(
   deadline: number,
   fetcher: typeof fetch = fetch,
   clock: () => number = Date.now,
+  startToken?: string,
 ) {
   const discovered = new Map<string, Upload>();
   const candidates = new Map<string, Upload>();
   const dateUnknown = new Set<string>();
-  let token: string | undefined;
+  let token = startToken;
   let pagesRead = 0;
   let failed = false;
   let complete = false;
@@ -144,7 +145,90 @@ export async function fetchPlaylistVideos(
     pagesRead,
     failed,
     complete,
+    nextPageToken: complete ? undefined : token,
   };
+}
+
+// Breadth-first playlist scanning: visit each channel's first page before
+// taking any deeper page. The shared deadline bounds the whole discovery pass,
+// and at most three cheap YouTube requests run concurrently. Paid classifier
+// calls remain sequential and subject to the separate intake budget.
+type PlaylistProgress = {
+  discovered: Map<string, Upload>;
+  candidates: Map<string, Upload>;
+  dateUnknown: Set<string>;
+  pagesRead: number;
+  failed: boolean;
+  complete: boolean;
+  nextPageToken?: string;
+};
+export async function discoverChannelPlaylists(
+  playlistIds: string[],
+  key: string,
+  pages: number,
+  cutoff: number,
+  deadline: number,
+  fetcher: typeof fetch = fetch,
+  clock: () => number = Date.now,
+) {
+  const states = new Map<string, PlaylistProgress>();
+  for (const id of playlistIds)
+    if (!states.has(id))
+      states.set(id, {
+        discovered: new Map(),
+        candidates: new Map(),
+        dateUnknown: new Set(),
+        pagesRead: 0,
+        failed: false,
+        complete: false,
+      });
+  const concurrency = 3;
+  outer: for (let depth = 0; depth < pages; depth++) {
+    const active = [...states.entries()].filter(
+      ([, state]) => !state.complete && !state.failed,
+    );
+    if (!active.length) break;
+    for (let i = 0; i < active.length; i += concurrency) {
+      if (clock() >= deadline) break outer;
+      await Promise.all(
+        active.slice(i, i + concurrency).map(async ([id, state]) => {
+          const result = await fetchPlaylistVideos(
+            id,
+            key,
+            1,
+            cutoff,
+            deadline,
+            fetcher,
+            clock,
+            state.nextPageToken,
+          );
+          state.pagesRead += result.pagesRead;
+          state.failed = result.failed;
+          state.complete = result.complete;
+          state.nextPageToken = result.nextPageToken;
+          for (const upload of result.discovered)
+            state.discovered.set(upload.id, upload);
+          for (const upload of result.candidates)
+            state.candidates.set(upload.id, upload);
+          for (const videoId of result.dateUnknown)
+            state.dateUnknown.add(videoId);
+        }),
+      );
+    }
+  }
+  return new Map(
+    [...states].map(([id, state]) => [
+      id,
+      {
+        discovered: [...state.discovered.values()],
+        candidates: [...state.candidates.values()],
+        dateUnknown: [...state.dateUnknown],
+        pagesRead: state.pagesRead,
+        failed: state.failed,
+        complete: state.complete,
+      },
+    ]),
+  );
 }
 
 // These are spending priorities, NOT eligibility decisions. Unmarked titles

@@ -5,7 +5,7 @@ import { fetchVideoSource } from "@/lib/reviews/source";
 import { resolveTarget } from "@/lib/reviews/resolve";
 import { storePending } from "@/lib/reviews/persist";
 import {
-  fetchPlaylistVideos,
+  discoverChannelPlaylists,
   orderIntakeCandidates,
   summarizeDiscovery,
   type Upload,
@@ -164,29 +164,36 @@ export async function GET(req: NextRequest) {
   const visitedIds = new Set<string>();
   let channelsRead = 0;
   let channelsIncomplete = 0;
+  const deadline = started + 85000;
+  const scanned = video
+    ? null
+    : await discoverChannelPlaylists(
+        creators.map((c) => c.youtube_channel_id.replace(/^UC/, "UU")),
+        yt,
+        pages,
+        cutoff,
+        deadline,
+      );
   for (const creator of creators) {
     const dueUploads = due.get(String(creator.id)) ?? [];
     const dueIds = new Set(dueUploads.map((u) => u.id));
     const uploads = new Map(dueUploads.map((u) => [u.id, u]));
     if (video) {
       uploads.set(video, { id: video, title: "" });
-    } else if (Date.now() - started > 85000) {
-      timedOut = true;
-      channelsIncomplete++;
     } else {
-      const result = await fetchPlaylistVideos(
+      const result = scanned?.get(
         creator.youtube_channel_id.replace(/^UC/, "UU"),
-        yt,
-        pages,
-        cutoff,
-        started + 85000,
       );
-      if (result.pagesRead > 0) channelsRead++;
-      if (!result.complete) channelsIncomplete++;
-      if (result.failed) channelFailures++;
-      for (const upload of result.discovered) discoveredIds.add(upload.id);
-      for (const id of result.dateUnknown) unknownDateIds.add(id);
-      for (const upload of result.candidates) uploads.set(upload.id, upload);
+      if (!result) channelsIncomplete++;
+      else {
+        if (!result.complete && Date.now() >= deadline) timedOut = true;
+        if (result.pagesRead > 0) channelsRead++;
+        if (!result.complete) channelsIncomplete++;
+        if (result.failed) channelFailures++;
+        for (const upload of result.discovered) discoveredIds.add(upload.id);
+        for (const id of result.dateUnknown) unknownDateIds.add(id);
+        for (const upload of result.candidates) uploads.set(upload.id, upload);
+      }
     }
     for (const id of uploads.keys()) candidateIds.add(id);
     if (uploads.size)
