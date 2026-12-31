@@ -919,3 +919,84 @@ test("split-season titles and partial screeners cannot establish a full season",
     null,
   );
 });
+
+test("movie preview holds explicit non-viewing instead of scoring speculative reviews", () => {
+  const movie = {
+    ...identity,
+    title: "Example Movie",
+    medium: "movie",
+    scope: "whole",
+    season: null,
+    episode: null,
+    scopeEvidence: null,
+    evidence: "Example Movie",
+    thumbnailText: null,
+  };
+  const filmSource = { ...source, title: "Example Movie review" };
+  for (const text of [
+    "I haven't seen the movie yet, but it looks great.",
+    "I have not yet watched this film. The story is fantastic.",
+    "I haven’t personally seen the film yet.",
+    "I'm reviewing the novel, not the movie.",
+    "I am reviewing the book not this film.",
+  ]) {
+    assert.equal(
+      exactScopeIssue(movie, filmSource, text),
+      "firsthand_movie_viewing_unconfirmed",
+      text,
+    );
+  }
+  for (const text of [
+    "My press screening was last week. I loved the film.",
+    "I hadn't seen the movie until yesterday. I loved it.",
+    "The film adapts the book. I think you will enjoy it.",
+    "I haven't seen the sequel yet. I loved this movie.",
+    "I read the book before watching the film. I recommend it.",
+  ]) {
+    assert.equal(exactScopeIssue(movie, filmSource, text), null, text);
+  }
+});
+
+test("explicit non-viewing stops before catalogue or independent verifier calls", async () => {
+  const filmSource = { ...source, title: "Example Movie review" };
+  const filmProposal = {
+    ...proposal,
+    identity: {
+      ...identity,
+      title: "Example Movie",
+      medium: "movie",
+      scope: "whole",
+      season: null,
+      episode: null,
+      scopeEvidence: null,
+      evidence: "Example Movie",
+      thumbnailText: null,
+    },
+    verdict: "recommend",
+    verdictEvidence: "I recommend this movie.",
+  };
+  let resolutions = 0;
+  let verifications = 0;
+  const response = await inspectScopedCandidate(
+    filmSource,
+    "I haven't watched the movie yet. I recommend this movie.",
+    { ...stored, medium: "movie", season: null, episode: null },
+    keys,
+    "test",
+    {
+      extract: async () => filmProposal,
+      resolve: async () => {
+        resolutions++;
+        return null;
+      },
+      verify: async () => {
+        verifications++;
+        return null;
+      },
+    },
+  );
+  assert.equal(response.kind, "held");
+  assert.equal(response.reason, "firsthand_movie_viewing_unconfirmed");
+  assert.equal(resolutions, 0);
+  assert.equal(verifications, 0);
+});
