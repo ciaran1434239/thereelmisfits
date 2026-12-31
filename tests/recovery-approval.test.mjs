@@ -27,6 +27,8 @@ test("source approval requires explicit confirmation, note, and same immutable p
 test("preflight checks original title, explicit older year, captions, and optional quote",()=>{
   const source={videoId:row.videoId,title:"Example Gate (1987) Movie Review",publishedAt:"2026-12-01",description:"",channelId:"creator"};
   assert.deepEqual(sourceBlockers(c,source,"I would skip this movie.",true),[]);
+  assert.ok(sourceBlockers(c,source,"I have not yet watched this film. I would skip this movie.",true).some(reason=>reason.includes("film was not watched")));
+  assert.deepEqual(sourceBlockers(c,source,"I saw the film at an early screening. I would skip this movie.",true),[]);
   assert.ok(sourceBlockers(c,{...source,title:"Example Gate (1999) Movie Review"},"I would skip this movie.",true).length);
   assert.ok(sourceBlockers(c,{...source,title:"Example Gate (1987) Episode 1"},"I would skip this movie.",true).length);
   assert.ok(sourceBlockers(c,source,null,false).length);

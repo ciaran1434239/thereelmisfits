@@ -1,4 +1,5 @@
 // Local human approval drafts, not an accuracy benchmark or permission to write.
+import { movieViewingUnconfirmed } from "./firsthand.ts";
 import type { ScopedPreview } from "./scoped-candidate.ts";
 import {
   recoveryKey,
@@ -209,6 +210,10 @@ export function sourceBlockers(
     errors.push("Video explicitly names a different release year.");
   if (!transcript) errors.push(CAPTION_CACHE_BLOCKER);
   else {
+    if (movieViewingUnconfirmed(transcript))
+      errors.push(
+        "The captions may explicitly establish that the film was not watched. Recheck the original source.",
+      );
     if (!containsExactWords(transcript, c.evidence))
       errors.push(
         "Verdict evidence is not present verbatim in the cached captions.",
