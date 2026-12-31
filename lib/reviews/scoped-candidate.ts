@@ -16,6 +16,10 @@ import {
   thumbnailForVideo,
   type Source,
 } from "./policy.ts";
+import {
+  assessPreviewRating,
+  type ProfileAssessment,
+} from "./rating-profiles.ts";
 import { focusedCommentary } from "./candidate-pilot.ts";
 import type { StoredReview } from "./evaluate.ts";
 
@@ -44,6 +48,8 @@ export type ScopedPreview = {
     targetChanged?: boolean;
     evidenceRetried?: boolean;
     explicitYearNormalized?: boolean;
+    ratingProfile?: ProfileAssessment;
+    catalogueYearSearch?: number;
   };
 };
 const defaultOps = {
@@ -53,7 +59,9 @@ const defaultOps = {
     source: Source,
     transcript: string,
     key: string,
-  ) => resolveTarget(p.identity, source, key, transcript, true, true),
+    refinement = false,
+  ) =>
+    resolveTarget(p.identity, source, key, transcript, true, true, refinement),
   verify: verifyScopedReview,
 };
 export async function inspectScopedCandidate(
@@ -64,6 +72,7 @@ export async function inspectScopedCandidate(
   model = SCOPED_MODEL,
   ops = defaultOps,
   rematch = false,
+  refinement = false,
 ): Promise<ScopedPreview> {
   const inspection: ScopedPreview["inspection"] = {
     model,
@@ -90,7 +99,14 @@ export async function inspectScopedCandidate(
     return stop("missing", "transcript_missing_unusable_or_too_long");
   if (focusedCommentary(source.title) || candidateMultiReview(source))
     return stop("held", "multi_review_or_commentary");
-  let p = await ops.extract(source, transcript, keys.ai, model);
+  let p = await ops.extract(
+    source,
+    transcript,
+    keys.ai,
+    model,
+    false,
+    refinement,
+  );
   if (!p) return stop("error", "extraction_unavailable");
   // Only for the separate rematching experiment: a literal title + (year)
   // in the video title can be split into catalogue title and release year.
@@ -133,7 +149,14 @@ export async function inspectScopedCandidate(
     !supportedVerdict(p)
   ) {
     inspection.evidenceRetried = true;
-    const retry = await ops.extract(source, transcript, keys.ai, model, true);
+    const retry = await ops.extract(
+      source,
+      transcript,
+      keys.ai,
+      model,
+      true,
+      refinement,
+    );
     if (!retry) return stop("error", "evidence_retry_unavailable");
     const next = normalizeYear(retry);
     const a = p.identity,
@@ -182,8 +205,14 @@ export async function inspectScopedCandidate(
     containsExactWords(transcript, p.ratingEvidence)
       ? p.ratingEvidence
       : null;
+  if (refinement) {
+    const profile = assessPreviewRating(source.channelId, p, transcript);
+    if (profile) inspection.ratingProfile = profile;
+  }
   const issue = exactScopeIssue(i, source, transcript);
   if (issue) return stop("held", issue);
+  if (inspection.ratingProfile?.status === "review_required")
+    return stop("held", inspection.ratingProfile.reason);
   if (p.verdict === "unclear" || p.basis === "none")
     return stop("held", "no_clear_verdict");
   // A verifier cannot repair missing or fabricated literal evidence. Stop
@@ -203,8 +232,16 @@ export async function inspectScopedCandidate(
       ))
   )
     return stop("held", "rating_not_verifiable");
-  const target = await ops.resolve(p, source, transcript, keys.tmdb);
+  const target = await ops.resolve(
+    p,
+    source,
+    transcript,
+    keys.tmdb,
+    refinement,
+  );
   if (!target) return stop("held", "catalogue_match_unconfirmed");
+  if (refinement && target.yearSearch !== undefined)
+    inspection.catalogueYearSearch = target.yearSearch;
   const targetProblem = targetIssue(i, source, target, transcript, true, true);
   if (targetProblem) return stop("held", targetProblem, target);
   // Ordinary V7.2 remains unchanged. In the opt-in rematch experiment,
@@ -222,7 +259,15 @@ export async function inspectScopedCandidate(
   inspection.scopeChanged =
     stored.season !== target.season ||
     (stored.episode ?? null) !== (target.episode ?? null);
-  const v = await ops.verify(source, transcript, target, p, keys.ai, model);
+  const v = await ops.verify(
+    source,
+    transcript,
+    target,
+    p,
+    keys.ai,
+    model,
+    refinement,
+  );
   if (!v) return stop("error", "verification_unavailable", target);
   inspection.verification = v;
   const result = adjudicateScoped(p, v, transcript, source.channelId);

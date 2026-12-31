@@ -13,7 +13,11 @@ import {
   type ScopedPreview,
 } from "@/lib/reviews/scoped-candidate";
 import type { Medium } from "@/lib/reviews/policy";
-import { recoveryKey, REMATCH_ENGINE } from "@/lib/reviews/recovery-queue";
+import {
+  recoveryKey,
+  REMATCH_ENGINE,
+  REFINEMENT_ENGINE,
+} from "@/lib/reviews/recovery-queue";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -50,7 +54,11 @@ export async function POST(req: NextRequest) {
         body.expectedKey.length > 4000)) ||
     (body.withheldOnly !== undefined && body.withheldOnly !== true) ||
     (body.rematchPreview !== undefined &&
-      (body.rematchPreview !== true || body.withheldOnly !== true || !body.id))
+      (body.rematchPreview !== true ||
+        body.withheldOnly !== true ||
+        !body.id)) ||
+    (body.refinementPreview !== undefined &&
+      (body.refinementPreview !== true || body.rematchPreview !== true))
   )
     return NextResponse.json(
       { success: false, error: "Invalid preview request." },
@@ -104,7 +112,12 @@ export async function POST(req: NextRequest) {
     id: row.id,
     title: row.title,
     videoId: row.youtube_video_id,
-    engine: body.rematchPreview === true ? REMATCH_ENGINE : SCOPED_ENGINE,
+    engine:
+      body.refinementPreview === true
+        ? REFINEMENT_ENGINE
+        : body.rematchPreview === true
+          ? REMATCH_ENGINE
+          : SCOPED_ENGINE,
     model,
     oldSeason: row.season_number,
     oldEpisode: row.episode_number,
@@ -206,6 +219,7 @@ export async function POST(req: NextRequest) {
     model,
     undefined,
     body.rematchPreview === true,
+    body.refinementPreview === true,
   );
   return report(inspection.kind, inspection.reason, {
     ...inspection,

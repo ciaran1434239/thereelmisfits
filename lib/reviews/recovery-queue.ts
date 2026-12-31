@@ -39,6 +39,7 @@ export type HumanJudgment = {
 };
 export const BATCH_SIZE = 3;
 export const CURRENT_RECOVERY_ENGINE = "review-engine-v7.2-scope-preview";
+export const REFINEMENT_ENGINE = "review-engine-v7.4-refinement-preview";
 export const REMATCH_ENGINE = "review-engine-v7.3-rematch-preview";
 export const RECOVERY_REPORT_VERSION = "withheld-recovery-v1";
 // Changed target/scope/source/old verdict invalidates a local preview.
@@ -289,6 +290,7 @@ export function nextRematchBatch(
 export function rematchSummary(
   rows: RecoveryCase[],
   reports: Record<string, RecoveryResult>,
+  engine = REMATCH_ENGINE,
 ) {
   const summary = {
     checked: 0,
@@ -300,7 +302,7 @@ export function rematchSummary(
   };
   for (const row of rows) {
     const r = reports[recoveryKey(row)];
-    if (!r || r.engine !== REMATCH_ENGINE) continue;
+    if (!r || r.engine !== engine) continue;
     summary.checked++;
     if (r.kind === "verified" && r.result) {
       if (r.inspection?.targetChanged) summary.targetCorrections++;
@@ -310,4 +312,35 @@ export function rematchSummary(
     else summary.unavailable++;
   }
   return summary;
+}
+
+// Retest only unresolved V7.3 catalogue/evidence cases, not the four passes.
+export function nextRefinementBatch(
+  rows: RecoveryCase[],
+  rematches: Record<string, RecoveryResult>,
+  refinements: Record<string, RecoveryResult>,
+) {
+  const seen = new Set(
+    rows.filter((r) => refinements[recoveryKey(r)]).map((r) => r.videoId),
+  );
+  return orderedRecoveryCases(rows)
+    .filter((r) => {
+      const key = recoveryKey(r),
+        prior = rematches[key];
+      if (
+        r.medium === "game" ||
+        seen.has(r.videoId) ||
+        refinements[key] ||
+        prior?.engine !== REMATCH_ENGINE ||
+        prior.kind !== "held" ||
+        !["catalogue_match_unconfirmed", "verdict_evidence_missing"].includes(
+          prior.reason,
+        ) ||
+        !["hit", "saved"].includes(prior.captionCache?.status ?? "")
+      )
+        return false;
+      seen.add(r.videoId);
+      return true;
+    })
+    .slice(0, 6);
 }

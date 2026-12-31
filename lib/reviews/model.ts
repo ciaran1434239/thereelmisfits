@@ -11,6 +11,8 @@ import {
   isVerification,
 } from "./policy.ts";
 
+import { previewRatingGuidance } from "./rating-profiles.ts";
+
 const stringOrNull = { type: ["string", "null"] };
 const integerOrNull = { type: ["integer", "null"] };
 const boolOrNull = { type: ["boolean", "null"] };
@@ -348,12 +350,14 @@ export function extractScopedReview(
   key: string,
   model = DEFAULT_MODEL,
   evidenceRetry = false,
+  refinement = false,
 ): Promise<ScopedProposal | null> {
   return request(
     key,
     "scope_review_extraction",
     SCOPED_RULES +
       "\nRead the whole transcript; return the structured proposal." +
+      (refinement ? "\n" + previewRatingGuidance(source.channelId) : "") +
       (evidenceRetry
         ? "\nSecond source-only extraction: carefully locate a short, word-for-word overall conclusion, including qualifiers, in the caption text. Search the entire transcript, not merely the last lines. If no literal firsthand overall conclusion exists, return unclear. Do not repair by paraphrasing or guessing."
         : ""),
@@ -370,13 +374,15 @@ export function verifyScopedReview(
   proposal: ScopedProposal,
   key: string,
   model = DEFAULT_MODEL,
+  refinement = false,
 ): Promise<ScopedVerification | null> {
   return request(
     key,
     "scope_review_verification",
     SCOPED_RULES +
       `
-Independently identify the scope, medium and verdict before comparing the proposed record. Return your own season, episode, scope, medium and four-way verdict, not a copy of the proposed fields. identity confirmed only when the exact catalogue title, release edition, medium and scope are established; uncertain/contradicted otherwise. scopeEvidenceSupported only when the proposed scope evidence establishes that this exact scope is reviewed overall, not a reference to another episode or earlier season. For a non-TV, confirm whole title without season or episode; a movie does not require separate scopeEvidence. For a TV series, season or episode, scopeEvidenceSupported must still be true. verdictSupported only for a literal, firsthand overall conclusion for this target. firsthandVerdictSupported requires actual designated reviewer's own judgment; channelVerdictSupported requires agreement or clear designated channel stance, never infer from a panelist who did not review. quoteSupported only for a complete representative literal quote in the actual critic's voice, consistent with overall conclusion. Null quote is false. Do not automatically agree with the proposal or interpret uncertainty as neutral.`,
+Independently identify the scope, medium and verdict before comparing the proposed record. Return your own season, episode, scope, medium and four-way verdict, not a copy of the proposed fields. identity confirmed only when the exact catalogue title, release edition, medium and scope are established; uncertain/contradicted otherwise. scopeEvidenceSupported only when the proposed scope evidence establishes that this exact scope is reviewed overall, not a reference to another episode or earlier season. For a non-TV, confirm whole title without season or episode; a movie does not require separate scopeEvidence. For a TV series, season or episode, scopeEvidenceSupported must still be true. verdictSupported only for a literal, firsthand overall conclusion for this target. firsthandVerdictSupported requires actual designated reviewer's own judgment; channelVerdictSupported requires agreement or clear designated channel stance, never infer from a panelist who did not review. quoteSupported only for a complete representative literal quote in the actual critic's voice, consistent with overall conclusion. Null quote is false. Do not automatically agree with the proposal or interpret uncertainty as neutral.` +
+      (refinement ? "\n" + previewRatingGuidance(source.channelId) : ""),
     SCOPED_VERIFICATION_SCHEMA,
     sourceParts(source, transcript, { target, proposal }),
     isScopedVerification,

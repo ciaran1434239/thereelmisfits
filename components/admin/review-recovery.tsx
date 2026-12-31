@@ -10,6 +10,8 @@ import {
   nextRematchBatch,
   rematchSummary,
   REMATCH_ENGINE,
+  REFINEMENT_ENGINE,
+  nextRefinementBatch,
   RECOVERY_REPORT_VERSION,
   nextRecoveryBatch,
   orderedRecoveryCases,
@@ -40,6 +42,7 @@ type Stored = {
   results: Record<string, Result>;
   previousResults: Record<string, Result[]>;
   rematchResults: Record<string, Result>;
+  refinementResults: Record<string, Result>;
   judgments: Record<string, HumanJudgment>;
   revealed: Record<string, true>;
   cases: Record<string, RecoveryCase>;
@@ -65,6 +68,7 @@ const empty = (): Stored => ({
   results: {},
   previousResults: {},
   rematchResults: {},
+  refinementResults: {},
   judgments: {},
   revealed: {},
   cases: {},
@@ -137,6 +141,7 @@ export function ReviewRecovery({ onOpen }: { onOpen: (id: string) => void }) {
             ...parsed,
             previousResults: parsed.previousResults ?? {},
             rematchResults: parsed.rematchResults ?? {},
+            refinementResults: parsed.refinementResults ?? {},
           });
       }
     } catch {
@@ -214,11 +219,33 @@ export function ReviewRecovery({ onOpen }: { onOpen: (id: string) => void }) {
     ...rematchBatch.map(recoveryKey),
     ...Object.keys(data.rematchResults),
   ]);
-  async function run(batch: RecoveryCase[], rematch = false) {
+  const refinementBatch = nextRefinementBatch(
+    rows,
+    data.rematchResults,
+    data.refinementResults,
+  );
+  const refinements = rematchSummary(
+    rows,
+    data.refinementResults,
+    REFINEMENT_ENGINE,
+  );
+  const refinementKeys = new Set([
+    ...refinementBatch.map(recoveryKey),
+    ...Object.keys(data.refinementResults),
+  ]);
+  async function run(
+    batch: RecoveryCase[],
+    rematch = false,
+    refinement = false,
+  ) {
     if (busy || !batch.length) return;
     if (
       !confirm(
-        (rematch ? "Preview possible title corrections for " : "Check ") +
+        (refinement
+          ? "Refine catalogue and rating evidence for "
+          : rematch
+            ? "Preview possible title corrections for "
+            : "Check ") +
           batch.length +
           " original source" +
           (batch.length === 1 ? "" : "s") +
@@ -228,7 +255,7 @@ export function ReviewRecovery({ onOpen }: { onOpen: (id: string) => void }) {
       return;
     if (rematch) {
       setChannel("");
-      setFilter("rematch");
+      setFilter(refinement ? "refinement" : "rematch");
     }
     stopRequested.current = false;
     setStopping(false);
@@ -259,13 +286,18 @@ export function ReviewRecovery({ onOpen }: { onOpen: (id: string) => void }) {
               id: row.id,
               expectedKey: recoveryKey(row),
               ...(rematch ? { rematchPreview: true } : {}),
+              ...(refinement ? { refinementPreview: true } : {}),
             }),
           });
           result = response.report ?? {
             id: row.id,
             kind: "error",
             reason: "row_no_longer_withheld_or_eligible",
-            engine: rematch ? REMATCH_ENGINE : CURRENT_RECOVERY_ENGINE,
+            engine: refinement
+              ? REFINEMENT_ENGINE
+              : rematch
+                ? REMATCH_ENGINE
+                : CURRENT_RECOVERY_ENGINE,
           };
         } catch (e) {
           // Stop on request/configuration errors rather than charging the rest of the batch.
@@ -273,7 +305,12 @@ export function ReviewRecovery({ onOpen }: { onOpen: (id: string) => void }) {
           break;
         }
         if (
-          result.engine !== (rematch ? REMATCH_ENGINE : CURRENT_RECOVERY_ENGINE)
+          result.engine !==
+          (refinement
+            ? REFINEMENT_ENGINE
+            : rematch
+              ? REMATCH_ENGINE
+              : CURRENT_RECOVERY_ENGINE)
         ) {
           setError(
             "Unexpected preview version. Restart your local server and try again.",
@@ -282,6 +319,12 @@ export function ReviewRecovery({ onOpen }: { onOpen: (id: string) => void }) {
         }
         setData((prev) => {
           const key = recoveryKey(row);
+          if (refinement)
+            return {
+              ...prev,
+              refinementResults: { ...prev.refinementResults, [key]: result },
+              cases: { ...prev.cases, [key]: row },
+            };
           if (rematch)
             return {
               ...prev,
@@ -352,6 +395,7 @@ export function ReviewRecovery({ onOpen }: { onOpen: (id: string) => void }) {
             !prev.revealed[id] &&
             !prev.results[id] &&
             !prev.rematchResults[id] &&
+            !prev.refinementResults[id] &&
             (prev.judgments[id]?.recordedBeforePreview ?? true),
           checkedAt: new Date().toISOString(),
         },
@@ -390,6 +434,12 @@ export function ReviewRecovery({ onOpen }: { onOpen: (id: string) => void }) {
       version: RECOVERY_REPORT_VERSION,
       readOnly: true,
       rematchEngine: REMATCH_ENGINE,
+      refinementEngine: REFINEMENT_ENGINE,
+      refinementSummary: rematchSummary(
+        all,
+        data.refinementResults,
+        REFINEMENT_ENGINE,
+      ),
       rematchSummary: rematchSummary(all, data.rematchResults),
       createdAt: new Date().toISOString(),
       summary: recoverySummary(all, data.results, data.judgments),
@@ -399,6 +449,7 @@ export function ReviewRecovery({ onOpen }: { onOpen: (id: string) => void }) {
         report: data.results[recoveryKey(r)] ?? null,
         previousReports: data.previousResults[recoveryKey(r)] ?? [],
         rematchReport: data.rematchResults[recoveryKey(r)] ?? null,
+        refinementReport: data.refinementResults[recoveryKey(r)] ?? null,
         humanJudgment: data.judgments[recoveryKey(r)] ?? null,
         candidateRevealed: !!data.revealed[recoveryKey(r)],
       })),
@@ -415,17 +466,19 @@ export function ReviewRecovery({ onOpen }: { onOpen: (id: string) => void }) {
   const visible = selected.filter(
     (r) =>
       filter === "all" ||
-      (filter === "rematch"
-        ? rematchKeys.has(recoveryKey(r))
-        : filter === "unchecked"
-          ? !data.results[recoveryKey(r)]
-          : filter === "recovered"
-            ? data.results[recoveryKey(r)]?.kind === "verified"
-            : filter === "held"
-              ? data.results[recoveryKey(r)]?.kind === "held"
-              : ["missing", "error"].includes(
-                  data.results[recoveryKey(r)]?.kind ?? "",
-                )),
+      (filter === "refinement"
+        ? refinementKeys.has(recoveryKey(r))
+        : filter === "rematch"
+          ? rematchKeys.has(recoveryKey(r))
+          : filter === "unchecked"
+            ? !data.results[recoveryKey(r)]
+            : filter === "recovered"
+              ? data.results[recoveryKey(r)]?.kind === "verified"
+              : filter === "held"
+                ? data.results[recoveryKey(r)]?.kind === "held"
+                : ["missing", "error"].includes(
+                    data.results[recoveryKey(r)]?.kind ?? "",
+                  )),
   );
   return (
     <section className="rd-audit">
@@ -493,6 +546,9 @@ export function ReviewRecovery({ onOpen }: { onOpen: (id: string) => void }) {
                 onChange={(e) => setFilter(e.target.value)}
               >
                 <option value="all">All cases</option>
+                <option value="refinement">
+                  Catalogue and rating refinement
+                </option>
                 <option value="rematch">Rematch candidates / results</option>
                 <option value="unchecked">Not checked</option>
                 <option value="recovered">Candidate passed</option>
@@ -533,6 +589,47 @@ export function ReviewRecovery({ onOpen }: { onOpen: (id: string) => void }) {
               </p>
             </div>
           </div>
+          {(refinementBatch.length > 0 || refinements.checked > 0) && (
+            <div className="rd-match-panel">
+              <h4>Catalogue &amp; rating refinement · V7.4 preview</h4>
+              <p>
+                Retry only unresolved V7.3 catalogue cases. Use literal release
+                years and conservative channel-specific rating evidence. Past
+                successful proposals are untouched.
+              </p>
+              <p>
+                <strong>
+                  {refinements.checked} checked ·{" "}
+                  {refinements.targetCorrections} proposed title corrections
+                </strong>{" "}
+                · {refinements.held} held · {refinements.unavailable}{" "}
+                unavailable
+              </p>
+              <button
+                className="rd-button primary"
+                disabled={!loaded || busy || !refinementBatch.length}
+                onClick={() => run(refinementBatch, true, true)}
+              >
+                {refinementBatch.length
+                  ? "Check refinement candidates (" +
+                    refinementBatch.length +
+                    ")"
+                  : "No new refinement candidates"}
+              </button>
+              {!!refinements.checked && (
+                <button
+                  className="rd-button quiet"
+                  disabled={busy}
+                  onClick={() => {
+                    setChannel("");
+                    setFilter("refinement");
+                  }}
+                >
+                  Show refinement results
+                </button>
+              )}
+            </div>
+          )}
           {(rematchBatch.length > 0 || rematches.checked > 0) && (
             <div className="rd-match-panel">
               <h4>Recover wrong-title reviews · V7.3 preview</h4>
@@ -655,7 +752,12 @@ export function ReviewRecovery({ onOpen }: { onOpen: (id: string) => void }) {
                 key={recoveryKey(row)}
                 row={row}
                 report={data.results[recoveryKey(row)]}
-                rematch={data.rematchResults[recoveryKey(row)]}
+                rematch={
+                  filter === "refinement"
+                    ? (data.refinementResults[recoveryKey(row)] ??
+                      data.rematchResults[recoveryKey(row)])
+                    : data.rematchResults[recoveryKey(row)]
+                }
                 judgment={data.judgments[recoveryKey(row)]}
                 revealed={!!data.revealed[recoveryKey(row)]}
                 expanded={expanded === row.id}
@@ -922,7 +1024,12 @@ function RecoveryRow({
               )}
               {rematch && (
                 <div className="rd-match-panel">
-                  <h4>V7.3 rematch preview · not published</h4>
+                  <h4>
+                    {rematch.engine === REFINEMENT_ENGINE
+                      ? "V7.4 catalogue & rating refinement"
+                      : "V7.3 rematch preview"}{" "}
+                    · not published
+                  </h4>
                   <div className="rd-compare">
                     <div>
                       <small>Historical target</small>
@@ -982,6 +1089,23 @@ function RecoveryRow({
                   )}
                   {rematch.result?.snippet && (
                     <p>Candidate quote: “{rematch.result.snippet}”</p>
+                  )}
+                  {rematch.inspection?.catalogueYearSearch !== undefined && (
+                    <p className="rd-muted">
+                      Catalogue search narrowed to explicit release year{" "}
+                      {rematch.inspection.catalogueYearSearch}.
+                    </p>
+                  )}
+                  {rematch.inspection?.ratingProfile && (
+                    <p className="rd-muted">
+                      {rematch.inspection.ratingProfile.profile}:{" "}
+                      {humanReason(rematch.inspection.ratingProfile.reason)}
+                      {rematch.inspection.ratingProfile.observedRating
+                        ? " · “" +
+                          rematch.inspection.ratingProfile.observedRating +
+                          "”"
+                        : ""}
+                    </p>
                   )}
                   {rematch.inspection?.evidenceRetried && (
                     <p className="rd-muted">

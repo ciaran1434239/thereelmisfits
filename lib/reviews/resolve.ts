@@ -30,6 +30,7 @@ export type CatalogMatch = Target & {
   poster_path: string | null;
   cover_image_id?: string | null;
   showFirstAirDate?: string;
+  yearSearch?: number;
 };
 const BLOCKED_SHOWS = new Set([321564, 101978]);
 type SearchResult = { results: TmdbHit[]; total_pages: number };
@@ -38,6 +39,7 @@ async function tmdbSearch(
   type: "movie" | "tv",
   key: string,
   candidate = false,
+  explicitYear?: number,
 ): Promise<TmdbHit[] | null> {
   if (!key) return null;
   try {
@@ -49,6 +51,11 @@ async function tmdbSearch(
         page: String(page),
         include_adult: "false",
       });
+      if (explicitYear !== undefined)
+        q.set(
+          type === "movie" ? "primary_release_year" : "first_air_date_year",
+          String(explicitYear),
+        );
       const r = await fetch(
         "https://api.themoviedb.org/3/search/" + type + "?" + q,
         { next: { revalidate: 86400 }, signal: AbortSignal.timeout(10_000) },
@@ -203,6 +210,7 @@ export async function resolveTarget(
   transcript?: string,
   candidate = false,
   allowExactEpisode = false,
+  yearAwarePreview = false,
 ): Promise<CatalogMatch | null> {
   if (
     identityIssue(identity, source, transcript, candidate, allowExactEpisode) ||
@@ -243,9 +251,24 @@ export async function resolveTarget(
       return null;
     }
   }
+  // Only for the experimental movie preview: a literal (year) plus explicit
+  // movie-review label can bound an otherwise too-broad catalogue search.
+  // Never infer year from upload date or use this for season/episode searches.
+  const explicit = source.title.match(/\((19\d{2}|20\d{2})\)/);
+  const year = explicit ? Number(explicit[1]) : undefined;
+  const narrowed =
+    yearAwarePreview &&
+    candidate &&
+    identity.medium === "movie" &&
+    year !== undefined &&
+    (identity.year === null || identity.year === year) &&
+    titleMention(source.title, identity.title, true) &&
+    /\b(?:movie|film)\s+(?:review|retrospective)\b/i.test(source.title) &&
+    !televisionCue(source.title + " " + (identity.thumbnailText ?? ""));
+  const searchYear = narrowed ? year : undefined;
   const [movies, shows] = await Promise.all([
-    tmdbSearch(identity.title, "movie", tmdbKey, candidate),
-    tmdbSearch(identity.title, "tv", tmdbKey, candidate),
+    tmdbSearch(identity.title, "movie", tmdbKey, candidate, searchYear),
+    tmdbSearch(identity.title, "tv", tmdbKey, candidate, searchYear),
   ]);
   if (!movies || !shows) return null;
   // A later-season review must use that season's own air date, not the
@@ -290,7 +313,7 @@ export async function resolveTarget(
       }),
     );
   }
-  return chooseTmdbMatch(
+  const match = chooseTmdbMatch(
     identity,
     source,
     movies,
@@ -299,4 +322,7 @@ export async function resolveTarget(
     candidate,
     allowExactEpisode,
   );
+  return match && searchYear !== undefined
+    ? { ...match, yearSearch: searchYear }
+    : match;
 }
