@@ -1000,3 +1000,42 @@ test("explicit non-viewing stops before catalogue or independent verifier calls"
   assert.equal(resolutions, 0);
   assert.equal(verifications, 0);
 });
+
+test("explicit ordinal season scope (not premiere or episode inference)", () => {
+  const s = { ...source, title: "Example Show finale review" };
+  for (const [ordinal, number] of [["first", 1], ["second", 2], ["third", 3]]) {
+    const evidence = "The " + ordinal + " season has concluded.";
+    const t = "Example Show. " + evidence + " I loved the whole season.";
+    const id = { ...identity, scope: "season", season: number, episode: null, thumbnailText: null, scopeEvidence: evidence };
+    assert.equal(exactScopeIssue(id, s, t), null);
+    assert.equal(exactScopeIssue({ ...id, season: number + 1 }, s, t), "exact_season_not_established");
+    assert.notEqual(exactScopeIssue(id, { ...s, title: "Example Show first season Part 1" }, t), null);
+    assert.equal(exactScopeIssue({ ...id, scopeEvidence: "I loved the whole season." }, s, t), "exact_season_not_established");
+    assert.notEqual(exactScopeIssue({ ...id, scope: "whole", season: null }, s, t), null);
+    assert.equal(exactScopeIssue(id, s, "Example Show. I loved it."), "scope_evidence_missing");
+  }
+});
+
+test("literal identity evidence may be retried once without changing identity or verdict", async () => {
+  const initial = { ...proposal, identity: { ...identity, evidence: "Fabricated polished identity excerpt" } };
+  let calls = 0, verifies = 0;
+  const run = async (second) => inspectScopedCandidate(source, transcript, stored, keys, "test", {
+    ...ops(),
+    extract: async (_s, _t, _k, _m, retry) => { calls++; return retry ? second : initial; },
+    verify: async () => { verifies++; return verifier; },
+  }, true, true);
+  const fixed = await run(proposal);
+  assert.equal(fixed.kind, "verified");
+  assert.equal(calls, 2);
+  assert.equal(verifies, 1);
+  calls = verifies = 0;
+  const sameInvalid = await run(initial);
+  assert.equal(sameInvalid.reason, "unverified_identity_evidence");
+  assert.equal(calls, 2);
+  assert.equal(verifies, 0);
+  calls = verifies = 0;
+  const changed = await run({ ...proposal, identity: { ...identity, title: "Different Show" } });
+  assert.equal(changed.reason, "evidence_retry_disagreement");
+  assert.equal(calls, 2);
+  assert.equal(verifies, 0);
+});

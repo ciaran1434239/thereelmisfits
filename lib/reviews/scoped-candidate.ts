@@ -141,12 +141,16 @@ export async function inspectScopedCandidate(
       (proposal.basis === "rating" || proposal.verdict === "neutral" ? 2 : 3);
   // One bounded, source-only retry for missing literal evidence. Never retry
   // unclear opinions or select whichever of two contradictory verdicts passes.
+  const initialIssue = exactScopeIssue(p.identity, source, transcript);
   if (
     rematch &&
-    !exactScopeIssue(p.identity, source, transcript) &&
+    (initialIssue === "unverified_identity_evidence" ||
+      (!initialIssue && !supportedVerdict(p))) &&
+    p.identity.status === "review" &&
+    !!p.identity.title &&
+    !!p.identity.medium &&
     p.verdict !== "unclear" &&
-    p.basis !== "none" &&
-    !supportedVerdict(p)
+    p.basis !== "none"
   ) {
     inspection.evidenceRetried = true;
     const retry = await ops.extract(

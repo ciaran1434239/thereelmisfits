@@ -83,7 +83,7 @@ export function isScopedVerification(x: unknown): x is ScopedVerification {
   );
 }
 
-// Normalize only an explicit number word following 'season' or 'episode'.
+// Normalize explicit cardinal numbers and ordinal season phrases.
 // Never assume season 1 from an episode number, premiere, or the stored row.
 function scopeNumbers(text: string) {
   const values: Record<string, number> = {
@@ -100,8 +100,16 @@ function scopeNumbers(text: string) {
     eleven: 11,
     twelve: 12,
   };
+  const ordinals: Record<string, number> = {
+    first: 1, second: 2, third: 3, fourth: 4, fifth: 5, sixth: 6,
+    seventh: 7, eighth: 8, ninth: 9, tenth: 10, eleventh: 11, twelfth: 12,
+  };
   return text
     .toLowerCase()
+    .replace(
+      /\b(first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth)\s+season\b/g,
+      (_, n) => "season " + ordinals[n],
+    )
     .replace(
       /\b(seasons?|episodes?)\s+(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\b/g,
       (_, kind, n) => kind + " " + values[n],
