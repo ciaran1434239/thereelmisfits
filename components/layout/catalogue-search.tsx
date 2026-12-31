@@ -129,11 +129,16 @@ export function CatalogueSearch({
             ) {
               e.preventDefault();
               setOpen(true);
-              setActive((a) =>
+              const next =
                 e.key === "ArrowDown"
-                  ? Math.min(results.length - 1, a + 1)
-                  : Math.max(-1, a - 1),
-              );
+                  ? Math.min(results.length - 1, active + 1)
+                  : Math.max(-1, active - 1);
+              setActive(next);
+              if (next >= 0) {
+                document
+                  .getElementById(`${id}-${next}`)
+                  ?.scrollIntoView({ block: "nearest" });
+              }
             }
           }}
           placeholder="Search movies & TV…"
