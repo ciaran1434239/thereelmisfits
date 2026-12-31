@@ -1,0 +1,28 @@
+name: Bounded film ingestion
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 */6 * * *'
+permissions:
+  contents: read
+concurrency:
+  group: bounded-film-ingestion
+  cancel-in-progress: false
+jobs:
+  ingest:
+    # Explicit opt-in; scheduled workflows execute on the default branch.
+    if: vars.REEL_INGESTION_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 13
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - name: Run bounded film ingestion
+        env:
+          REEL_INGESTION_ORIGIN: ${{ vars.REEL_INGESTION_ORIGIN }}
+          REEL_INGESTION_TOKEN: ${{ secrets.REEL_INGESTION_TOKEN }}
+        run: node scripts/run-ingestion.mjs

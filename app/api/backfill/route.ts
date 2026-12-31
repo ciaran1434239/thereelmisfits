@@ -33,6 +33,7 @@ import {
 } from "@/lib/reviews/ingestion-policy";
 import { revalidateTag } from "next/cache";
 
+import { AUTOMATION_VERIFY_LIMIT } from "@/lib/reviews/automation";
 export const maxDuration = 300;
 export const dynamic = "force-dynamic";
 
@@ -56,6 +57,12 @@ export async function GET(req: NextRequest) {
   const id = params.get("id");
   const inspect = params.get("engine") === "luna-inspection";
   const manual = params.get("retry") === "1";
+  const automation = params.get("automation") === "1";
+  if (automation && (audit || creatorId || cursor || id || inspect || manual))
+    return NextResponse.json(
+      { success: false, error: "Invalid automation verification request." },
+      { status: 400 },
+    );
   if (manual && (audit || !id))
     return NextResponse.json(
       { success: false, error: "Retry one pending review only." },
@@ -103,10 +110,9 @@ export async function GET(req: NextRequest) {
       { success: false, error: "Invalid review, cursor, or creator ID" },
       { status: 400 },
     );
-  const limit = Math.min(
-    15,
-    Math.max(1, Number(params.get("limit") ?? 10) || 10),
-  );
+  const limit = automation
+    ? AUTOMATION_VERIFY_LIMIT
+    : Math.min(15, Math.max(1, Number(params.get("limit") ?? 10) || 10));
   let query = adminSupabase()
     .from("reviews")
     .select(
@@ -125,6 +131,42 @@ export async function GET(req: NextRequest) {
   if (audit && params.get("scope") === "legacy" && !id) {
     query = query.in("quality_status", ["legacy"]);
     query = query.filter("recommend", "not.is", null);
+  }
+  if (automation) {
+    const due = await adminSupabase().rpc("reel_due_automation_movies_v1");
+    if (due.error || !Array.isArray(due.data))
+      return NextResponse.json(
+        { success: false, error: "Automated verification queue unavailable." },
+        { status: 503 },
+      );
+    const ids: string[] = due.data.map(
+      (r: { review_id: string }) => r.review_id,
+    );
+    if (
+      ids.length > AUTOMATION_VERIFY_LIMIT ||
+      ids.some((id) => !uuid.test(id))
+    )
+      return NextResponse.json(
+        { success: false, error: "Invalid automated verification queue." },
+        { status: 503 },
+      );
+    if (!ids.length)
+      return NextResponse.json({
+        success: true,
+        processed: 0,
+        enriched: 0,
+        held: 0,
+        noContent: 0,
+        failed: 0,
+        deferred: 0,
+      });
+    query = query
+      .filter("id", "in", "(" + ids.join(",") + ")")
+      .filter("quality_status", "eq", "pending")
+      .filter("movie_id", "not.is", null)
+      .filter("show_id", "is", null)
+      .filter("game_id", "is", null)
+      .filter("season_number", "is", null);
   }
   if (creatorId) query = query.eq("creator_id", creatorId);
   if (id) query = query.eq("id", id);
@@ -146,7 +188,10 @@ export async function GET(req: NextRequest) {
     last: string | null = null;
   const reports: Record<string, unknown>[] = [];
   for (const row of reviews ?? []) {
-    if (Date.now() - started > 165000) break;
+    if (Date.now() - started > 165000) {
+      stoppedReason = "time_budget";
+      break;
+    }
     processed++;
     last = row.id;
     let target: CatalogMatch | null = null;

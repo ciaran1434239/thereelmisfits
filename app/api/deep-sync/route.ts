@@ -21,6 +21,11 @@ import {
   validVideoId,
   type JobOutcome,
 } from "@/lib/reviews/ingestion-policy";
+import {
+  AUTOMATION_INTAKE_LIMIT,
+  AUTOMATION_LOOKBACK_HOURS,
+  AUTOMATION_PAGES,
+} from "@/lib/reviews/automation";
 export const maxDuration = 300;
 export const dynamic = "force-dynamic";
 export async function GET(req: NextRequest) {
@@ -37,10 +42,12 @@ export async function GET(req: NextRequest) {
     creatorId = url.searchParams.get("creator"),
     video = url.searchParams.get("video");
   const manual = url.searchParams.get("retry") === "1";
+  const automation = url.searchParams.get("automation") === "1";
   if (
     (creatorId && !validUuid(creatorId)) ||
     (video && (!validVideoId(video) || !creatorId || !manual)) ||
-    (manual && !video)
+    (manual && !video) ||
+    (automation && (manual || creatorId || video))
   )
     return NextResponse.json(
       { success: false, error: "Invalid source retry request." },
@@ -75,11 +82,18 @@ export async function GET(req: NextRequest) {
         { status: 404 },
       );
   }
-  const pages = Math.max(
-    1,
-    Math.min(12, Math.floor(Number(url.searchParams.get("pages") ?? 4)) || 4),
-  );
-  const hours = Math.max(0, Number(url.searchParams.get("since") ?? 0) || 0),
+  const pages = automation
+    ? AUTOMATION_PAGES
+    : Math.max(
+        1,
+        Math.min(
+          12,
+          Math.floor(Number(url.searchParams.get("pages") ?? 4)) || 4,
+        ),
+      );
+  const hours = automation
+      ? AUTOMATION_LOOKBACK_HOURS
+      : Math.max(0, Number(url.searchParams.get("since") ?? 0) || 0),
     cutoff = hours ? Date.now() - hours * 3600000 : 0;
   const { data: all, error } = await db
     .from("creators")
@@ -93,7 +107,7 @@ export async function GET(req: NextRequest) {
   const creators = (all ?? []).filter(
     (c) =>
       (c.content_types?.includes("review") ||
-        c.content_types?.includes("gaming")) &&
+        (!automation && c.content_types?.includes("gaming"))) &&
       (!creatorId || String(c.id) === creatorId) &&
       typeof c.youtube_channel_id === "string" &&
       c.youtube_channel_id.startsWith("UC"),
@@ -210,7 +224,10 @@ export async function GET(req: NextRequest) {
       timedOut = true;
       break outer;
     }
-    if (attempted >= MAX_IMPORT_ATTEMPTS_PER_RUN) {
+    if (
+      attempted >=
+      (automation ? AUTOMATION_INTAKE_LIMIT : MAX_IMPORT_ATTEMPTS_PER_RUN)
+    ) {
       budgetReached = true;
       break outer;
     }
@@ -274,6 +291,8 @@ export async function GET(req: NextRequest) {
           else {
             const problem = identityIssue(identity, source);
             if (problem) outcome = terminalOutcome("held", problem);
+            else if (automation && identity.medium !== "movie")
+              outcome = terminalOutcome("held", "nonfilm_automation_deferred");
             else {
               const target = await resolveTarget(identity, source, tmdb);
               if (!target)

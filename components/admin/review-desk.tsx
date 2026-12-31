@@ -2,6 +2,7 @@
 
 import { ScopePreviewButton } from './scope-preview';
 import { IngestionInbox } from './ingestion-inbox';
+import { AutomationStatus } from './automation-status';
 import { IngestionPreview } from './ingestion-preview';
 import { ReviewRecovery } from './review-recovery';
 import { BetaAuditPlan } from './beta-audit-plan';
@@ -245,6 +246,7 @@ export function ReviewDesk({ creators, summary, summaryError, onRefresh, openLib
         <button className="rd-button" onClick={()=>openLibrary('needs_review')}>Open withheld queue{summary?.withheld!=null?' ('+summary.withheld+')':''}</button></div>
     </section>
     {process.env.NODE_ENV==='development'&&<IngestionPreview channel={channel}/>}
+    <AutomationStatus/>
     <IngestionInbox channel={channel} onOpen={id=>openLibrary('all',id)} onRefresh={onRefresh} refreshToken={inboxRefresh}/>
     {process.env.NODE_ENV==='development'&&<ReviewRecovery onOpen={id=>openLibrary('needs_review',id)}/>}
     {process.env.NODE_ENV==='development'&&<section className="rd-audit">
