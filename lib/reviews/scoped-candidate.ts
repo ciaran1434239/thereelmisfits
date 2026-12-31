@@ -50,6 +50,7 @@ export type ScopedPreview = {
     explicitYearNormalized?: boolean;
     ratingProfile?: ProfileAssessment;
     catalogueYearSearch?: number;
+    quoteOutcome?: "verified" | "not_proposed" | "not_literal" | "verifier_rejected" | "quality_guard_rejected";
   };
 };
 const defaultOps = {
@@ -276,6 +277,17 @@ export async function inspectScopedCandidate(
   inspection.verification = v;
   const result = adjudicateScoped(p, v, transcript, source.channelId);
   if (result.status !== "verified") return stop("held", result.reason, target);
+  // A verified binary or neutral verdict can legitimately have no quote.
+  // Report the reason without exposing rejected quote text or retrying the model.
+  inspection.quoteOutcome = result.snippet
+    ? "verified"
+    : !p.quote?.trim()
+      ? "not_proposed"
+      : !containsExactWords(transcript, p.quote)
+        ? "not_literal"
+        : !v.quoteSupported
+          ? "verifier_rejected"
+          : "quality_guard_rejected";
   return {
     ...stop(
       "verified",

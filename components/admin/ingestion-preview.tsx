@@ -16,7 +16,7 @@ type Result = {
     snippet?: string | null;
     verdictEvidence?: string | null;
   };
-  inspection?: { scopeChanged?: boolean; targetChanged?: boolean };
+  inspection?: { scopeChanged?: boolean; targetChanged?: boolean; quoteOutcome?: string };
 };
 type Report = {
   id: string;
@@ -37,6 +37,12 @@ type Saved = {
 const KEY = "reel-misfits-incoming-preview-v1";
 const empty = (): Saved => ({ reports: [], cursors: {}, done: {} });
 const label = (s: string) => s.replaceAll("_", " ");
+const quoteReasons: Record<string, string> = {
+  not_proposed: "No complete representative quote was proposed.",
+  not_literal: "Proposed quote did not match the captions.",
+  verifier_rejected: "The independent check rejected the proposed quote.",
+  quality_guard_rejected: "Proposed quote failed the publication safeguards.",
+};
 function Take({ name, r }: { name: string; r?: Result }) {
   return (
     <div>
@@ -67,6 +73,10 @@ function Take({ name, r }: { name: string; r?: Result }) {
         <p>Evidence: “{r.result.verdictEvidence}”</p>
       )}
       {r?.result?.snippet && <p>Quote: “{r.result.snippet}”</p>}
+      {r?.kind === "verified" && !r.result?.snippet &&
+        r.inspection?.quoteOutcome && quoteReasons[r.inspection.quoteOutcome] && (
+          <p>Quote withheld: {quoteReasons[r.inspection.quoteOutcome]}</p>
+        )}
     </div>
   );
 }

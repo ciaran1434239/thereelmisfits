@@ -1039,3 +1039,24 @@ test("literal identity evidence may be retried once without changing identity or
   assert.equal(calls, 2);
   assert.equal(verifies, 0);
 });
+
+test("verified verdict reports why an optional public quote was withheld", async () => {
+  const validQuote = "Overall, I have mixed feelings about this episode.";
+  const cases = [
+    [null, true, "not_proposed"],
+    ["This never appeared in the source.", true, "not_literal"],
+    [validQuote, false, "verifier_rejected"],
+    ["I have mixed feelings about this episode", true, "quality_guard_rejected"],
+    [validQuote, true, "verified"],
+  ];
+  for (const [quote, quoteSupported, expected] of cases) {
+    const r = await inspectScopedCandidate(
+      source, transcript, stored, keys, "test",
+      ops({ ...proposal, quote }, { ...verifier, quoteSupported }),
+    );
+    assert.equal(r.kind, "verified");
+    assert.equal(r.inspection.quoteOutcome, expected);
+    assert.equal(!!r.result.snippet, expected === "verified");
+    assert.equal("quote" in r.inspection, false);
+  }
+});
