@@ -213,7 +213,7 @@ export async function getReviewDigest(movieId: number) {
   };
 }
 
-const cachedLeadStory = unstable_cache(resolveLeadStory, ['lead-story'], { revalidate: 1800 });
+const cachedLeadStory = unstable_cache(resolveLeadStory, ['lead-story'], { revalidate: 1800, tags: ["review-scores"] });
 
 export async function getLeadStory(): Promise<LeadStoryFilm | null> {
   const featuredId = await getFeaturedMovieId();

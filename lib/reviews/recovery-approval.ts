@@ -35,7 +35,16 @@ export type ApprovalCandidate = {
 };
 export type ApprovalReadiness = {
   ready: boolean;
+  createMissing?: boolean;
   blockers: string[];
+  checkedAt: string;
+};
+export type RecoveryReceipt = {
+  id: string;
+  oldMovieId: number;
+  movieId: number;
+  createdMovie: boolean;
+  cacheRefreshed: boolean;
   checkedAt: string;
 };
 export type ApprovalDraft = {
@@ -165,6 +174,8 @@ export function validDraft(
         (!d.includeQuote || !!c.snippet))
   );
 }
+export const CAPTION_CACHE_BLOCKER =
+  "Private caption cache missing or expired; source evidence must be refreshed before a restore.";
 export function sourceBlockers(
   c: ApprovalCandidate,
   source: Source,
@@ -196,10 +207,7 @@ export function sourceBlockers(
     !explicitYears.includes(c.releaseDate.slice(0, 4))
   )
     errors.push("Video explicitly names a different release year.");
-  if (!transcript)
-    errors.push(
-      "Private caption cache missing or expired; source evidence must be refreshed before a restore.",
-    );
+  if (!transcript) errors.push(CAPTION_CACHE_BLOCKER);
   else {
     if (!containsExactWords(transcript, c.evidence))
       errors.push(

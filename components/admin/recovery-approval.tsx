@@ -2,10 +2,12 @@
 import { useState } from "react";
 import {
   approvalSignature,
+  CAPTION_CACHE_BLOCKER,
   validDraft,
   type ApprovalCandidate,
   type ApprovalDraft,
   type ApprovalReadiness,
+  type RecoveryReceipt,
 } from "@/lib/reviews/recovery-approval";
 import type { RecoveryCase } from "@/lib/reviews/recovery-queue";
 
@@ -14,11 +16,13 @@ export function RecoveryApproval({
   candidate,
   draft,
   onSave,
+  onPublished,
 }: {
   row: RecoveryCase;
   candidate: ApprovalCandidate;
   draft?: ApprovalDraft;
   onSave: (value: ApprovalDraft) => void;
+  onPublished: (value: RecoveryReceipt) => void;
 }) {
   const prior = validDraft(candidate, draft) ? draft : undefined;
   const [titleConfirmed, setTitle] = useState(prior?.titleConfirmed ?? false);
@@ -57,15 +61,28 @@ export function RecoveryApproval({
     prior.titleConfirmed === titleConfirmed &&
     prior.verdictConfirmed === verdictConfirmed &&
     prior.includeQuote === includeQuote;
-  async function check() {
+  async function check(refresh = false) {
     if (!saved || busy) return;
+    if (
+      refresh &&
+      !window.confirm(
+        "Refresh this one source’s captions? This can use caption-provider credits, but does not publish or call OpenAI.",
+      )
+    )
+      return;
     clean();
     setBusy(true);
     try {
       const response = await fetch("/api/admin/recovery-approval", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ candidate, draft: prior }),
+        body: JSON.stringify({
+          candidate,
+          draft: prior,
+          ...(refresh
+            ? { action: "refresh-captions", confirmRefresh: true }
+            : { action: "check" }),
+        }),
         cache: "no-store",
       });
       const value = await response.json();
@@ -75,11 +92,73 @@ export function RecoveryApproval({
         ready: value.ready === true,
         blockers: value.blockers,
         checkedAt: value.checkedAt,
+        createMissing: value.createMissing === true,
       };
       setResult(readiness);
       if (prior) onSave({ ...prior, readiness });
     } catch (e) {
       setError(e instanceof Error ? e.message : "Readiness check failed.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function publish() {
+    if (!saved || busy || !result?.ready) return;
+    if (
+      !window.confirm(
+        "Restore this one review to " +
+          candidate.targetTitle +
+          " (" +
+          candidate.releaseDate.slice(0, 4) +
+          ") as " +
+          (candidate.recommend ? "RECOMMENDS" : "SKIP IT") +
+          "? " +
+          (result.createMissing
+            ? "A verified missing film will be added to the catalogue. "
+            : "") +
+          (includeQuote
+            ? "The confirmed quote will be public. "
+            : "No quote will be published. ") +
+          "This changes the public review and recalculates eligible scores. All checks run again before saving.",
+      )
+    )
+      return;
+    setBusy(true);
+    setError("");
+    try {
+      const response = await fetch("/api/admin/recovery-approval", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "publish",
+          confirmPublish: true,
+          candidate,
+          draft: prior,
+        }),
+        cache: "no-store",
+      });
+      const value = await response.json();
+      if (!response.ok || value.success !== true || value.published !== true)
+        throw Error(
+          value.error ??
+            "Restore was not confirmed. Refresh the queue before retrying.",
+        );
+      onPublished({
+        id: value.id,
+        oldMovieId: value.oldMovieId,
+        movieId: value.movieId,
+        createdMovie: value.createdMovie,
+        cacheRefreshed: value.cacheRefreshed,
+        checkedAt: value.checkedAt,
+      });
+    } catch (e) {
+      setError(
+        e instanceof Error
+          ? e.message
+          : "Restore outcome unknown. Refresh the queue before retrying.",
+      );
+      setResult(null);
+      if (prior) onSave({ ...prior, readiness: undefined });
     } finally {
       setBusy(false);
     }
@@ -211,10 +290,24 @@ export function RecoveryApproval({
           <button
             className="rd-button quiet"
             disabled={!saved || busy}
-            onClick={check}
+            onClick={() => check()}
           >
-            {busy ? "Checking…" : "Check live readiness"}
+            {busy ? "Working…" : "Check live readiness"}
           </button>
+          {saved && result?.blockers.includes(CAPTION_CACHE_BLOCKER) && (
+            <button
+              className="rd-button quiet"
+              disabled={busy}
+              onClick={() => check(true)}
+            >
+              Refresh source captions
+            </button>
+          )}
+          {saved && result?.ready && (
+            <button className="rd-button" disabled={busy} onClick={publish}>
+              Publish this corrected review
+            </button>
+          )}
         </div>
         {error && (
           <p role="alert" className="rd-error">
@@ -228,9 +321,15 @@ export function RecoveryApproval({
           >
             <strong>
               {result.ready
-                ? "Last readiness check passed — still withheld."
+                ? "Last readiness check passed — still withheld until you publish."
                 : "Last check: not ready to restore."}
             </strong>
+            {result.ready && result.createMissing && (
+              <p>
+                The correct film will be added from verified TMDB metadata in
+                the same transaction.
+              </p>
+            )}
             {result.blockers.length > 0 && (
               <ul style={{ listStyle: "disc", paddingLeft: 20 }}>
                 {result.blockers.map((b) => (
@@ -241,8 +340,9 @@ export function RecoveryApproval({
           </div>
         )}
         <p className="rd-muted">
-          Drafts and checks do not publish or move reviews. This is a source
-          approval, not independent benchmark evidence.
+          Drafts and checks do not publish or move reviews. Only the separate
+          publication button changes one review. This is a source approval, not
+          independent benchmark evidence.
         </p>
       </div>
     </details>

@@ -1,3 +1,4 @@
+import { PUBLIC_REVIEW_COLUMNS } from '@/lib/data/public-review-columns';
 import { PUBLIC_QUALITY_STATUSES } from '@/lib/data/review-integrity';
 // lib/api/index.ts
 //
@@ -100,7 +101,7 @@ export async function getRecentReviews() {
   const { data, error } = await supabase
     .from('reviews')
     .select(`
-      *,
+      ${PUBLIC_REVIEW_COLUMNS},
       movies (title, backdrop_path, consensus_score),
       creators (name, handle, avatar_url)
     `).in('quality_status', PUBLIC_QUALITY_STATUSES)

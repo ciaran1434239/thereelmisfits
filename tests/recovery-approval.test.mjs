@@ -34,3 +34,18 @@ test("preflight checks original title, explicit older year, captions, and option
   assert.deepEqual(sourceBlockers({...c,snippet:"I adored the film."},source,"I would skip this movie.",false),[]);
   assert.ok(sourceBlockers({...c,snippet:"I adored the film."},source,"I would skip this movie.",true).length);
 });
+
+test("missing catalogue entry uses only exact verified TMDB ID/title/year and sanitizes image paths",async()=>{
+  const { existingRecoveryTarget,missingRecoveryTarget }=await import("../lib/reviews/recovery-target.ts");
+  const film={id:c.targetId,title:c.targetTitle,release_date:c.releaseDate,poster_path:"/valid.jpg",backdrop_path:"https://bad.example/x",overview:"Example film"};
+  assert.deepEqual(existingRecoveryTarget(c,film),{id:c.targetId,title:c.targetTitle,release_date:c.releaseDate,createMissing:false});
+  assert.equal(existingRecoveryTarget(c,{...film,id:c.oldId}),null);
+  assert.equal(missingRecoveryTarget(c,{...film,title:"Example Gate II"}),null);
+  assert.equal(missingRecoveryTarget(c,{...film,release_date:"1999-01-01"}),null);
+  assert.equal(missingRecoveryTarget(c,{...film,release_date:"1987-99-99"}),null);
+  const target=missingRecoveryTarget(c,film);
+  assert.equal(target.createMissing,true);
+  assert.equal(target.slug,"example-gate-2");
+  assert.equal(target.poster_path,"/valid.jpg");
+  assert.equal(target.backdrop_path,null);
+});

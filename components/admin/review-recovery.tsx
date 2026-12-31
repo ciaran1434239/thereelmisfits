@@ -30,6 +30,7 @@ import {
   approvalSignature,
   validDraft,
   type ApprovalDraft,
+  type RecoveryReceipt,
 } from "@/lib/reviews/recovery-approval";
 import type { ScopedPreview } from "@/lib/reviews/scoped-candidate";
 const humanReason = (reason: string) => reason.replaceAll("_", " ");
@@ -52,6 +53,7 @@ type Stored = {
   rematchResults: Record<string, Result>;
   refinementResults: Record<string, Result>;
   approvalDrafts: Record<string, ApprovalDraft>;
+  publicationReceipts: Record<string, RecoveryReceipt>;
   judgments: Record<string, HumanJudgment>;
   revealed: Record<string, true>;
   cases: Record<string, RecoveryCase>;
@@ -79,6 +81,7 @@ const empty = (): Stored => ({
   rematchResults: {},
   refinementResults: {},
   approvalDrafts: {},
+  publicationReceipts: {},
   judgments: {},
   revealed: {},
   cases: {},
@@ -153,6 +156,7 @@ export function ReviewRecovery({ onOpen }: { onOpen: (id: string) => void }) {
             rematchResults: parsed.rematchResults ?? {},
             refinementResults: parsed.refinementResults ?? {},
             approvalDrafts: parsed.approvalDrafts ?? {},
+            publicationReceipts: parsed.publicationReceipts ?? {},
           });
       }
     } catch {
@@ -246,6 +250,7 @@ export function ReviewRecovery({ onOpen }: { onOpen: (id: string) => void }) {
   ]);
   const approvals = rows.flatMap((row) => {
     const key = recoveryKey(row);
+    if (data.publicationReceipts[key]) return [];
     const candidate = approvalCandidate(
       row,
       data.refinementResults[key] ?? data.rematchResults[key],
@@ -451,7 +456,8 @@ export function ReviewRecovery({ onOpen }: { onOpen: (id: string) => void }) {
         ]),
       ),
       version: RECOVERY_REPORT_VERSION,
-      readOnly: true,
+      readOnly: Object.keys(data.publicationReceipts).length === 0,
+      publicationReceipts: data.publicationReceipts,
       rematchEngine: REMATCH_ENGINE,
       refinementEngine: REFINEMENT_ENGINE,
       refinementSummary: rematchSummary(
@@ -528,10 +534,10 @@ export function ReviewRecovery({ onOpen }: { onOpen: (id: string) => void }) {
         </button>
       </div>
       <p className="rd-callout">
-        Preview only. A passing model proposal is not an independently proven
-        verdict. Nothing here publishes, changes or deletes a review. Successful
-        captions are reused locally for seven days; model checks still run.
-        Older reports do not contain reusable full captions.
+        Model previews are read-only and are not independently proven verdicts.
+        Only a separate, explicitly confirmed human publication changes one
+        review. Successful captions are reused locally for seven days; model
+        checks still run. Older reports do not contain reusable full captions.
       </p>
       {storageError && (
         <p className="rd-error">
@@ -548,6 +554,32 @@ export function ReviewRecovery({ onOpen }: { onOpen: (id: string) => void }) {
         <p>Loading withheld reviews…</p>
       ) : (
         <>
+          {loaded && Object.keys(data.publicationReceipts).length > 0 && (
+            <section
+              className="rd-callout"
+              role="status"
+              style={{ display: "block" }}
+            >
+              <strong>Restored in this browser</strong>
+              {Object.values(data.publicationReceipts).map((receipt) => (
+                <p key={receipt.id}>
+                  {data.cases[
+                    Object.keys(data.publicationReceipts).find(
+                      (k) => data.publicationReceipts[k]?.id === receipt.id,
+                    ) ?? ""
+                  ]?.critic ?? "Review"}{" "}
+                  ·{" "}
+                  <a href={"/movie/" + receipt.movieId}>
+                    View corrected film ↗
+                  </a>
+                  {receipt.createdMovie ? " · film added to catalogue" : ""}
+                  {!receipt.cacheRefreshed
+                    ? " · cache refresh may be delayed"
+                    : ""}
+                </p>
+              ))}
+            </section>
+          )}
           {loaded && approvals.length > 0 && (
             <section style={{ margin: "24px 0" }}>
               <div className="rd-section-head">
@@ -564,8 +596,9 @@ export function ReviewRecovery({ onOpen }: { onOpen: (id: string) => void }) {
                       ).length
                     }{" "}
                     approval drafts saved. Watch the original before approving;
-                    missing catalogue entries or duplicates block readiness. No
-                    database changes.
+                    duplicates block publication. Missing films can be added
+                    from verified TMDB metadata. Only explicit publication
+                    writes to the database.
                   </p>
                 </div>
               </div>
@@ -575,6 +608,16 @@ export function ReviewRecovery({ onOpen }: { onOpen: (id: string) => void }) {
                   row={row}
                   candidate={candidate}
                   draft={data.approvalDrafts[key]}
+                  onPublished={(receipt) => {
+                    setData((prev) => ({
+                      ...prev,
+                      publicationReceipts: {
+                        ...prev.publicationReceipts,
+                        [key]: receipt,
+                      },
+                    }));
+                    setRefresh((n) => n + 1);
+                  }}
                   onSave={(draft) =>
                     setData((prev) => ({
                       ...prev,

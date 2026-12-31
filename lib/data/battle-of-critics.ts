@@ -238,5 +238,5 @@ export async function computePairs(): Promise<BattlePair[]> {
 export const getBattleOfCriticsPairs = unstable_cache(
   computePairs,
   ['battle-of-critics-pairs'],
-  { revalidate: 48 * 60 * 60 } // 172 800 s
+  { revalidate: 48 * 60 * 60, tags: ["review-scores"] } // 172 800 s
 );

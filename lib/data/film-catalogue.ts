@@ -60,5 +60,5 @@ export const getCatalogue = unstable_cache(
     };
   },
   ["critics-home-catalogue-v6-distinct"],
-  { revalidate: 300 },
+  { revalidate: 300, tags: ["review-scores"] },
 );

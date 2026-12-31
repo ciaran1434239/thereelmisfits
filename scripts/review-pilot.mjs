@@ -38,7 +38,7 @@ const required = [
   "YOUTUBE_API_KEY",
   "RAPIDAPI_KEY",
   "NEXT_PUBLIC_SUPABASE_URL",
-  "NEXT_PUBLIC_SUPABASE_ANON_KEY",
+  "SUPABASE_SERVICE_ROLE_KEY",
 ];
 if (required.some((k) => !process.env[k]))
   throw Error("Missing required existing .env.local API configuration.");
@@ -59,7 +59,7 @@ if (!report) {
   const excluded = new Set([...old, ...judged].map((r) => r.youtube_video_id));
   const client = createClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL,
-    process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
+    process.env.SUPABASE_SERVICE_ROLE_KEY,
     { auth: { persistSession: false, autoRefreshToken: false } },
   );
   const pool = [];
@@ -77,7 +77,7 @@ if (!report) {
       .limit(500);
     if (error)
       throw Error(
-        "Could not read review catalogue with the site's existing anon key: " +
+        "Could not read review catalogue with the server-only key: " +
           error.message,
       );
     pool.push(...data);

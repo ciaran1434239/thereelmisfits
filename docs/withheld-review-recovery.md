@@ -29,3 +29,40 @@ Fix a narrow deterministic named-rating parser bug: “lower end of a matinee”
 ## Validation boundary
 
 Synthetic tests exercise selection, versioned retest, snapshot invalidation, retry, caption fallback/limits, neutral handling, exact movie/TV scope, literal evidence, conflict and independent-judgment summaries. A local fixture verifies the browser workflow without paying for live calls. The actual 14 original videos have NOT been re-evaluated in this patch. The benchmark remains a release gate, not a population-wide accuracy claim. Do not apply a model switch or bulk re-score until real source-level recovery and a genuinely independent sample support it. Database security lockdown remains a separate staged task.
+
+## Controlled publication (V7.4 follow-up)
+
+The five rematch proposals in the 31 December report are **not** pre-approved.
+In **Approve proposed film corrections**, watch the original video, confirm the
+exact film/year and the critic's own overall recommendation, optionally verify
+the exact quote, and record a short evidence/timestamp note. Save the draft,
+then run **Check live readiness**. Only a passing check exposes **Publish this
+corrected review**, with a separate confirmation; no bulk restore exists.
+
+Publication repeats metadata, cache, source identity, target, year and duplicate
+checks against the live database. Expired captions block; the explicit **Refresh source captions** button can retrieve
+new provider captions (may use caption credits, never OpenAI) rather than
+regenerating a quote from the old snippet.
+Missing films can be created only from fresh exact-ID TMDB movie details, in the
+same transaction as the single review update. A duplicate critic/film or video
+blocks restoration regardless of quality status; distinguish alternate videos
+manually rather than deleting either. The prior review snapshot, source hash,
+human note, verdict evidence, candidate engine and optional quote decision are
+recorded in private quality audit, and manual override protects the recovered
+row from automatic scoring. Clear old title-specific generated copy. Scores are
+computed from the shared distinct-review logic with the five-vote display
+minimum; the app invalidates review-score caches on success.
+
+Database setup: `supabase/lockdown-reviews-only.sql` secures just reviews (public
+published columns only, server-only writing and audit). Then
+`supabase/add-review-recovery-publish.sql` installs the service-only,
+security-invoker transaction function. Installation itself does not change any
+review or catalogue data. The function refuses to publish unless the reviews
+table is secured; it compares the exact inspected editorial snapshot, locks
+review writes briefly without blocking readers, rechecks uniqueness, and
+creates missing films without overwriting existing catalogue data. Any
+unconfirmed outcome requires refreshing the queue before attempting again.
+Publication receipts are exported in the private recovery report but are not
+independent benchmark judgments. Other catalogue permissions are a separate
+security task. Do not copy the service-role key into any public environment
+variable.
