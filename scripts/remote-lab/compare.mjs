@@ -3,13 +3,12 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { randomBytes, publicEncrypt, constants, createCipheriv, createHash } from "node:crypto";
 import { fetchVideoSource, fetchRecoveryTranscript } from "../../lib/reviews/source.ts";
-import { evaluateIncomingReview } from "../../lib/reviews/evaluate.ts";
 import { inspectScopedCandidate, SCOPED_MODEL } from "../../lib/reviews/scoped-candidate.ts";
 
 const cases = JSON.parse(await readFile(new URL("./cases.json", import.meta.url), "utf8"));
 const recipient = await readFile(new URL("./report-public.pem", import.meta.url));
 const required = ["OPENAI_API_KEY","YOUTUBE_API_KEY","TMDB_API_KEY","RAPIDAPI_KEY"];
-const report = {readOnly: true, independentlyJudged: false, model: SCOPED_MODEL, createdAt: new Date().toISOString(), missing: required.filter(k=>!process.env[k]?.trim()), reports: []};
+const report = {readOnly: true, independentlyJudged: false, tuningOnly: true, experiment:"coverage-pilot", model: SCOPED_MODEL, createdAt: new Date().toISOString(), missing: required.filter(k=>!process.env[k]?.trim()), reports: []};
 const valid = r=> /^[\w-]{11}$/.test(r.videoId) && /^UC[\w-]{22}$/.test(r.channelId)
   && ["movie","tv"].includes(r.medium) && Number.isSafeInteger(r.targetId) && r.targetId>0
   && (r.season===null || (r.medium==="tv" && Number.isInteger(r.season) && r.season>0));
@@ -29,7 +28,7 @@ function reduced(r) {
   return {kind:r.kind,reason:r.reason??null,
     target:t?{id:t.id,title:t.title,medium:t.medium,season:t.season,episode:t.episode??null}:null,
     result:v?{recommend:v.recommend,isNeutral:v.isNeutral??false,snippet:v.snippet??null,verdictEvidence:v.verdictEvidence??null}:null,
-    inspection:i?{identity:i.identity,scopeChanged:i.scopeChanged,targetChanged:i.targetChanged,verdict:i.verdict,ratingProfile:i.ratingProfile,verdictEvidence:i.verdictEvidence,ratingEvidence:i.ratingEvidence}:null};
+    inspection:i?{identity:i.identity,scopeChanged:i.scopeChanged,targetChanged:i.targetChanged,creditFallback:i.creditFallback,verdict:i.verdict,ratingProfile:i.ratingProfile,verdictEvidence:i.verdictEvidence,ratingEvidence:i.ratingEvidence}:null};
 }
 if (!Array.isArray(cases)||cases.length<1||cases.length>4||!cases.every(valid)||new Set(cases.map(c=>c.videoId)).size!==cases.length) {
   report.error="invalid_or_unbounded_case_manifest";
@@ -54,13 +53,13 @@ if (!Array.isArray(cases)||cases.length<1||cases.length>4||!cases.every(valid)||
       item.sourceSha256=createHash("sha256").update(caption.transcript,"utf8").digest("hex");
       const stored={id:row.targetId,medium:row.medium,season:row.season,episode:null,channelId:row.channelId};
       const keys={ai:process.env.OPENAI_API_KEY,tmdb:process.env.TMDB_API_KEY};
-      const current=await evaluateIncomingReview(source,caption.transcript,stored,keys);
-      item.current=reduced(current);
-      if(current.kind==="error"){item.reason=current.reason;break;}
       const candidate=await inspectScopedCandidate(source,caption.transcript,stored,keys,SCOPED_MODEL,undefined,true,true);
       item.candidate=reduced(candidate);
       item.reason=candidate.kind==="error"?candidate.reason:"comparison_complete";
       if(candidate.kind==="error")break;
+      const pilot=await inspectScopedCandidate(source,caption.transcript,stored,keys,SCOPED_MODEL,undefined,true,true,{});
+      item.pilot=reduced(pilot);
+      if(pilot.kind==="error"){item.reason=pilot.reason;break;}
     } catch { item.reason="unexpected_provider_or_engine_failure";break; }
   }
 }

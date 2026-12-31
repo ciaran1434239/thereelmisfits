@@ -24,6 +24,8 @@ import { focusedCommentary } from "./candidate-pilot.ts";
 import type { StoredReview } from "./evaluate.ts";
 
 import { CURRENT_RECOVERY_ENGINE } from "./recovery-queue.ts";
+import { resolveV6Target } from "./candidate-v6.ts";
+import { weakConditionalRecommendation } from "./coverage-pilot.ts";
 export const SCOPED_ENGINE = CURRENT_RECOVERY_ENGINE;
 export const SCOPED_MODEL = "gpt-6-luna";
 type ScopedStored = StoredReview & { episode?: number | null };
@@ -50,6 +52,7 @@ export type ScopedPreview = {
     explicitYearNormalized?: boolean;
     ratingProfile?: ProfileAssessment;
     catalogueYearSearch?: number;
+    creditFallback?: boolean;
   };
 };
 const defaultOps = {
@@ -73,6 +76,7 @@ export async function inspectScopedCandidate(
   ops = defaultOps,
   rematch = false,
   refinement = false,
+  coveragePilot?: { creditResolve?: typeof resolveV6Target },
 ): Promise<ScopedPreview> {
   const inspection: ScopedPreview["inspection"] = {
     model,
@@ -232,13 +236,34 @@ export async function inspectScopedCandidate(
       ))
   )
     return stop("held", "rating_not_verifiable");
-  const target = await ops.resolve(
-    p,
-    source,
-    transcript,
-    keys.tmdb,
-    refinement,
-  );
+  if (
+    coveragePilot &&
+    p.verdict === "recommend" &&
+    p.basis === "explicit" &&
+    !inspection.ratingEvidence &&
+    weakConditionalRecommendation(inspection.verdictEvidence)
+  )
+    return stop("held", "weak_conditional_recommendation");
+  let target = await ops.resolve(p, source, transcript, keys.tmdb, refinement);
+  // Never replace an independently resolved candidate. The existing V6
+  // fallback demands matching literal title, two distinct real film credits,
+  // source version checks and an independent verifier before accepting it.
+  if (
+    !target &&
+    coveragePilot &&
+    i.medium === "movie" &&
+    stored.medium === "movie"
+  ) {
+    target = await (coveragePilot.creditResolve ?? resolveV6Target)(
+      i,
+      source,
+      keys.tmdb,
+      transcript,
+      stored,
+      async () => null,
+    );
+    if (target) inspection.creditFallback = true;
+  }
   if (!target) return stop("held", "catalogue_match_unconfirmed");
   if (refinement && target.yearSearch !== undefined)
     inspection.catalogueYearSearch = target.yearSearch;
