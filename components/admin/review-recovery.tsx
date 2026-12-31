@@ -22,6 +22,11 @@ import {
   type RecoveryResult,
   type HumanJudgment,
 } from "@/lib/reviews/recovery-queue";
+import {
+  recoveryLane,
+  recoveryLanes,
+  type RecoveryLane,
+} from "@/lib/reviews/recovery-triage";
 import type { CaptionCacheInfo } from "@/lib/reviews/caption-cache";
 import type { CaptionAttempt } from "@/lib/reviews/source";
 import { RecoveryApproval } from "./recovery-approval";
@@ -136,6 +141,7 @@ export function ReviewRecovery({ onOpen }: { onOpen: (id: string) => void }) {
   const [storageError, setStorageError] = useState(false);
   const [progress, setProgress] = useState("");
   const [filter, setFilter] = useState("all");
+  const [lane, setLane] = useState<RecoveryLane | "">("");
   const [expanded, setExpanded] = useState<string | null>(null);
   const [refresh, setRefresh] = useState(0);
   useEffect(() => {
@@ -212,8 +218,17 @@ export function ReviewRecovery({ onOpen }: { onOpen: (id: string) => void }) {
     };
   }, [refresh]);
   const channels = [...new Set(rows.map((r) => r.critic))].sort();
+  const latest = (row: RecoveryCase) => {
+    const key = recoveryKey(row);
+    return (
+      data.refinementResults[key] ??
+      data.rematchResults[key] ??
+      data.results[key]
+    );
+  };
+  const criticRows = rows.filter((r) => !channel || r.critic === channel);
   const selected = orderedRecoveryCases(
-    rows.filter((r) => !channel || r.critic === channel),
+    criticRows.filter((r) => !lane || recoveryLane(r, latest(r)) === lane),
   );
   const current = currentRecoveryResults(data.results);
   const summary = recoverySummary(selected, current, data.judgments);
@@ -253,7 +268,9 @@ export function ReviewRecovery({ onOpen }: { onOpen: (id: string) => void }) {
     if (data.publicationReceipts[key]) return [];
     const candidate = approvalCandidate(
       row,
-      data.refinementResults[key] ?? data.rematchResults[key],
+      data.refinementResults[key] ??
+        data.rematchResults[key] ??
+        data.results[key],
     );
     return candidate ? [{ row, candidate, key }] : [];
   });
@@ -279,6 +296,7 @@ export function ReviewRecovery({ onOpen }: { onOpen: (id: string) => void }) {
       return;
     if (rematch) {
       setChannel("");
+      setLane("");
       setFilter(refinement ? "refinement" : "rematch");
     }
     stopRequested.current = false;
@@ -481,7 +499,9 @@ export function ReviewRecovery({ onOpen }: { onOpen: (id: string) => void }) {
           const key = recoveryKey(r);
           const candidate = approvalCandidate(
             r,
-            data.refinementResults[key] ?? data.rematchResults[key],
+            data.refinementResults[key] ??
+              data.rematchResults[key] ??
+              data.results[key],
           );
           const draft = data.approvalDrafts[key];
           return candidate && validDraft(candidate, draft) ? draft : null;
@@ -568,10 +588,7 @@ export function ReviewRecovery({ onOpen }: { onOpen: (id: string) => void }) {
                       (k) => data.publicationReceipts[k]?.id === receipt.id,
                     ) ?? ""
                   ]?.critic ?? "Review"}{" "}
-                  ·{" "}
-                  <a href={"/movie/" + receipt.movieId}>
-                    View corrected film ↗
-                  </a>
+                  · <a href={"/movie/" + receipt.movieId}>View film ↗</a>
                   {receipt.createdMovie ? " · film added to catalogue" : ""}
                   {!receipt.cacheRefreshed
                     ? " · cache refresh may be delayed"
@@ -584,10 +601,9 @@ export function ReviewRecovery({ onOpen }: { onOpen: (id: string) => void }) {
             <section style={{ margin: "24px 0" }}>
               <div className="rd-section-head">
                 <div>
-                  <h3>Approve proposed film corrections</h3>
+                  <h3>Approve verified film recoveries</h3>
                   <p>
-                    {approvals.length} candidate corrections across all critics
-                    ·{" "}
+                    {approvals.length} candidate recoveries across all critics ·{" "}
                     {
                       approvals.filter(
                         ({ candidate, key }) =>
@@ -643,6 +659,30 @@ export function ReviewRecovery({ onOpen }: { onOpen: (id: string) => void }) {
                 {channels.map((c) => (
                   <option key={c} value={c}>
                     {c}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Recovery route{" "}
+              <select
+                value={lane}
+                disabled={busy}
+                onChange={(e) => {
+                  setLane(e.target.value as RecoveryLane | "");
+                  setExpanded(null);
+                }}
+              >
+                <option value="">All reasons ({criticRows.length})</option>
+                {recoveryLanes.map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label} (
+                    {
+                      criticRows.filter(
+                        (r) => recoveryLane(r, latest(r)) === value,
+                      ).length
+                    }
+                    )
                   </option>
                 ))}
               </select>
@@ -730,6 +770,7 @@ export function ReviewRecovery({ onOpen }: { onOpen: (id: string) => void }) {
                   disabled={busy}
                   onClick={() => {
                     setChannel("");
+                    setLane("");
                     setFilter("refinement");
                   }}
                 >
@@ -771,6 +812,7 @@ export function ReviewRecovery({ onOpen }: { onOpen: (id: string) => void }) {
                   disabled={busy}
                   onClick={() => {
                     setChannel("");
+                    setLane("");
                     setFilter("rematch");
                   }}
                 >
@@ -811,7 +853,10 @@ export function ReviewRecovery({ onOpen }: { onOpen: (id: string) => void }) {
               <button
                 className="rd-button quiet"
                 disabled={!loaded || busy}
-                onClick={() => run(widerSample)}
+                onClick={() => {
+                  setLane("");
+                  run(widerSample);
+                }}
               >
                 Check cross-critic sample ({widerSample.length})
               </button>

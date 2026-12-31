@@ -3,6 +3,7 @@ import { movieViewingUnconfirmed } from "./firsthand.ts";
 import type { ScopedPreview } from "./scoped-candidate.ts";
 import {
   recoveryKey,
+  CURRENT_RECOVERY_ENGINE,
   REMATCH_ENGINE,
   REFINEMENT_ENGINE,
   type RecoveryCase,
@@ -14,6 +15,7 @@ import {
   containsExactWords,
   explicitlyYear,
   multipleReviewCue,
+  normalizeTitle,
   televisionCue,
   titleMention,
   type Source,
@@ -74,13 +76,15 @@ export function validCandidate(
     bounded(c.expectedKey, 1, 4000) &&
     positiveId(c.oldId) &&
     positiveId(c.targetId) &&
-    c.oldId !== c.targetId &&
     bounded(c.targetTitle, 1, 200) &&
     typeof c.releaseDate === "string" &&
     /^\d{4}-\d{2}-\d{2}$/.test(c.releaseDate) &&
     Number.isFinite(Date.parse(c.releaseDate)) &&
     new Date(c.releaseDate).toISOString().slice(0, 10) === c.releaseDate &&
-    [REMATCH_ENGINE, REFINEMENT_ENGINE].includes(c.engine) &&
+    (c.oldId === c.targetId
+      ? [CURRENT_RECOVERY_ENGINE, REMATCH_ENGINE, REFINEMENT_ENGINE]
+      : [REMATCH_ENGINE, REFINEMENT_ENGINE]
+    ).includes(c.engine) &&
     typeof c.recommend === "boolean" &&
     bounded(c.evidence, 3, 500) &&
     (c.snippet === null || bounded(c.snippet, 12, 180))
@@ -106,7 +110,12 @@ export function approvalCandidate(
     t.medium !== "movie" ||
     t.season !== null ||
     t.episode != null ||
-    i?.targetChanged !== true ||
+    !i ||
+    (t.id !== row.targetId
+      ? i.targetChanged !== true
+      : i.targetChanged === true ||
+        (report.engine !== CURRENT_RECOVERY_ENGINE &&
+          i.targetChanged !== false)) ||
     i.scopeChanged !== false ||
     !r ||
     r.isNeutral !== false ||
@@ -192,6 +201,20 @@ export function sourceBlockers(
     candidateMultiReview(source)
   )
     errors.push("Video title does not confirm a single matching film.");
+  const normalizedTitle = normalizeTitle(c.targetTitle);
+  const normalizedVideo = " " + normalizeTitle(source.title) + " ";
+  const matchAt = normalizedVideo.indexOf(" " + normalizedTitle + " ");
+  // "Film II" is not confirmation of "Film", even though the base
+  // title occurs literally in the metadata.
+  if (
+    matchAt >= 0 &&
+    /^(?:(?:part|chapter|volume|vol)\s+\w+|(?:[2-9]|[1-9]\d|ii|iii|iv|vi|vii|viii|ix)\b)/i.test(
+      normalizedVideo.slice(matchAt + normalizedTitle.length + 1).trim(),
+    )
+  )
+    errors.push(
+      "Video title names a possible sequel rather than this version.",
+    );
   const delta = Date.parse(source.publishedAt) - Date.parse(c.releaseDate);
   if (
     !Number.isFinite(delta) ||

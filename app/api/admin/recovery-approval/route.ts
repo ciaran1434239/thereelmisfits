@@ -25,6 +25,8 @@ export const dynamic = "force-dynamic";
 const columns =
   "id,youtube_video_id,title,creator_id,movie_id,show_id,game_id,season_number,episode_number,is_neutral,recommend,quality_audit,quality_status,is_manual_override,score,snippet,headline,verdict_text,verdict_short,posted_at" as const;
 const messages: Record<string, string> = {
+  active_job:
+    "A verification job is still active. Wait for it to finish and recheck.",
   stale_review:
     "Review changed or was already restored. Refresh the queue before proceeding.",
   duplicate:
@@ -158,12 +160,16 @@ export async function POST(req: NextRequest) {
           .neq("id", c.id)
           .limit(1),
         fetchVideoSource(c.videoId, process.env.YOUTUBE_API_KEY),
-        db.rpc("reel_restore_movie_review_v1", {
+        db.rpc("reel_restore_movie_review_v2", {
           p_request: { mode: "probe" },
         }),
       ]);
     const blockers: string[] = [];
-    if (probe.error || probe.data?.status !== "installed")
+    if (
+      probe.error ||
+      probe.data?.status !== "installed" ||
+      probe.data?.version !== 2
+    )
       blockers.push(
         "The atomic recovery database function is not installed yet.",
       );
@@ -179,6 +185,8 @@ export async function POST(req: NextRequest) {
           blockers.push(
             "Catalogue title or release year does not match the proposal.",
           );
+      } else if (c.targetId === c.oldId) {
+        blockers.push("The existing film catalogue entry is missing.");
       } else {
         resolved = await fetchMissingRecoveryTarget(
           c,
@@ -190,9 +198,7 @@ export async function POST(req: NextRequest) {
           );
       }
       if (duplicate.data?.length)
-        blockers.push(
-          "This critic already has a review for the corrected film.",
-        );
+        blockers.push("This critic already has a review for this film.");
       if (videoDuplicate.data?.length)
         blockers.push("This video is attached to another review.");
     }
@@ -262,7 +268,7 @@ export async function POST(req: NextRequest) {
       return blocked(["Confirmed quote no longer matches the source."]);
     writeAttempted = true;
     const { data, error: writeError } = await db.rpc(
-      "reel_restore_movie_review_v1",
+      "reel_restore_movie_review_v2",
       {
         p_request: {
           mode: "publish",

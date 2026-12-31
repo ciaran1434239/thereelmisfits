@@ -179,8 +179,13 @@ export function RecoveryApproval({
         <p>
           <strong>Previously matched:</strong> {row.target} (TMDB{" "}
           {candidate.oldId})<br />
-          <strong>Proposed:</strong> {candidate.targetTitle} (
-          {candidate.releaseDate.slice(0, 4)}) (TMDB {candidate.targetId})
+          <strong>
+            {candidate.oldId === candidate.targetId
+              ? "Same film — verified verdict:"
+              : "Proposed correction:"}
+          </strong>{" "}
+          {candidate.targetTitle} ({candidate.releaseDate.slice(0, 4)}) (TMDB{" "}
+          {candidate.targetId})
         </p>
         <a
           className="rd-button quiet"
