@@ -1,0 +1,36 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { approvalCandidate, approvalSignature, validCandidate, validDraft, sourceBlockers } from "../lib/reviews/recovery-approval.ts";
+import { REMATCH_ENGINE } from "../lib/reviews/recovery-queue.ts";
+const row={id:"00000000-0000-4000-8000-000000000001",videoId:"abcdefghijk",creatorId:"creator",medium:"movie",targetId:1,season:null,episode:null,storedVerdict:"skip",reason:"mismatch"};
+const report={id:row.id,videoId:row.videoId,engine:REMATCH_ENGINE,kind:"verified",target:{id:2,title:"Example Gate",medium:"movie",releaseDate:"1987-04-21",season:null},inspection:{scopeChanged:false,targetChanged:true,verification:{identity:"confirmed",verdict:"skip",medium:"movie",scope:"whole",season:null,episode:null,scopeEvidenceSupported:true,verdictSupported:true,quoteSupported:true,firsthandVerdictSupported:true,channelVerdictSupported:true}},result:{recommend:false,isNeutral:false,snippet:"I would skip this movie.",verdictEvidence:"I would skip this movie."}};
+const c=approvalCandidate(row,report);
+test("eligible correction requires matching source, explicit movie scope, a binary verified verdict and same row",()=>{
+  assert.ok(c);assert.equal(c.recommend,false);
+  assert.equal(approvalCandidate(row,{...report,videoId:"zzzzzzzzzzz"}),null);
+  assert.equal(approvalCandidate(row,{...report,kind:"held"}),null);
+  assert.equal(approvalCandidate(row,{...report,inspection:{...report.inspection,scopeChanged:true}}),null);
+  assert.equal(approvalCandidate(row,{...report,inspection:{...report.inspection,verification:{...report.inspection.verification,channelVerdictSupported:false}}}),null);
+  assert.equal(approvalCandidate(row,{...report,result:{...report.result,recommend:true}}),null);
+  assert.equal(approvalCandidate(row,{...report,target:{...report.target,id:1}}),null);
+  assert.equal(validCandidate({...c,releaseDate:"2026-02-31"}),false);
+});
+test("source approval requires explicit confirmation, note, and same immutable proposal, but quote may be omitted",()=>{
+  const d={signature:approvalSignature(c),decision:"approve",titleConfirmed:true,verdictConfirmed:true,includeQuote:false,note:"At 8:22 critic confirms negative verdict.",checkedAt:"2026-12-31T12:00:00Z"};
+  assert.ok(validDraft(c,d));
+  assert.equal(validDraft(c,{...d,titleConfirmed:false}),false);
+  assert.equal(validDraft({...c,recommend:true},d),false);
+  assert.equal(validDraft(c,{...d,note:"short"}),false);
+  assert.ok(validDraft(c,{...d,decision:"withhold",titleConfirmed:false,verdictConfirmed:false}));
+  assert.equal(validDraft({...c,snippet:null},{...d,signature:approvalSignature({...c,snippet:null}),includeQuote:true}),false);
+});
+test("preflight checks original title, explicit older year, captions, and optional quote",()=>{
+  const source={videoId:row.videoId,title:"Example Gate (1987) Movie Review",publishedAt:"2026-12-01",description:"",channelId:"creator"};
+  assert.deepEqual(sourceBlockers(c,source,"I would skip this movie.",true),[]);
+  assert.ok(sourceBlockers(c,{...source,title:"Example Gate (1999) Movie Review"},"I would skip this movie.",true).length);
+  assert.ok(sourceBlockers(c,{...source,title:"Example Gate (1987) Episode 1"},"I would skip this movie.",true).length);
+  assert.ok(sourceBlockers(c,source,null,false).length);
+  assert.ok(sourceBlockers(c,source,"I would recommend this movie.",false).length);
+  assert.deepEqual(sourceBlockers({...c,snippet:"I adored the film."},source,"I would skip this movie.",false),[]);
+  assert.ok(sourceBlockers({...c,snippet:"I adored the film."},source,"I would skip this movie.",true).length);
+});

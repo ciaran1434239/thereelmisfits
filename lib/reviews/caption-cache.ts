@@ -198,3 +198,32 @@ export async function fetchCachedRecoveryTranscript(
     },
   };
 }
+
+// Read only: never fetch a provider, create a directory, or charge for captions.
+export async function readCachedCaption(
+  videoId: string,
+  channelId: string,
+  options: Pick<Options, "directory" | "now"> = {},
+): Promise<string | null> {
+  if (!/^[\w-]{11}$/.test(videoId) || !channelId || channelId.length > 128)
+    return null;
+  const directory =
+    options.directory ?? join(process.cwd(), ".review-cache-private");
+  try {
+    const stat = await lstat(directory);
+    if (!stat.isDirectory() || stat.isSymbolicLink() || stat.mode & 0o077)
+      return null;
+    return (
+      (
+        await readEntry(
+          join(directory, videoId + ".json"),
+          videoId,
+          channelId,
+          (options.now ?? Date.now)(),
+        )
+      )?.transcript ?? null
+    );
+  } catch {
+    return null;
+  }
+}

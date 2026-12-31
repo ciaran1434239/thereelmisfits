@@ -24,12 +24,20 @@ import {
 } from "@/lib/reviews/recovery-queue";
 import type { CaptionCacheInfo } from "@/lib/reviews/caption-cache";
 import type { CaptionAttempt } from "@/lib/reviews/source";
+import { RecoveryApproval } from "./recovery-approval";
+import {
+  approvalCandidate,
+  approvalSignature,
+  validDraft,
+  type ApprovalDraft,
+} from "@/lib/reviews/recovery-approval";
 import type { ScopedPreview } from "@/lib/reviews/scoped-candidate";
 const humanReason = (reason: string) => reason.replaceAll("_", " ");
 
 type Result = Partial<ScopedPreview> &
   RecoveryResult & {
     id: string;
+    videoId?: string;
     model?: string;
     engine?: string;
     oldVerdict?: string;
@@ -43,6 +51,7 @@ type Stored = {
   previousResults: Record<string, Result[]>;
   rematchResults: Record<string, Result>;
   refinementResults: Record<string, Result>;
+  approvalDrafts: Record<string, ApprovalDraft>;
   judgments: Record<string, HumanJudgment>;
   revealed: Record<string, true>;
   cases: Record<string, RecoveryCase>;
@@ -69,6 +78,7 @@ const empty = (): Stored => ({
   previousResults: {},
   rematchResults: {},
   refinementResults: {},
+  approvalDrafts: {},
   judgments: {},
   revealed: {},
   cases: {},
@@ -142,6 +152,7 @@ export function ReviewRecovery({ onOpen }: { onOpen: (id: string) => void }) {
             previousResults: parsed.previousResults ?? {},
             rematchResults: parsed.rematchResults ?? {},
             refinementResults: parsed.refinementResults ?? {},
+            approvalDrafts: parsed.approvalDrafts ?? {},
           });
       }
     } catch {
@@ -233,6 +244,14 @@ export function ReviewRecovery({ onOpen }: { onOpen: (id: string) => void }) {
     ...refinementBatch.map(recoveryKey),
     ...Object.keys(data.refinementResults),
   ]);
+  const approvals = rows.flatMap((row) => {
+    const key = recoveryKey(row);
+    const candidate = approvalCandidate(
+      row,
+      data.refinementResults[key] ?? data.rematchResults[key],
+    );
+    return candidate ? [{ row, candidate, key }] : [];
+  });
   async function run(
     batch: RecoveryCase[],
     rematch = false,
@@ -452,6 +471,15 @@ export function ReviewRecovery({ onOpen }: { onOpen: (id: string) => void }) {
         refinementReport: data.refinementResults[recoveryKey(r)] ?? null,
         humanJudgment: data.judgments[recoveryKey(r)] ?? null,
         candidateRevealed: !!data.revealed[recoveryKey(r)],
+        approvalDraft: (() => {
+          const key = recoveryKey(r);
+          const candidate = approvalCandidate(
+            r,
+            data.refinementResults[key] ?? data.rematchResults[key],
+          );
+          const draft = data.approvalDrafts[key];
+          return candidate && validDraft(candidate, draft) ? draft : null;
+        })(),
       })),
     };
     const url = URL.createObjectURL(
@@ -520,6 +548,43 @@ export function ReviewRecovery({ onOpen }: { onOpen: (id: string) => void }) {
         <p>Loading withheld reviews…</p>
       ) : (
         <>
+          {loaded && approvals.length > 0 && (
+            <section style={{ margin: "24px 0" }}>
+              <div className="rd-section-head">
+                <div>
+                  <h3>Approve proposed film corrections</h3>
+                  <p>
+                    {approvals.length} candidate corrections across all critics
+                    ·{" "}
+                    {
+                      approvals.filter(
+                        ({ candidate, key }) =>
+                          validDraft(candidate, data.approvalDrafts[key]) &&
+                          data.approvalDrafts[key]?.decision === "approve",
+                      ).length
+                    }{" "}
+                    approval drafts saved. Watch the original before approving;
+                    missing catalogue entries or duplicates block readiness. No
+                    database changes.
+                  </p>
+                </div>
+              </div>
+              {approvals.map(({ row, candidate, key }) => (
+                <RecoveryApproval
+                  key={approvalSignature(candidate)}
+                  row={row}
+                  candidate={candidate}
+                  draft={data.approvalDrafts[key]}
+                  onSave={(draft) =>
+                    setData((prev) => ({
+                      ...prev,
+                      approvalDrafts: { ...prev.approvalDrafts, [key]: draft },
+                    }))
+                  }
+                />
+              ))}
+            </section>
+          )}
           <div className="rd-actions">
             <label>
               Critic{" "}

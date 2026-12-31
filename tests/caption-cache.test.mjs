@@ -112,3 +112,16 @@ test("malformed, invalid and oversized source entries are not saved", async t =>
   assert.equal((await f.run()).captionCache.status, "not_saved");
   assert.deepEqual(await readdir(f.directory), []);
 });
+
+test("approval cache read is provider-free, fails closed for missing, expired or changed channel", async t => {
+  const {readCachedCaption}=await import("../lib/reviews/caption-cache.ts");
+  const f=await setup(t);
+  assert.equal(await readCachedCaption(video,channel,f.options),null);
+  assert.equal(f.calls(),0);
+  await f.run();
+  assert.equal(await readCachedCaption(video,channel,f.options),transcript);
+  assert.equal(await readCachedCaption(video,"different",f.options),null);
+  f.advance(CAPTION_CACHE_TTL_MS);
+  assert.equal(await readCachedCaption(video,channel,f.options),null);
+  assert.equal(f.calls(),1);
+});
