@@ -1,11 +1,11 @@
 import { localAdminOrigin } from "@/lib/admin-access";
 import { NextRequest, NextResponse } from "next/server";
 import { adminSupabase } from "@/lib/supabase-admin";
+import { fetchVideoSource, type CaptionAttempt } from "@/lib/reviews/source";
 import {
-  fetchVideoSource,
-  fetchRecoveryTranscript,
-  type CaptionAttempt,
-} from "@/lib/reviews/source";
+  fetchCachedRecoveryTranscript,
+  type CaptionCacheInfo,
+} from "@/lib/reviews/caption-cache";
 import {
   inspectScopedCandidate,
   SCOPED_ENGINE,
@@ -152,7 +152,10 @@ export async function POST(req: NextRequest) {
   const report = (
     kind: ScopedPreview["kind"],
     reason: string,
-    extra: Partial<ScopedPreview> & { captionChecks?: CaptionAttempt[] } = {},
+    extra: Partial<ScopedPreview> & {
+      captionChecks?: CaptionAttempt[];
+      captionCache?: CaptionCacheInfo;
+    } = {},
   ) =>
     NextResponse.json({
       success: true,
@@ -175,14 +178,16 @@ export async function POST(req: NextRequest) {
   if (source.channelId !== c.youtube_channel_id)
     return report("held", "wrong_creator");
   if (!source.thumbnailUrl) return report("missing", "thumbnail_unavailable");
-  const caption = await fetchRecoveryTranscript(
+  const caption = await fetchCachedRecoveryTranscript(
     row.youtube_video_id,
+    source.channelId,
     rapid,
     process.env.SUPADATA_API_KEY,
   );
   if (!caption.ok)
     return report("missing", caption.reason, {
       captionChecks: caption.captionChecks,
+      captionCache: caption.captionCache,
     });
   const [medium, id] = targets[0]!;
   const inspection = await inspectScopedCandidate(
@@ -201,5 +206,6 @@ export async function POST(req: NextRequest) {
   return report(inspection.kind, inspection.reason, {
     ...inspection,
     captionChecks: caption.captionChecks,
+    captionCache: caption.captionCache,
   });
 }

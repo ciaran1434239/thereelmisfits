@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   recoveryKey,
+  crossCriticSample,
   nextRecoveryBatch,
   orderedRecoveryCases,
   proposedVerdict,
@@ -142,4 +143,24 @@ test("older results can be retested exactly once per version without treating th
     nextRecoveryRetestBatch(cases, results).map((x) => x.id),
     ["b", "d"],
   );
+});
+
+test("cross-critic sample skips Double Toasted, checked and duplicate sources, capped at 12", () => {
+  const pool = [dune];
+  for (let i = 0; i < 10; i++) {
+    for (let j = 0; j < 3; j++) {
+      const id = String(i * 3 + j).padStart(11, "0");
+      pool.push({ ...row(id, "Film " + id, j === 0 ? "recommend" : "skip"),
+        creatorId: "channel" + i, critic: "Critic " + i, videoId: id });
+    }
+  }
+  const done = pool[1];
+  const duplicate = { ...pool[2], id: "duplicate" };
+  const sample = crossCriticSample([...pool, duplicate], { [recoveryKey(done)]: held });
+  assert.equal(sample.length, 12);
+  assert.equal(new Set(sample.map(r => r.creatorId)).size, 10);
+  assert.equal(new Set(sample.map(r => r.videoId)).size, sample.length);
+  assert.ok(sample.every(r => r.critic !== "Double Toasted" && r.videoId !== done.videoId));
+  assert.ok(sample.some(r => r.storedVerdict === "recommend"));
+  assert.ok(sample.some(r => r.storedVerdict === "skip"));
 });

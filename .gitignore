@@ -51,3 +51,6 @@ package-lock (*).json
 
 # Local review benchmark (private source captions and judging data)
 .benchmark-private/
+
+# Local review previews (private successful source captions; never commit)
+.review-cache-private/

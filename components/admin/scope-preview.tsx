@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 
+import type { CaptionCacheInfo } from "@/lib/reviews/caption-cache";
 import type { ScopedPreview } from "@/lib/reviews/scoped-candidate";
 
 type Report = Partial<ScopedPreview> & {
@@ -13,6 +14,7 @@ type Report = Partial<ScopedPreview> & {
   oldSeason: number | null;
   oldEpisode: number | null;
   oldVerdict: string;
+  captionCache?: CaptionCacheInfo;
 };
 type Response = {
   done: boolean;
@@ -195,6 +197,18 @@ export function ScopePreviewButton({
               </div>
               <h4>{r.title}</h4>
               <p>{reasonText[r.reason] ?? r.reason.replaceAll("_", " ")}</p>
+              {r.captionCache && (
+                <p className="rd-muted">
+                  {r.captionCache.status === "hit"
+                    ? "Reused local captions · " +
+                      r.captionCache.provider +
+                      " · no caption API call"
+                    : r.captionCache.status === "saved"
+                      ? "Saved source captions locally · " +
+                        r.captionCache.provider
+                      : "No new captions saved locally"}
+                </p>
+              )}
               <div className="rd-compare">
                 <div>
                   <small>Currently stored</small>

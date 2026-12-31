@@ -1,11 +1,12 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   BATCH_SIZE,
   DEFAULT_RECOVERY_CHANNEL,
   CURRENT_RECOVERY_ENGINE,
   currentRecoveryResults,
   nextRecoveryRetestBatch,
+  crossCriticSample,
   RECOVERY_REPORT_VERSION,
   nextRecoveryBatch,
   orderedRecoveryCases,
@@ -16,6 +17,7 @@ import {
   type RecoveryResult,
   type HumanJudgment,
 } from "@/lib/reviews/recovery-queue";
+import type { CaptionCacheInfo } from "@/lib/reviews/caption-cache";
 import type { CaptionAttempt } from "@/lib/reviews/source";
 import type { ScopedPreview } from "@/lib/reviews/scoped-candidate";
 const humanReason = (reason: string) => reason.replaceAll("_", " ");
@@ -28,6 +30,7 @@ type Result = Partial<ScopedPreview> &
     oldVerdict?: string;
     title?: string;
     captionChecks?: CaptionAttempt[];
+    captionCache?: CaptionCacheInfo;
   };
 type Stored = {
   version: string;
@@ -105,6 +108,8 @@ export function ReviewRecovery({ onOpen }: { onOpen: (id: string) => void }) {
   const [loading, setLoading] = useState(true);
   const [loaded, setLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
+  const stopRequested = useRef(false);
+  const [stopping, setStopping] = useState(false);
   const [error, setError] = useState("");
   const [storageError, setStorageError] = useState(false);
   const [progress, setProgress] = useState("");
@@ -189,6 +194,7 @@ export function ReviewRecovery({ onOpen }: { onOpen: (id: string) => void }) {
     (r) => data.results[recoveryKey(r)] && !current[recoveryKey(r)],
   ).length;
   const retry = nextRecoveryBatch(selected, current, true);
+  const widerSample = crossCriticSample(rows, data.results);
   async function run(batch: RecoveryCase[]) {
     if (busy || !batch.length) return;
     if (
@@ -201,10 +207,13 @@ export function ReviewRecovery({ onOpen }: { onOpen: (id: string) => void }) {
       )
     )
       return;
+    stopRequested.current = false;
+    setStopping(false);
     setBusy(true);
     setError("");
     try {
       for (const [index, row] of batch.entries()) {
+        if (stopRequested.current) break;
         setProgress(
           "Checking " +
             (index + 1) +
@@ -278,6 +287,7 @@ export function ReviewRecovery({ onOpen }: { onOpen: (id: string) => void }) {
       }
     } finally {
       setBusy(false);
+      setStopping(false);
       setProgress("");
     }
   }
@@ -394,7 +404,9 @@ export function ReviewRecovery({ onOpen }: { onOpen: (id: string) => void }) {
       </div>
       <p className="rd-callout">
         Preview only. A passing model proposal is not an independently proven
-        verdict. Nothing here publishes, changes or deletes a review.
+        verdict. Nothing here publishes, changes or deletes a review. Successful
+        captions are reused locally for seven days; model checks still run.
+        Older reports do not contain reusable full captions.
       </p>
       {storageError && (
         <p className="rd-error">
@@ -504,6 +516,15 @@ export function ReviewRecovery({ onOpen }: { onOpen: (id: string) => void }) {
                   (pending.length === 1 ? " source" : " sources")
                 : "No new sources"}
             </button>
+            {!channel && !!widerSample.length && (
+              <button
+                className="rd-button quiet"
+                disabled={!loaded || busy}
+                onClick={() => run(widerSample)}
+              >
+                Check cross-critic sample ({widerSample.length})
+              </button>
+            )}
             {!!retry.length && (
               <button
                 className="rd-button quiet"
@@ -527,7 +548,19 @@ export function ReviewRecovery({ onOpen }: { onOpen: (id: string) => void }) {
           </div>
           {busy && (
             <p role="status" className="rd-progress">
-              {progress}. Leave this page open.
+              {progress}. Leave this page open.{" "}
+              <button
+                className="rd-button quiet"
+                disabled={stopping}
+                onClick={() => {
+                  stopRequested.current = true;
+                  setStopping(true);
+                }}
+              >
+                {stopping
+                  ? "Stopping after this source…"
+                  : "Stop after this source"}
+              </button>
             </p>
           )}
           <div className="rd-stack">
@@ -729,6 +762,18 @@ function RecoveryRow({
               {report?.inspection?.ratingEvidence && (
                 <p className="rd-evidence">
                   Literal final rating: “{report.inspection.ratingEvidence}”
+                </p>
+              )}
+              {report?.captionCache && (
+                <p className="rd-muted">
+                  {report.captionCache.status === "hit"
+                    ? "Reused local captions · " +
+                      report.captionCache.provider +
+                      " · no caption API call"
+                    : report.captionCache.status === "saved"
+                      ? "Saved source captions locally · " +
+                        report.captionCache.provider
+                      : "No new captions saved locally"}
                 </p>
               )}
               {report?.captionChecks?.length ? (

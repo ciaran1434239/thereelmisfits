@@ -187,3 +187,55 @@ export function recoverySummary(
   }
   return summary;
 }
+
+// A small, balanced second-stage sample, not a random accuracy benchmark.
+// Round-robin across other critics; prefer a different historical polarity
+// in each round. Only untouched sources, so no repeat AI spend.
+export function crossCriticSample(
+  rows: RecoveryCase[],
+  results: Record<string, RecoveryResult>,
+) {
+  const groups = new Map<string, RecoveryCase[]>();
+  const seenVideos = new Set(
+    rows.filter((r) => results[recoveryKey(r)]).map((r) => r.videoId),
+  );
+  for (const row of orderedRecoveryCases(rows)) {
+    if (
+      row.critic === DEFAULT_RECOVERY_CHANNEL ||
+      results[recoveryKey(row)] ||
+      seenVideos.has(row.videoId)
+    )
+      continue;
+    const group = groups.get(row.creatorId || row.critic) ?? [];
+    group.push(row);
+    groups.set(row.creatorId || row.critic, group);
+  }
+  const picked: RecoveryCase[] = [];
+  const queues = [...groups.entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([, group]) => group);
+  for (let round = 0; round < 2; round++) {
+    for (const queue of queues) {
+      const remaining = queue.filter((r) => !seenVideos.has(r.videoId));
+      if (!remaining.length) continue;
+      const previous = picked.find(
+        (r) =>
+          (r.creatorId || r.critic) ===
+          (remaining[0]!.creatorId || remaining[0]!.critic),
+      );
+      const desired = previous
+        ? previous.storedVerdict === "skip"
+          ? "recommend"
+          : "skip"
+        : picked.length % 2 === 0
+          ? "skip"
+          : "recommend";
+      const choice =
+        remaining.find((r) => r.storedVerdict === desired) ?? remaining[0]!;
+      picked.push(choice);
+      seenVideos.add(choice.videoId);
+      if (picked.length === 12) return picked;
+    }
+  }
+  return picked;
+}

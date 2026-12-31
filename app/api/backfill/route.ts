@@ -11,6 +11,7 @@ import {
   fetchTranscriptDetailed,
   fetchVideoSource,
 } from "@/lib/reviews/source";
+import { fetchCachedRecoveryTranscript, type CaptionCacheInfo } from "@/lib/reviews/caption-cache";
 import { type Medium } from "@/lib/reviews/policy";
 import { type CatalogMatch } from "@/lib/reviews/resolve";
 import { qualityFields } from "@/lib/reviews/quality";
@@ -101,6 +102,7 @@ export async function GET(req: NextRequest) {
     last = row.id;
     let target: CatalogMatch | null = null;
     let inspection: InspectionAttempt[] | undefined;
+    let captionCache: CaptionCacheInfo | undefined;
     const existingTarget = [
       ["movie", row.movie_id],
       ["tv", row.show_id],
@@ -124,6 +126,7 @@ export async function GET(req: NextRequest) {
         ...(inspect
           ? { engine: INSPECT_ENGINE, inspection: inspection ?? [] }
           : {}),
+        ...(captionCache ? { captionCache } : {}),
         ...extra,
       });
     async function hold(reason: string, transcript?: string) {
@@ -190,7 +193,17 @@ export async function GET(req: NextRequest) {
       report("thumbnail_unavailable");
       continue;
     }
-    const caption = await fetchTranscriptDetailed(row.youtube_video_id, rapid);
+    // Only the existing local, audit-only inspection may reuse private captions.
+    const cachedCaption = inspect
+      ? await fetchCachedRecoveryTranscript(
+          row.youtube_video_id,
+          source.channelId,
+          rapid,
+          process.env.SUPADATA_API_KEY,
+        )
+      : null;
+    const caption = cachedCaption ?? await fetchTranscriptDetailed(row.youtube_video_id, rapid);
+    captionCache = cachedCaption?.captionCache;
     if (!caption.ok) {
       noContent++;
       report(caption.reason, {
