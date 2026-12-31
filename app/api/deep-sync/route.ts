@@ -6,6 +6,7 @@ import { resolveTarget } from "@/lib/reviews/resolve";
 import { storePending } from "@/lib/reviews/persist";
 import {
   fetchPlaylistVideos,
+  orderIntakeCandidates,
   summarizeDiscovery,
   type Upload,
 } from "@/lib/reviews/discovery";
@@ -152,8 +153,11 @@ export async function GET(req: NextRequest) {
       due.set(key, uploads);
     }
   }
-  // Rotate across channels before spending the next paid-classification slot.
-  const work: { creator: (typeof creators)[number]; uploads: Upload[] }[] = [];
+  // Retain every eligible source; prioritize likely reviews without excluding unmarked headlines.
+  const work: {
+    creator: (typeof creators)[number];
+    uploads: (Upload & { due?: boolean })[];
+  }[] = [];
   const discoveredIds = new Set<string>();
   const unknownDateIds = new Set<string>();
   const candidateIds = new Set<string>();
@@ -161,9 +165,9 @@ export async function GET(req: NextRequest) {
   let channelsRead = 0;
   let channelsIncomplete = 0;
   for (const creator of creators) {
-    const uploads = new Map(
-      (due.get(String(creator.id)) ?? []).map((u) => [u.id, u]),
-    );
+    const dueUploads = due.get(String(creator.id)) ?? [];
+    const dueIds = new Set(dueUploads.map((u) => u.id));
+    const uploads = new Map(dueUploads.map((u) => [u.id, u]));
     if (video) {
       uploads.set(video, { id: video, title: "" });
     } else if (Date.now() - started > 85000) {
@@ -185,126 +189,122 @@ export async function GET(req: NextRequest) {
       for (const upload of result.candidates) uploads.set(upload.id, upload);
     }
     for (const id of uploads.keys()) candidateIds.add(id);
-    if (uploads.size) work.push({ creator, uploads: [...uploads.values()] });
+    if (uploads.size)
+      work.push({
+        creator,
+        uploads: [...uploads.values()].map((u) => ({
+          ...u,
+          due: dueIds.has(u.id),
+        })),
+      });
   }
-  outer: for (
-    let index = 0;
-    work.some((w) => index < w.uploads.length);
-    index++
-  ) {
-    for (const { creator, uploads } of work) {
-      const upload = uploads[index];
-      if (!upload) continue;
-      if (Date.now() - started > 205000) {
-        timedOut = true;
-        break outer;
-      }
-      if (attempted >= MAX_IMPORT_ATTEMPTS_PER_RUN) {
-        budgetReached = true;
-        break outer;
-      }
-      visitedIds.add(upload.id);
-      const prior = await db
-        .from("reviews")
-        .select("id")
-        .eq("youtube_video_id", upload.id)
-        .limit(1);
-      if (prior.error) {
-        stoppedReason = "database_read_failed";
-        break outer;
-      }
-      if (prior.data?.length) {
-        existing++;
-        continue;
-      }
-      let claim;
-      try {
-        claim = (
-          await claimJob({
-            videoId: upload.id,
-            stage: "intake",
-            creatorId: String(creator.id),
-            title: upload.title,
-            manual,
-          })
-        ).claim;
-      } catch {
-        stoppedReason = "ingestion_queue_unavailable";
-        break outer;
-      }
-      if (!claim) {
-        deferred++;
-        continue;
-      }
-      attempted++;
-      let title = upload.title;
-      let outcome: JobOutcome;
-      try {
-        const source = await fetchVideoSource(upload.id, yt);
-        if (!source)
-          outcome = retryOutcome("video_metadata_unavailable", claim.attempts);
-        else if (source.channelId !== creator.youtube_channel_id)
-          outcome = terminalOutcome("held", "wrong_creator");
-        else if (!source.thumbnailUrl)
-          outcome = retryOutcome("thumbnail_unavailable", claim.attempts);
+  outer: for (const { creator, upload } of orderIntakeCandidates(work)) {
+    if (Date.now() - started > 205000) {
+      timedOut = true;
+      break outer;
+    }
+    if (attempted >= MAX_IMPORT_ATTEMPTS_PER_RUN) {
+      budgetReached = true;
+      break outer;
+    }
+    visitedIds.add(upload.id);
+    const prior = await db
+      .from("reviews")
+      .select("id")
+      .eq("youtube_video_id", upload.id)
+      .limit(1);
+    if (prior.error) {
+      stoppedReason = "database_read_failed";
+      break outer;
+    }
+    if (prior.data?.length) {
+      existing++;
+      continue;
+    }
+    let claim;
+    try {
+      claim = (
+        await claimJob({
+          videoId: upload.id,
+          stage: "intake",
+          creatorId: String(creator.id),
+          title: upload.title,
+          manual,
+        })
+      ).claim;
+    } catch {
+      stoppedReason = "ingestion_queue_unavailable";
+      break outer;
+    }
+    if (!claim) {
+      deferred++;
+      continue;
+    }
+    attempted++;
+    let title = upload.title;
+    let outcome: JobOutcome;
+    try {
+      const source = await fetchVideoSource(upload.id, yt);
+      if (!source)
+        outcome = retryOutcome("video_metadata_unavailable", claim.attempts);
+      else if (source.channelId !== creator.youtube_channel_id)
+        outcome = terminalOutcome("held", "wrong_creator");
+      else if (!source.thumbnailUrl)
+        outcome = retryOutcome("thumbnail_unavailable", claim.attempts);
+      else {
+        title = source.title;
+        if (candidateMultiReview(source))
+          outcome = terminalOutcome("held", "multi_review_or_commentary");
         else {
-          title = source.title;
-          if (candidateMultiReview(source))
-            outcome = terminalOutcome("held", "multi_review_or_commentary");
+          const identity = await classifyMetadata(source, key);
+          if (!identity)
+            outcome = retryOutcome(
+              "classification_unavailable",
+              claim.attempts,
+            );
+          else if (identity.status === "not_review")
+            outcome = terminalOutcome("not_review", "metadata_not_review");
           else {
-            const identity = await classifyMetadata(source, key);
-            if (!identity)
-              outcome = retryOutcome(
-                "classification_unavailable",
-                claim.attempts,
-              );
-            else if (identity.status === "not_review")
-              outcome = terminalOutcome("not_review", "metadata_not_review");
+            const problem = identityIssue(identity, source);
+            if (problem) outcome = terminalOutcome("held", problem);
             else {
-              const problem = identityIssue(identity, source);
-              if (problem) outcome = terminalOutcome("held", problem);
+              const target = await resolveTarget(identity, source, tmdb);
+              if (!target)
+                outcome = terminalOutcome("held", "ambiguous_catalogue_match");
               else {
-                const target = await resolveTarget(identity, source, tmdb);
-                if (!target)
-                  outcome = terminalOutcome(
-                    "held",
-                    "ambiguous_catalogue_match",
-                  );
-                else {
-                  const result = await storePending(source, target, claim);
-                  if (result.status === "queued") {
-                    added++;
-                    continue;
-                  }
-                  outcome =
-                    result.status === "retry"
-                      ? retryOutcome(result.reason, claim.attempts)
-                      : terminalOutcome(result.status, result.reason);
-                  await finishJob(claim, outcome, title, target);
-                  if (outcome.status === "duplicate") skipped++;
-                  else issue(upload.id, outcome.reason);
-                  if (result.reason === "database_stage_unconfirmed") {
-                    stoppedReason = result.reason;
-                    break outer;
-                  }
+                const result = await storePending(source, target, claim);
+                if (result.status === "queued") {
+                  added++;
                   continue;
                 }
+                outcome =
+                  result.status === "retry"
+                    ? retryOutcome(result.reason, claim.attempts)
+                    : terminalOutcome(result.status, result.reason);
+                await finishJob(claim, outcome, title, target);
+                if (outcome.status === "duplicate") skipped++;
+                else issue(upload.id, outcome.reason);
+                if (result.reason === "database_stage_unconfirmed") {
+                  stoppedReason = result.reason;
+                  break outer;
+                }
+                continue;
               }
             }
           }
         }
-        await finishJob(claim, outcome, title);
-      } catch {
-        stoppedReason = "ingestion_outcome_unconfirmed";
-        break outer;
       }
-      if (outcome.status === "not_review" || outcome.status === "duplicate")
-        skipped++;
-      else issue(upload.id, outcome.reason);
-      if (providerBlocked(outcome.reason)) {
-        stoppedReason = outcome.reason;
-        break outer;
-      }
+      await finishJob(claim, outcome, title);
+    } catch {
+      stoppedReason = "ingestion_outcome_unconfirmed";
+      break outer;
+    }
+    if (outcome.status === "not_review" || outcome.status === "duplicate")
+      skipped++;
+    else issue(upload.id, outcome.reason);
+    if (providerBlocked(outcome.reason)) {
+      stoppedReason = outcome.reason;
+      break outer;
     }
   }
   return NextResponse.json({

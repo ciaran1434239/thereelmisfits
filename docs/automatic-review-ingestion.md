@@ -4,7 +4,7 @@ Install `supabase/add-review-ingestion-jobs.sql` before using this version. The 
 
 ## Review Desk
 
-- **Find new reviews** discovers recent uploads, rotates across configured review channels, and stages up to 24 attempted new sources per request. Existing reviews, already handled sources and cooldowns are skipped. Unmatched, ambiguous, or non-review sources are recorded rather than discarded.
+- **Find new reviews** discovers recent uploads, rotates across configured review channels, and stages up to 24 attempted new sources per request. Due retries, explicitly review-labelled uploads and unmarked titles receive interleaved slots; title framing changes processing order only, not eligibility or scoring. Import coverage shows unique uploads and unvisited candidates in the bounded discovery window, including incomplete channel scans. Existing reviews, already handled sources and cooldowns are skipped. Unmatched, ambiguous, or non-review sources are recorded rather than discarded.
 - **Compare next pending review** (local development only) runs the current guarded engine and experimental V7.4 on the same source. Export the comparison before verifying if you want to examine both proposals. The preview does not publish verdicts or change scores; it may use AI/caption credits.
 - **Verify** evaluates unscored pending/legacy reviews. A review is verified only when its identity, scope, critic and transcript evidence are supported. The same critic cannot automatically add another vote for the same title/scope. Existing scored reviews are never overwritten by ordinary verification.
 - **Ingestion inbox** lists intake and verify outcomes, with reasons and due dates; inspect a pending review or explicitly retry an eligible source. Retries may incur provider costs.

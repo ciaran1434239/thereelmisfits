@@ -146,3 +146,67 @@ export async function fetchPlaylistVideos(
     complete,
   };
 }
+
+// These are spending priorities, NOT eligibility decisions. Unmarked titles
+// deliberately receive slots because some critics use opinionated headlines
+// instead of the word "review". No source is discarded or scored here.
+type IntakeUpload = Upload & { due?: boolean };
+type Work<T> = { creator: T; uploads: IntakeUpload[] };
+type PlannedSource<T> = { creator: T; upload: IntakeUpload };
+type Priority = "due" | "review" | "other";
+
+export function intakePriority(upload: IntakeUpload): Priority {
+  if (upload.due) return "due";
+  return /\breview\b/i.test(upload.title) &&
+    !/\b(?:trailer reaction|trailer breakdown|review bomb(?:ing|ed)?|roundup|tier list|rank(?:ed|ing)|top\s+\d+)\b/i.test(
+      upload.title,
+    )
+    ? "review"
+    : "other";
+}
+
+export function* orderIntakeCandidates<T>(
+  work: Work<T>[],
+): Generator<PlannedSource<T>> {
+  // Round-robin within each pool so a prolific creator cannot monopolize
+  // a priority. Then interleave pools with a free slot for unmarked titles.
+  const pools: Record<Priority, PlannedSource<T>[][]> = {
+    due: [],
+    review: [],
+    other: [],
+  };
+  for (const { creator, uploads } of work) {
+    const channel: Record<Priority, PlannedSource<T>[]> = {
+      due: [],
+      review: [],
+      other: [],
+    };
+    for (const upload of uploads)
+      channel[intakePriority(upload)].push({ creator, upload });
+    for (const tier of ["due", "review", "other"] as const) {
+      if (channel[tier].length) pools[tier].push(channel[tier]);
+    }
+  }
+  function* roundRobin(queues: PlannedSource<T>[][]) {
+    for (let i = 0; queues.some((q) => q.length > i); i++) {
+      for (const queue of queues) if (queue[i]) yield queue[i]!;
+    }
+  }
+  const iterators = {
+    due: roundRobin(pools.due),
+    review: roundRobin(pools.review),
+    other: roundRobin(pools.other),
+  };
+  const pattern = ["due", "review", "other", "review"] as const;
+  while (true) {
+    let found = false;
+    for (const tier of pattern) {
+      const next = iterators[tier].next();
+      if (!next.done) {
+        found = true;
+        yield next.value;
+      }
+    }
+    if (!found) return;
+  }
+}

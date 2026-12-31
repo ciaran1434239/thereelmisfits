@@ -3,6 +3,8 @@ import test from "node:test";
 import { isBlocklisted } from "../lib/sync-helpers.ts";
 import {
   fetchPlaylistVideos,
+  intakePriority,
+  orderIntakeCandidates,
   scanPlaylistPage,
   summarizeDiscovery,
 } from "../lib/reviews/discovery.ts";
@@ -157,4 +159,70 @@ test("discovery deadline and page budget stop provider work without calling anot
   assert.equal(calls, 1);
   assert.equal(bounded.complete, false);
   assert.equal(bounded.pagesRead, 1);
+});
+
+test("intake ordering reserves slots for unmarked opinions and due work instead of discarding", () => {
+  const work = [
+    {
+      creator: "A",
+      uploads: [
+        { id: "A1", title: "A movie", due: true },
+        { id: "A2", title: "A movie review" },
+        { id: "A3", title: "Another movie review" },
+        { id: "A4", title: "A fantastic movie" },
+      ],
+    },
+    {
+      creator: "B",
+      uploads: [
+        { id: "B1", title: "B movie", due: true },
+        { id: "B2", title: "B movie review" },
+        { id: "B3", title: "Review of another movie" },
+        { id: "B4", title: "The best thing this year" },
+      ],
+    },
+  ];
+  const planned = [...orderIntakeCandidates(work)];
+  assert.deepEqual(
+    planned.map((r) => r.upload.id),
+    ["A1", "A2", "A4", "B2", "B1", "A3", "B4", "B3"],
+  );
+  assert.equal(new Set(planned.map((r) => r.upload.id)).size, 8);
+});
+test("bounded first 24 inspections reserve a third for unconventional titles, round robin by critic", () => {
+  const work = Array.from({ length: 12 }, (_, i) => ({
+    creator: i,
+    uploads: [
+      { id: `other-${i}`, title: "A movie opinion" },
+      { id: `review-${i}-1`, title: "A movie review" },
+      { id: `review-${i}-2`, title: "Another movie review" },
+    ],
+  }));
+  const scheduled = [...orderIntakeCandidates(work)];
+  const first = scheduled.slice(0, 24);
+  assert.equal(
+    first.filter((r) => intakePriority(r.upload) === "other").length,
+    8,
+  );
+  assert.equal(
+    first.filter((r) => intakePriority(r.upload) === "review").length,
+    16,
+  );
+  assert.equal(
+    new Set(
+      first
+        .filter((r) => intakePriority(r.upload) === "review")
+        .map((r) => r.creator),
+    ).size,
+    12,
+  );
+  assert.equal(scheduled.length, 36);
+  assert.equal(
+    intakePriority({ id: "x", title: "Top 10 movies review" }),
+    "other",
+  );
+  assert.equal(
+    intakePriority({ id: "y", title: "Trailer reaction review" }),
+    "other",
+  );
 });
