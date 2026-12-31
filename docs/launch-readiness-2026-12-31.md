@@ -54,3 +54,16 @@ All four source captions were retrieved and evaluated; the three candidate verif
 [Read-only workflow run](https://github.com/ciaran1434239/thereelmisfits/actions/runs/53001758122). Private captions and raw results remain encrypted/outside the repository. No database rows were changed.
 
 The admin Review desk → Audit older reviews now includes a read-only priority list. It uses the actual homepage hero and chart selection, selects latest eligible votes per critic/movie, skips verified/manual/withheld/invalid video sources, prioritises both directions, and caps the plan at 24 sources. Opening a review does not run the AI. This is a planning view, not a durable audit completion ledger. Candidate results remain in the private lab report until an explicit reviewed publication path is used.
+
+## Live pending review verification — batch 01
+
+Four real queued pending films were probed using the production guarded engine and the existing caption providers in a read-only lab workflow ([run](https://github.com/ciaran1434239/thereelmisfits/actions/runs/53031712070)). No database credential was passed to the lab. Three captions were obtained; one was unavailable. The raw results were kept private. The production guard initially returned two positive verdicts; context inspection showed that one was conditional rather than a clear personal recommendation.
+
+| Film / critic | Operational result |
+| --- | --- |
+| Pendulum / Movies and Munchies | Verified recommend (4/5 couches), literal quote and evidence checked. Published one new vote. Below five-review minimum. |
+| Werwulf / Cody Leach | Held: audience-conditional verdict. The unconditional excerpt would misrepresent a qualified conclusion. |
+| Jumanji: Open World / Adam Does Movies | Held: identity evidence not verified. The source sounds critical and contains a low rating; this must not be treated as a positive or automatic negative without the identity gate. |
+| Mr. Irrelevant / deepfocuslens | Caption unavailable; scheduled normal bounded retry (six-hour first backoff). No model verdict. |
+
+Added a narrowly scoped fan-only evidence guard, and the service-only atomic pending publication RPC. It rechecks the lease, exact stored snapshot, creator, target and competing scored vote. The migration was applied to the live database; anon and authenticated cannot execute it, service role can. The Pendulum row and verify job were successfully committed together through the RPC; replay was rejected (claim changed). Both holds and the retry were recorded on previously unscored rows. No previously scored row was changed. The live test exercised the source verifier and database RPC, not the deployed HTTP endpoint or public cache. The existing model remains enabled; this diagnostic is not an independent accuracy benchmark or evidence of unbiased coverage.

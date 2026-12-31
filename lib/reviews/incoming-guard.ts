@@ -19,6 +19,16 @@ export function incomingGuard(
   if (p.recommend === null || p.basis === "none") return null;
   const rating = numericRating(p.ratingEvidence, transcript);
   if (rating === 5 && p.basis === "rating") return "borderline_numeric_rating";
+  // A recommendation restricted to fans of a particular filmmaker/franchise
+  // is not evidence of the critic's own overall binary verdict.
+  if (
+    rating === null &&
+    p.basis === "explicit" &&
+    /\bif you(?: are|'re|’re| were)\s+(?:a |an |the )?[^,.!?]{1,70}\bfans?\b/i.test(
+      p.verdictEvidence ?? "",
+    )
+  )
+    return "audience_conditional_verdict";
   if (rating === null && explicitlyLukewarm(p.verdictEvidence ?? ""))
     return "neutral_verdict";
   const profile = assessPreviewRating(

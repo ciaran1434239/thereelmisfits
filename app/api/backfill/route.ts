@@ -20,6 +20,7 @@ import { type Medium } from "@/lib/reviews/policy";
 import { type CatalogMatch } from "@/lib/reviews/resolve";
 import { qualityFields } from "@/lib/reviews/quality";
 import { INCOMING_ENGINE } from "@/lib/reviews/incoming-guard";
+import { pendingPublicationRequest } from "@/lib/reviews/pending-publication";
 import {
   claimJob,
   finishJob,
@@ -65,12 +66,20 @@ export async function GET(req: NextRequest) {
       .from("review_ingestion_jobs")
       .select("video_id")
       .limit(1);
-    if (queue.error)
+    const publication = await adminSupabase().rpc(
+      "reel_publish_pending_review_v1",
+      { p_job: { mode: "probe" }, p_expected: {}, p_result: {} },
+    );
+    if (
+      queue.error ||
+      publication.error ||
+      publication.data?.status !== "installed"
+    )
       return NextResponse.json(
         {
           success: false,
           error:
-            "Private ingestion queue unavailable. No verification started.",
+            "Private ingestion queue or atomic publication unavailable. No verification started.",
         },
         { status: 503 },
       );
@@ -400,7 +409,7 @@ export async function GET(req: NextRequest) {
     }
     const result = evaluation.result;
     target = evaluation.target;
-    report("verified", {
+    const verifiedReport = {
       candidate: {
         id: target.id,
         title: target.title,
@@ -413,63 +422,39 @@ export async function GET(req: NextRequest) {
       verdictEvidence: result.verdictEvidence,
       changed:
         result.recommend !== row.recommend || result.snippet !== row.snippet,
-    });
+    };
     if (audit) {
+      report("verified", verifiedReport);
       enriched++;
       continue;
     }
-    // Compare the stored identity AND original pending state again on write.
-    // A concurrent human override or reclassification must win.
-    let write = adminSupabase()
-      .from("reviews")
-      .update({
-        score: result.score,
-        recommend: result.recommend,
-        snippet: result.snippet,
-        ...qualityFields(
-          "verified",
-          null,
-          target,
-          transcript,
-          result.verdictEvidence,
-          INCOMING_ENGINE,
-        ),
-      })
-      .eq("id", row.id)
-      .eq("youtube_video_id", row.youtube_video_id)
-      .eq("creator_id", row.creator_id)
-      .eq("quality_status", row.quality_status)
-      .eq("is_manual_override", false)
-      .is("episode_number", null)
-      .eq("is_neutral", false)
-      .is("recommend", null)
-      .in("quality_status", ["legacy", "pending"]);
-    for (const [column, value] of [
-      ["movie_id", row.movie_id],
-      ["show_id", row.show_id],
-      ["game_id", row.game_id],
-      ["season_number", row.season_number],
-    ] as const) {
-      write = value == null ? write.is(column, null) : write.eq(column, value);
-    }
-    const { data, error } = await write.select("id");
-    if (error) {
+    // Commit the verified review and its lease outcome in one transaction.
+    // The RPC rechecks the exact stored snapshot, creator and competing votes.
+    if (!claim || evaluation.kind !== "verified") {
       failed++;
+      report("verification_claim_missing");
+      continue;
+    }
+    const { data, error } = await adminSupabase().rpc(
+      "reel_publish_pending_review_v1",
+      pendingPublicationRequest(row, claim, source, transcript, evaluation),
+    );
+    if (error || !data) {
+      failed++;
+      report("database_verification_write_failed");
       await retry("database_verification_write_failed");
       continue;
     }
-    if (data?.length) {
+    if (data.status === "verified") {
+      report("verified", verifiedReport);
       enriched++;
-      if (claim)
-        await finishJob(
-          claim,
-          terminalOutcome("verified", "verified"),
-          source.title,
-          target,
-        );
+    } else if (data.status === "duplicate") {
+      await hold("duplicate_creator_target");
     } else {
+      failed++;
       report("record_changed_during_verification");
-      await retry("record_changed_during_verification");
+      if (data.status !== "claim_changed")
+        await retry("record_changed_during_verification");
     }
   }
   const more =

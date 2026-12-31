@@ -103,3 +103,25 @@ test("retries are bounded, with backoff and permanent failures sent to attention
   assert.equal(validVideoId(source.videoId), true);
   assert.equal(validVideoId("bad"), false);
 });
+test("fan-only advice cannot stand in for the critic's personal verdict", () => {
+  for (const recommend of [true, false]) {
+    const verdictEvidence =
+      "If you are a fantasy film fan, I think you should watch it.";
+    assert.equal(
+      incomingGuard(
+        proposal({ recommend, verdictEvidence }),
+        source,
+        verdictEvidence,
+      ),
+      "audience_conditional_verdict",
+    );
+  }
+  assert.equal(
+    incomingGuard(
+      proposal({ verdictEvidence: "I am a fan, and I recommend this movie." }),
+      source,
+      "I am a fan, and I recommend this movie.",
+    ),
+    null,
+  );
+});
