@@ -13,7 +13,7 @@ import {
   type ScopedPreview,
 } from "@/lib/reviews/scoped-candidate";
 import type { Medium } from "@/lib/reviews/policy";
-import { recoveryKey } from "@/lib/reviews/recovery-queue";
+import { recoveryKey, REMATCH_ENGINE } from "@/lib/reviews/recovery-queue";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -48,7 +48,9 @@ export async function POST(req: NextRequest) {
       (!body.id ||
         typeof body.expectedKey !== "string" ||
         body.expectedKey.length > 4000)) ||
-    (body.withheldOnly !== undefined && body.withheldOnly !== true)
+    (body.withheldOnly !== undefined && body.withheldOnly !== true) ||
+    (body.rematchPreview !== undefined &&
+      (body.rematchPreview !== true || body.withheldOnly !== true || !body.id))
   )
     return NextResponse.json(
       { success: false, error: "Invalid preview request." },
@@ -102,7 +104,7 @@ export async function POST(req: NextRequest) {
     id: row.id,
     title: row.title,
     videoId: row.youtube_video_id,
-    engine: SCOPED_ENGINE,
+    engine: body.rematchPreview === true ? REMATCH_ENGINE : SCOPED_ENGINE,
     model,
     oldSeason: row.season_number,
     oldEpisode: row.episode_number,
@@ -202,6 +204,8 @@ export async function POST(req: NextRequest) {
     },
     { ai, tmdb },
     model,
+    undefined,
+    body.rematchPreview === true,
   );
   return report(inspection.kind, inspection.reason, {
     ...inspection,

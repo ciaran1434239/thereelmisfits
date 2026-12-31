@@ -347,12 +347,16 @@ export function extractScopedReview(
   transcript: string,
   key: string,
   model = DEFAULT_MODEL,
+  evidenceRetry = false,
 ): Promise<ScopedProposal | null> {
   return request(
     key,
     "scope_review_extraction",
     SCOPED_RULES +
-      "\nRead the whole transcript; return the structured proposal.",
+      "\nRead the whole transcript; return the structured proposal." +
+      (evidenceRetry
+        ? "\nSecond source-only extraction: carefully locate a short, word-for-word overall conclusion, including qualifiers, in the caption text. Search the entire transcript, not merely the last lines. If no literal firsthand overall conclusion exists, return unclear. Do not repair by paraphrasing or guessing."
+        : ""),
     SCOPED_EXTRACTION_SCHEMA,
     sourceParts(source, transcript),
     isScopedProposal,

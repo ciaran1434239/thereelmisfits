@@ -654,3 +654,230 @@ test("preview stops on unusable literal verdict evidence before spending verific
   assert.equal(rating.reason, "rating_not_verifiable");
   assert.equal(spent, 0);
 });
+
+test("opt-in rematch verifies a different exact production without making a same-target vote", async () => {
+  const { proposedVerdict } = await import("../lib/reviews/recovery-queue.ts");
+  const old = { ...stored, id: 456, medium: "movie", season: null };
+  let checkedTarget;
+  const r = await inspectScopedCandidate(
+    source,
+    transcript,
+    old,
+    keys,
+    "test",
+    {
+      ...ops(),
+      verify: async (_s, _t, resolved) => {
+        checkedTarget = resolved;
+        return verifier;
+      },
+    },
+    true,
+  );
+  assert.equal(checkedTarget.id, 123);
+  assert.equal(r.kind, "verified");
+  assert.equal(r.reason, "target_repair_proposed");
+  assert.equal(r.inspection.targetChanged, true);
+  assert.equal(proposedVerdict(r), null);
+  const held = await inspectScopedCandidate(
+    source,
+    transcript,
+    old,
+    keys,
+    "test",
+    ops(proposal, { ...verifier, channelVerdictSupported: false }),
+    true,
+  );
+  assert.equal(held.kind, "held");
+  assert.equal(held.result, undefined);
+  const ordinary = await inspectScopedCandidate(
+    source,
+    transcript,
+    old,
+    keys,
+    "test",
+    ops(),
+  );
+  assert.equal(ordinary.reason, "stored_target_mismatch");
+});
+test("rematch never bypasses source creator, exact scope or catalogue contradictions", async () => {
+  let verificationCalls = 0;
+  const calls = {
+    ...ops(),
+    verify: async () => {
+      verificationCalls++;
+      return verifier;
+    },
+  };
+  for (const [s, t, old] of [
+    [{ ...source, channelId: "different" }, transcript, stored],
+    [
+      { ...source, title: "Example Show Season 2 Episodes 3 and 4 review" },
+      transcript,
+      stored,
+    ],
+    [source, transcript, { ...stored, medium: "game" }],
+  ]) {
+    const r = await inspectScopedCandidate(
+      s,
+      t,
+      old,
+      keys,
+      "test",
+      calls,
+      true,
+    );
+    assert.equal(r.kind, "held");
+  }
+  const bad = await inspectScopedCandidate(
+    source,
+    transcript,
+    stored,
+    keys,
+    "test",
+    { ...calls, resolve: async () => ({ ...target, episode: 4 }) },
+    true,
+  );
+  assert.equal(bad.reason, "wrong_episode");
+  assert.equal(verificationCalls, 0);
+});
+test("explicit movie title year is normalized only in rematch and preserves version guard", async () => {
+  const s = { ...source, title: "Example Film (2026) Movie Review" };
+  const t =
+    "Example Film (2026) is the subject of this review. I absolutely recommend this film.";
+  const p = {
+    ...proposal,
+    identity: {
+      ...identity,
+      title: "Example Film (2026)",
+      medium: "movie",
+      scope: "whole",
+      year: 2026,
+      season: null,
+      episode: null,
+      scopeEvidence: null,
+      thumbnailText: null,
+      evidence: "Example Film (2026)",
+    },
+    verdict: "recommend",
+    verdictEvidence: "I absolutely recommend this film.",
+  };
+  const v = {
+    ...verifier,
+    medium: "movie",
+    scope: "whole",
+    season: null,
+    episode: null,
+    scopeEvidenceSupported: false,
+    verdict: "recommend",
+  };
+  const match = {
+    ...target,
+    id: 789,
+    title: "Example Film",
+    medium: "movie",
+    season: null,
+    episode: undefined,
+    releaseDate: "2026-12-01",
+  };
+  const old = { ...stored, id: 456, medium: "movie", season: null };
+  const r = await inspectScopedCandidate(
+    s,
+    t,
+    old,
+    keys,
+    "test",
+    {
+      ...ops(p, v, match),
+      resolve: async (q) => {
+        assert.equal(q.identity.title, "Example Film");
+        assert.equal(q.identity.year, 2026);
+        return match;
+      },
+    },
+    true,
+  );
+  assert.equal(r.kind, "verified");
+  assert.equal(r.inspection.explicitYearNormalized, true);
+  const wrong = await inspectScopedCandidate(
+    s,
+    t,
+    old,
+    keys,
+    "test",
+    ops(p, v, { ...match, releaseDate: "2001-12-01" }),
+    true,
+  );
+  assert.equal(wrong.kind, "held");
+  assert.notEqual(wrong.reason, "target_repair_proposed");
+});
+test("rematch missing literal evidence gets at most one retry, never selects disagreement", async () => {
+  let extractions = 0,
+    verifications = 0;
+  const old = { ...stored, id: 456 };
+  const create = (second) => ({
+    ...ops(),
+    extract: async (_s, _t, _key, _model, retry) => {
+      extractions++;
+      return retry ? second : { ...proposal, verdictEvidence: null };
+    },
+    verify: async () => {
+      verifications++;
+      return verifier;
+    },
+  });
+  const r = await inspectScopedCandidate(
+    source,
+    transcript,
+    old,
+    keys,
+    "test",
+    create(proposal),
+    true,
+  );
+  assert.equal(r.kind, "verified");
+  assert.equal(r.inspection.evidenceRetried, true);
+  assert.equal(extractions, 2);
+  assert.equal(verifications, 1);
+  extractions = verifications = 0;
+  const bad = await inspectScopedCandidate(
+    source,
+    transcript,
+    old,
+    keys,
+    "test",
+    create({ ...proposal, verdict: "skip" }),
+    true,
+  );
+  assert.equal(bad.reason, "evidence_retry_disagreement");
+  assert.equal(extractions, 2);
+  assert.equal(verifications, 0);
+  extractions = verifications = 0;
+  const fabricated = await inspectScopedCandidate(
+    source,
+    transcript,
+    old,
+    keys,
+    "test",
+    create({
+      ...proposal,
+      verdictEvidence: "This never appeared in the source.",
+    }),
+    true,
+  );
+  assert.equal(fabricated.reason, "verdict_evidence_missing");
+  assert.equal(extractions, 2);
+  assert.equal(verifications, 0);
+  extractions = verifications = 0;
+  const ordinary = await inspectScopedCandidate(
+    source,
+    transcript,
+    old,
+    keys,
+    "test",
+    create(proposal),
+  );
+  assert.equal(ordinary.reason, "verdict_evidence_missing");
+  assert.equal(extractions, 1);
+  assert.equal(verifications, 0);
+});

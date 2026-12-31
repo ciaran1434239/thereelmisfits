@@ -22,7 +22,8 @@ export type RecoveryResult = {
     isNeutral: boolean;
     snippet?: string | null;
   };
-  inspection?: { scopeChanged?: boolean };
+  inspection?: { scopeChanged?: boolean; targetChanged?: boolean };
+  captionCache?: { status: string };
 };
 export type HumanJudgment = {
   verdict:
@@ -38,6 +39,7 @@ export type HumanJudgment = {
 };
 export const BATCH_SIZE = 3;
 export const CURRENT_RECOVERY_ENGINE = "review-engine-v7.2-scope-preview";
+export const REMATCH_ENGINE = "review-engine-v7.3-rematch-preview";
 export const RECOVERY_REPORT_VERSION = "withheld-recovery-v1";
 // Changed target/scope/source/old verdict invalidates a local preview.
 export const recoveryKey = (r: RecoveryCase) =>
@@ -127,7 +129,8 @@ export function proposedVerdict(report: RecoveryResult | undefined) {
   if (
     report?.kind !== "verified" ||
     !report.result ||
-    report.inspection?.scopeChanged
+    report.inspection?.scopeChanged ||
+    report.inspection?.targetChanged
   )
     return null;
   return report.result.isNeutral
@@ -149,6 +152,7 @@ export function recoverySummary(
     eligibleBinary: 0,
     eligibleNeutral: 0,
     scopeCorrection: 0,
+    targetCorrection: 0,
     held: 0,
     unavailable: 0,
     independentCompared: 0,
@@ -164,7 +168,9 @@ export function recoverySummary(
     if (h) summary.humanJudged++;
     if (!r) continue;
     summary.checked++;
-    if (r.kind === "verified" && r.inspection?.scopeChanged)
+    if (r.kind === "verified" && r.inspection?.targetChanged)
+      summary.targetCorrection++;
+    else if (r.kind === "verified" && r.inspection?.scopeChanged)
       summary.scopeCorrection++;
     else if (p === "neutral") summary.eligibleNeutral++;
     else if (p) summary.eligibleBinary++;
@@ -238,4 +244,70 @@ export function crossCriticSample(
     }
   }
   return picked;
+}
+
+// Separate worklist: spend credits only on previously cached, relevant held
+// cases. Don't rerun already verified, non-review, caption failure or mixed
+// channel cases. Scope uncertainty is handled in a later controlled pilot.
+const rematchReasons = [
+  "stored_target_mismatch",
+  "catalogue_match_unconfirmed",
+  "verdict_evidence_missing",
+  "unverified_identity_evidence",
+];
+export function nextRematchBatch(
+  rows: RecoveryCase[],
+  baseline: Record<string, RecoveryResult>,
+  rematches: Record<string, RecoveryResult>,
+) {
+  const seen = new Set<string>();
+  return orderedRecoveryCases(rows)
+    .filter((row) => {
+      const key = recoveryKey(row),
+        report = baseline[key];
+      return (
+        row.medium !== "game" &&
+        !rematches[key] &&
+        report?.engine === CURRENT_RECOVERY_ENGINE &&
+        report.kind === "held" &&
+        rematchReasons.includes(report.reason) &&
+        ["saved", "hit"].includes(report.captionCache?.status ?? "")
+      );
+    })
+    .sort(
+      (a, b) =>
+        rematchReasons.indexOf(baseline[recoveryKey(a)]!.reason) -
+        rematchReasons.indexOf(baseline[recoveryKey(b)]!.reason),
+    )
+    .filter((row) => {
+      if (seen.has(row.videoId)) return false;
+      seen.add(row.videoId);
+      return true;
+    })
+    .slice(0, 8);
+}
+export function rematchSummary(
+  rows: RecoveryCase[],
+  reports: Record<string, RecoveryResult>,
+) {
+  const summary = {
+    checked: 0,
+    targetCorrections: 0,
+    scopeCorrections: 0,
+    sameTargetPassed: 0,
+    held: 0,
+    unavailable: 0,
+  };
+  for (const row of rows) {
+    const r = reports[recoveryKey(row)];
+    if (!r || r.engine !== REMATCH_ENGINE) continue;
+    summary.checked++;
+    if (r.kind === "verified" && r.result) {
+      if (r.inspection?.targetChanged) summary.targetCorrections++;
+      else if (r.inspection?.scopeChanged) summary.scopeCorrections++;
+      else summary.sameTargetPassed++;
+    } else if (r.kind === "held") summary.held++;
+    else summary.unavailable++;
+  }
+  return summary;
 }

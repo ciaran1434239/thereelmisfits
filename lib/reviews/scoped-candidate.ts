@@ -41,6 +41,9 @@ export type ScopedPreview = {
     ratingEvidence: string | null;
     verification: ScopedVerification | null;
     scopeChanged: boolean;
+    targetChanged?: boolean;
+    evidenceRetried?: boolean;
+    explicitYearNormalized?: boolean;
   };
 };
 const defaultOps = {
@@ -60,6 +63,7 @@ export async function inspectScopedCandidate(
   keys: { ai: string; tmdb: string },
   model = SCOPED_MODEL,
   ops = defaultOps,
+  rematch = false,
 ): Promise<ScopedPreview> {
   const inspection: ScopedPreview["inspection"] = {
     model,
@@ -86,8 +90,67 @@ export async function inspectScopedCandidate(
     return stop("missing", "transcript_missing_unusable_or_too_long");
   if (focusedCommentary(source.title) || candidateMultiReview(source))
     return stop("held", "multi_review_or_commentary");
-  const p = await ops.extract(source, transcript, keys.ai, model);
+  let p = await ops.extract(source, transcript, keys.ai, model);
   if (!p) return stop("error", "extraction_unavailable");
+  // Only for the separate rematching experiment: a literal title + (year)
+  // in the video title can be split into catalogue title and release year.
+  // Never strip sequel numbers, guess years, or alter literal identity evidence.
+  const normalizeYear = (proposal: ScopedProposal) => {
+    const identity = proposal.identity;
+    const match = identity.title?.match(/^(.+?)\s*\((19\d{2}|20\d{2})\)$/);
+    if (
+      !rematch ||
+      identity.medium !== "movie" ||
+      !match ||
+      !containsExactWords(source.title, identity.title) ||
+      (identity.year !== null && identity.year !== Number(match[2]))
+    )
+      return proposal;
+    inspection.explicitYearNormalized = true;
+    return {
+      ...proposal,
+      identity: {
+        ...identity,
+        title: match[1]!.trim(),
+        year: Number(match[2]),
+      },
+    };
+  };
+  p = normalizeYear(p);
+  const supportedVerdict = (proposal: ScopedProposal) =>
+    !!proposal.verdictEvidence &&
+    proposal.verdictEvidence.length <= 240 &&
+    containsExactWords(transcript, proposal.verdictEvidence) &&
+    words(proposal.verdictEvidence).length >=
+      (proposal.basis === "rating" || proposal.verdict === "neutral" ? 2 : 3);
+  // One bounded, source-only retry for missing literal evidence. Never retry
+  // unclear opinions or select whichever of two contradictory verdicts passes.
+  if (
+    rematch &&
+    !exactScopeIssue(p.identity, source, transcript) &&
+    p.verdict !== "unclear" &&
+    p.basis !== "none" &&
+    !supportedVerdict(p)
+  ) {
+    inspection.evidenceRetried = true;
+    const retry = await ops.extract(source, transcript, keys.ai, model, true);
+    if (!retry) return stop("error", "evidence_retry_unavailable");
+    const next = normalizeYear(retry);
+    const a = p.identity,
+      b = next.identity;
+    if (
+      a.title !== b.title ||
+      a.medium !== b.medium ||
+      a.year !== b.year ||
+      a.scope !== b.scope ||
+      a.season !== b.season ||
+      a.episode !== b.episode ||
+      a.status !== b.status ||
+      p.verdict !== next.verdict
+    )
+      return stop("held", "evidence_retry_disagreement");
+    p = next;
+  }
   const i = p.identity;
   inspection.identity = {
     title: i.title,
@@ -144,9 +207,16 @@ export async function inspectScopedCandidate(
   if (!target) return stop("held", "catalogue_match_unconfirmed");
   const targetProblem = targetIssue(i, source, target, transcript, true, true);
   if (targetProblem) return stop("held", targetProblem, target);
-  // A different production is a mismatch to investigate, never auto-reassigned.
-  if (stored.id !== target.id || stored.medium !== target.medium)
+  // Ordinary V7.2 remains unchanged. In the opt-in rematch experiment,
+  // verify against the exact *resolved* target, never the historical match.
+  const targetChanged =
+    stored.id !== target.id || stored.medium !== target.medium;
+  if (targetChanged && !rematch)
     return stop("held", "stored_target_mismatch", target);
+  if (rematch) inspection.targetChanged = targetChanged;
+  // Do not propose cross-domain game moves in this movie/TV pilot.
+  if (targetChanged && (stored.medium === "game" || target.medium === "game"))
+    return stop("held", "game_rematch_not_supported", target);
   // Same TV show, exact scope can differ from historical row. This is a
   // proposed repair visible to the user, never a stored vote or change.
   inspection.scopeChanged =
@@ -157,5 +227,12 @@ export async function inspectScopedCandidate(
   inspection.verification = v;
   const result = adjudicateScoped(p, v, transcript, source.channelId);
   if (result.status !== "verified") return stop("held", result.reason, target);
-  return { ...stop("verified", "verified", target), result };
+  return {
+    ...stop(
+      "verified",
+      targetChanged ? "target_repair_proposed" : "verified",
+      target,
+    ),
+    result,
+  };
 }
