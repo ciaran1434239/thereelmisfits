@@ -1,0 +1,58 @@
+// Retry budgets apply to each source and stage, never to the entire catalogue.
+export const MAX_AUTOMATIC_ATTEMPTS = 3;
+export const MAX_IMPORT_ATTEMPTS_PER_RUN = 24;
+export type IntakeStage = "intake" | "verify";
+export type JobStatus =
+  | "working"
+  | "retry"
+  | "attention"
+  | "held"
+  | "not_review"
+  | "duplicate"
+  | "queued"
+  | "verified";
+export type JobOutcome = {
+  status: Exclude<JobStatus, "working">;
+  reason: string;
+  nextAttemptAt: string | null;
+};
+export const providerBlocked = (reason: string) =>
+  [
+    "caption_access_denied",
+    "caption_rate_limited",
+    "classification_unavailable",
+    "extraction_unavailable",
+    "verification_unavailable",
+  ].includes(reason);
+export function retryOutcome(
+  reason: string,
+  attempts: number,
+  now = Date.now(),
+): JobOutcome {
+  // Permanent formats/oversized captions need a person, not repeated API spend.
+  if (
+    [
+      "caption_too_long",
+      "caption_payload_too_large",
+      "caption_language_unavailable",
+      "caption_invalid_request",
+    ].includes(reason) ||
+    attempts >= MAX_AUTOMATIC_ATTEMPTS
+  )
+    return { status: "attention", reason, nextAttemptAt: null };
+  const delay = attempts <= 1 ? 6 : 24;
+  return {
+    status: "retry",
+    reason,
+    nextAttemptAt: new Date(now + delay * 3600000).toISOString(),
+  };
+}
+export const terminalOutcome = (
+  status: Exclude<JobStatus, "working" | "retry">,
+  reason: string,
+): JobOutcome => ({ status, reason, nextAttemptAt: null });
+export const validVideoId = (value: unknown): value is string =>
+  typeof value === "string" && /^[\w-]{11}$/.test(value);
+export const validUuid = (value: unknown): value is string =>
+  typeof value === "string" &&
+  /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(value);

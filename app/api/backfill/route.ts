@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { adminSupabase } from "@/lib/supabase-admin";
-import { evaluateReview } from "@/lib/reviews/evaluate";
+import { evaluateReview, evaluateIncomingReview } from "@/lib/reviews/evaluate";
 import {
   inspectCandidate,
   allowLocalInspection,
@@ -9,12 +9,28 @@ import {
 } from "@/lib/reviews/candidate-inspect";
 import {
   fetchTranscriptDetailed,
+  fetchRecoveryTranscript,
   fetchVideoSource,
 } from "@/lib/reviews/source";
-import { fetchCachedRecoveryTranscript, type CaptionCacheInfo } from "@/lib/reviews/caption-cache";
+import {
+  fetchCachedRecoveryTranscript,
+  type CaptionCacheInfo,
+} from "@/lib/reviews/caption-cache";
 import { type Medium } from "@/lib/reviews/policy";
 import { type CatalogMatch } from "@/lib/reviews/resolve";
 import { qualityFields } from "@/lib/reviews/quality";
+import { INCOMING_ENGINE } from "@/lib/reviews/incoming-guard";
+import {
+  claimJob,
+  finishJob,
+  type JobClaim,
+} from "@/lib/reviews/ingestion-jobs";
+import {
+  providerBlocked,
+  retryOutcome,
+  terminalOutcome,
+} from "@/lib/reviews/ingestion-policy";
+import { revalidateTag } from "next/cache";
 
 export const maxDuration = 300;
 export const dynamic = "force-dynamic";
@@ -38,6 +54,27 @@ export async function GET(req: NextRequest) {
   const cursor = params.get("cursor");
   const id = params.get("id");
   const inspect = params.get("engine") === "luna-inspection";
+  const manual = params.get("retry") === "1";
+  if (manual && (audit || !id))
+    return NextResponse.json(
+      { success: false, error: "Retry one pending review only." },
+      { status: 400 },
+    );
+  if (!audit) {
+    const queue = await adminSupabase()
+      .from("review_ingestion_jobs")
+      .select("video_id")
+      .limit(1);
+    if (queue.error)
+      return NextResponse.json(
+        {
+          success: false,
+          error:
+            "Private ingestion queue unavailable. No verification started.",
+        },
+        { status: 503 },
+      );
+  }
   if (
     inspect &&
     !allowLocalInspection(audit, id, req.nextUrl.hostname, process.env.NODE_ENV)
@@ -61,14 +98,15 @@ export async function GET(req: NextRequest) {
     15,
     Math.max(1, Number(params.get("limit") ?? 10) || 10),
   );
-  let query = adminSupabase().from("reviews")
+  let query = adminSupabase()
+    .from("reviews")
     .select(
       "id,youtube_video_id,title,posted_at,score,recommend,snippet,quality_status,movie_id,show_id,game_id,season_number,creator_id,creators(youtube_channel_id)",
     )
     .not("youtube_video_id", "is", null)
     .eq("is_manual_override", false)
-      .is("episode_number", null)
-      .eq("is_neutral", false)
+    .is("episode_number", null)
+    .eq("is_neutral", false)
     .order("id", { ascending: true })
     .limit(limit);
   if (!audit)
@@ -94,6 +132,8 @@ export async function GET(req: NextRequest) {
     held = 0,
     noContent = 0,
     failed = 0,
+    deferred = 0,
+    stoppedReason: string | null = null,
     last: string | null = null;
   const reports: Record<string, unknown>[] = [];
   for (const row of reviews ?? []) {
@@ -103,6 +143,7 @@ export async function GET(req: NextRequest) {
     let target: CatalogMatch | null = null;
     let inspection: InspectionAttempt[] | undefined;
     let captionCache: CaptionCacheInfo | undefined;
+    let claim: JobClaim | null = null;
     const existingTarget = [
       ["movie", row.movie_id],
       ["tv", row.show_id],
@@ -127,6 +168,7 @@ export async function GET(req: NextRequest) {
           ? { engine: INSPECT_ENGINE, inspection: inspection ?? [] }
           : {}),
         ...(captionCache ? { captionCache } : {}),
+        ...(!audit ? { engine: INCOMING_ENGINE } : {}),
         ...extra,
       });
     async function hold(reason: string, transcript?: string) {
@@ -145,21 +187,29 @@ export async function GET(req: NextRequest) {
           : {},
       );
       if (!audit) {
-        let update = adminSupabase().from("reviews")
+        let update = adminSupabase()
+          .from("reviews")
           .update(
             qualityFields(
               "needs_review",
               reason,
               target ?? undefined,
               transcript,
+              undefined,
+              INCOMING_ENGINE,
             ),
           )
           .eq("id", row.id)
+          .eq("youtube_video_id", row.youtube_video_id)
+          .eq("quality_status", row.quality_status)
           .eq("is_manual_override", false)
-      .is("episode_number", null)
-      .eq("is_neutral", false)
+          .is("episode_number", null)
+          .eq("is_neutral", false)
           .is("recommend", null)
           .in("quality_status", ["legacy", "pending"]);
+        update = row.creator_id
+          ? update.eq("creator_id", row.creator_id)
+          : update.is("creator_id", null);
         if (oldType === "movie") update = update.eq("movie_id", oldId);
         if (oldType === "game") update = update.eq("game_id", oldId);
         if (oldType === "tv") {
@@ -169,18 +219,105 @@ export async function GET(req: NextRequest) {
               ? update.is("season_number", null)
               : update.eq("season_number", row.season_number);
         }
-        const { error } = await update;
-        if (error) failed++;
+        const { data, error } = await update.select("id");
+        if (error || !data?.length) {
+          failed++;
+          held--;
+          if (claim)
+            await finishJob(
+              claim,
+              retryOutcome(
+                "record_changed_during_verification",
+                claim.attempts,
+              ),
+              row.title,
+              target,
+            );
+        } else if (claim)
+          await finishJob(
+            claim,
+            terminalOutcome("held", reason),
+            row.title,
+            target,
+          );
       }
     }
     if (existingTarget.length !== 1 || !creator?.youtube_channel_id) {
+      // Invalid historical rows still stay withheld even if no queue job can be created.
       await hold("stored_target_or_creator_invalid");
       continue;
+    }
+    if (!audit) {
+      try {
+        claim = (
+          await claimJob({
+            videoId: row.youtube_video_id,
+            stage: "verify",
+            creatorId: row.creator_id,
+            reviewId: row.id,
+            title: row.title,
+            manual,
+          })
+        ).claim;
+      } catch {
+        stoppedReason = "ingestion_queue_unavailable";
+        break;
+      }
+      if (!claim) {
+        deferred++;
+        continue;
+      }
+    }
+    const retry = async (reason: string) => {
+      if (claim)
+        await finishJob(
+          claim,
+          retryOutcome(reason, claim.attempts),
+          row.title,
+          target,
+        );
+    };
+    if (!audit) {
+      // Historical duplicates must not create another vote for the same critic/target.
+      let duplicate = adminSupabase()
+        .from("reviews")
+        .select("id")
+        .eq("creator_id", row.creator_id)
+        .neq("id", row.id)
+        .in(
+          "quality_status",
+          oldType === "tv" ? ["verified"] : ["legacy", "verified"],
+        )
+        .not("recommend", "is", null)
+        .eq("is_neutral", false)
+        .is("episode_number", null)
+        .limit(1);
+      duplicate =
+        oldType === "movie"
+          ? duplicate.eq("movie_id", oldId)
+          : oldType === "game"
+            ? duplicate.eq("game_id", oldId)
+            : duplicate.eq("show_id", oldId);
+      duplicate =
+        row.season_number == null
+          ? duplicate.is("season_number", null)
+          : duplicate.eq("season_number", row.season_number);
+      const prior = await duplicate;
+      if (prior.error) {
+        await retry("duplicate_check_unavailable");
+        stoppedReason = "duplicate_check_unavailable";
+        break;
+      }
+      if (prior.data?.length) {
+        await hold("duplicate_creator_target");
+        continue;
+      }
     }
     const source = await fetchVideoSource(row.youtube_video_id, yt);
     if (!source) {
       failed++;
       report("video_metadata_unavailable");
+      await retry("video_metadata_unavailable");
       continue;
     }
     if (source.channelId !== creator.youtube_channel_id) {
@@ -191,6 +328,7 @@ export async function GET(req: NextRequest) {
     if (!source.thumbnailUrl) {
       noContent++;
       report("thumbnail_unavailable");
+      await retry("thumbnail_unavailable");
       continue;
     }
     // Only the existing local, audit-only inspection may reuse private captions.
@@ -202,14 +340,30 @@ export async function GET(req: NextRequest) {
           process.env.SUPADATA_API_KEY,
         )
       : null;
-    const caption = cachedCaption ?? await fetchTranscriptDetailed(row.youtube_video_id, rapid);
+    const caption =
+      cachedCaption ??
+      (audit
+        ? await fetchTranscriptDetailed(row.youtube_video_id, rapid)
+        : await fetchRecoveryTranscript(
+            row.youtube_video_id,
+            rapid,
+            process.env.SUPADATA_API_KEY,
+          ));
     captionCache = cachedCaption?.captionCache;
     if (!caption.ok) {
       noContent++;
       report(caption.reason, {
         captionAttempts: caption.attempts,
         captionHttpStatus: caption.httpStatus ?? null,
+        ...("captionChecks" in caption
+          ? { captionChecks: caption.captionChecks }
+          : {}),
       });
+      await retry(caption.reason);
+      if (!audit && providerBlocked(caption.reason)) {
+        stoppedReason = caption.reason;
+        break;
+      }
       continue;
     }
     const transcript = caption.transcript;
@@ -221,7 +375,12 @@ export async function GET(req: NextRequest) {
     };
     const evaluation = inspect
       ? await inspectCandidate(source, transcript, stored, { ai, tmdb })
-      : await evaluateReview(source, transcript, stored, { ai, tmdb });
+      : audit
+        ? await evaluateReview(source, transcript, stored, { ai, tmdb })
+        : await evaluateIncomingReview(source, transcript, stored, {
+            ai,
+            tmdb,
+          });
     if ("inspection" in evaluation)
       inspection = evaluation.inspection as InspectionAttempt[];
     target = evaluation.target;
@@ -231,6 +390,11 @@ export async function GET(req: NextRequest) {
         if (evaluation.kind === "missing") noContent++;
         else failed++;
         report(evaluation.reason);
+        await retry(evaluation.reason);
+        if (!audit && providerBlocked(evaluation.reason)) {
+          stoppedReason = evaluation.reason;
+          break;
+        }
       }
       continue;
     }
@@ -256,7 +420,8 @@ export async function GET(req: NextRequest) {
     }
     // Compare the stored identity AND original pending state again on write.
     // A concurrent human override or reclassification must win.
-    let write = adminSupabase().from("reviews")
+    let write = adminSupabase()
+      .from("reviews")
       .update({
         score: result.score,
         recommend: result.recommend,
@@ -267,37 +432,55 @@ export async function GET(req: NextRequest) {
           target,
           transcript,
           result.verdictEvidence,
+          INCOMING_ENGINE,
         ),
       })
       .eq("id", row.id)
+      .eq("youtube_video_id", row.youtube_video_id)
+      .eq("creator_id", row.creator_id)
+      .eq("quality_status", row.quality_status)
       .eq("is_manual_override", false)
       .is("episode_number", null)
       .eq("is_neutral", false)
       .is("recommend", null)
       .in("quality_status", ["legacy", "pending"]);
-    write =
-      oldType === "movie"
-        ? write.eq("movie_id", oldId)
-        : oldType === "game"
-          ? write.eq("game_id", oldId)
-          : write.eq("show_id", oldId);
-    if (oldType === "tv")
-      write =
-        row.season_number == null
-          ? write.is("season_number", null)
-          : write.eq("season_number", row.season_number);
+    for (const [column, value] of [
+      ["movie_id", row.movie_id],
+      ["show_id", row.show_id],
+      ["game_id", row.game_id],
+      ["season_number", row.season_number],
+    ] as const) {
+      write = value == null ? write.is(column, null) : write.eq(column, value);
+    }
     const { data, error } = await write.select("id");
     if (error) {
       failed++;
+      await retry("database_verification_write_failed");
       continue;
     }
-    if (data?.length) enriched++;
-    else report("record_changed_during_verification");
+    if (data?.length) {
+      enriched++;
+      if (claim)
+        await finishJob(
+          claim,
+          terminalOutcome("verified", "verified"),
+          source.title,
+          target,
+        );
+    } else {
+      report("record_changed_during_verification");
+      await retry("record_changed_during_verification");
+    }
   }
   const more =
     !!last &&
     !id &&
     ((reviews?.length ?? 0) >= limit || processed < (reviews?.length ?? 0));
+  if (enriched && !audit) {
+    try {
+      revalidateTag("review-scores");
+    } catch {}
+  }
   return NextResponse.json({
     success: true,
     audit,
@@ -306,6 +489,8 @@ export async function GET(req: NextRequest) {
     held,
     noContent,
     failed,
+    deferred,
+    stoppedReason,
     removed: 0,
     reports,
     nextCursor: more ? last : null,

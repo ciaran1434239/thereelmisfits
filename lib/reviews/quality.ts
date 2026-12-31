@@ -8,11 +8,12 @@ export function qualityFields(
   target?: Target,
   source?: string,
   verdictEvidence?: string | null,
+  engine = ENGINE_VERSION,
 ) {
   return {
     quality_status: status,
     quality_audit: {
-      engine: ENGINE_VERSION,
+      engine,
       model: DEFAULT_MODEL,
       checkedAt: new Date().toISOString(),
       reason,

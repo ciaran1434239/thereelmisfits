@@ -9,6 +9,7 @@ import {
   type Source,
   type Medium,
 } from "./policy.ts";
+import { incomingGuard } from "./incoming-guard.ts";
 import { resolveTarget, type CatalogMatch } from "./resolve.ts";
 
 export type StoredReview = {
@@ -39,6 +40,7 @@ export async function evaluateReview(
   ops = { extractReview, resolveTarget, verifyReview },
   candidate = false,
   advanced = false,
+  incomingSafety = false,
 ): Promise<Evaluation> {
   const stop = (
     kind: "held" | "error" | "missing",
@@ -56,6 +58,10 @@ export async function evaluateReview(
   if (!proposal) return stop("error", "extraction_unavailable");
   const issue = identityIssue(proposal.identity, source, transcript, candidate);
   if (issue) return stop("held", issue);
+  if (incomingSafety) {
+    const guard = incomingGuard(proposal, source, transcript);
+    if (guard) return stop("held", guard);
+  }
   if (advanced && explicitFirstSeasonScope(proposal.identity, transcript))
     return stop("held", "explicit_season_not_series");
   const target = await ops.resolveTarget(
@@ -100,3 +106,22 @@ export async function evaluateReview(
   if (result.status !== "verified") return stop("held", result.reason, target);
   return { kind: "verified", target, result };
 }
+
+// New unscored records only. Benchmark and audit baseline stay unchanged.
+export const evaluateIncomingReview = (
+  source: Source,
+  transcript: string,
+  stored: StoredReview,
+  keys: { ai: string; tmdb: string },
+) =>
+  evaluateReview(
+    source,
+    transcript,
+    stored,
+    keys,
+    undefined,
+    undefined,
+    false,
+    false,
+    true,
+  );

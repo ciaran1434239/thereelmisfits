@@ -1,6 +1,8 @@
 'use client';
 
 import { ScopePreviewButton } from './scope-preview';
+import { IngestionInbox } from './ingestion-inbox';
+import { IngestionPreview } from './ingestion-preview';
 import { ReviewRecovery } from './review-recovery';
 import type { InspectionAttempt } from '@/lib/reviews/candidate-inspect';
 import { useState } from 'react';
@@ -88,7 +90,7 @@ type Report = {
 };
 export type EngineResult = {
   success?: boolean; audit?: boolean; processed?: number; enriched?: number; held?: number; noContent?: number; failed?: number;
-  added?: number; existing?: number; skipped?: number; needsReview?: number; timedOut?: boolean;
+  added?: number; existing?: number; skipped?: number; needsReview?: number; timedOut?: boolean; deferred?: number; budgetReached?: boolean; stoppedReason?: string|null; channelFailures?: number;
   reports?: Report[]; nextCursor?: string | null; issues?: { videoId: string; reason: string }[];
 };
 type Task = 'import' | 'verify' | 'audit';
@@ -109,7 +111,7 @@ export function AuditReport({ report: r, onOpen, showOpen = true }: { report: Re
     </div>}
     {!passed && r.oldSnippet && <p className="rd-muted">Stored quote: “{r.oldSnippet}”</p>}
     {r.verdictEvidence && <p className="rd-evidence">Transcript evidence: “{r.verdictEvidence}”</p>}
-    {r.engine&&<p className="rd-muted">Experimental Luna inspection · no changes saved</p>}
+    {r.engine&&<p className="rd-muted">Engine: {r.engine}</p>}
     {!!r.inspection?.length&&<details><summary>Evidence checks ({r.inspection.length} attempt{r.inspection.length===1?'':'s'})</summary>
       {r.inspection.map((a,i)=><div key={i} className="rd-report">
         <p><strong>Attempt {i+1}</strong> · {a.title??'No title established'} · {a.medium??'unknown medium'} · {a.scope??'unknown scope'}{a.season!=null?' '+a.season:''}{a.year!=null?' · '+a.year:''}</p>
@@ -134,6 +136,7 @@ export function ReviewDesk({ creators, summary, summaryError, onRefresh, openLib
   const [errors,setErrors] = useState<Partial<Record<Task,string>>>({});
   const [cursors,setCursors] = useState<Record<'verify'|'audit',string|null>>({verify:null,audit:null});
   const [auditOpen,setAuditOpen] = useState(false);
+  const [inboxRefresh,setInboxRefresh] = useState(0);
 
   async function run(task: Task) {
     if (busy) return;
@@ -156,7 +159,7 @@ export function ReviewDesk({ creators, summary, summaryError, onRefresh, openLib
       const result = await api<EngineResult>(url);
       setResults(r=>({...r,[task]:result}));
       if (task !== 'import') setCursors(c=>({...c,[task]:result.nextCursor??null}));
-      onRefresh();
+      onRefresh();setInboxRefresh(n=>n+1);
     } catch (e) {setErrors(r=>({...r,[task]:e instanceof Error ? e.message : 'Request failed'}));}
     finally {setBusy(null);}
   }
@@ -174,12 +177,18 @@ export function ReviewDesk({ creators, summary, summaryError, onRefresh, openLib
       {r && <div className="rd-outcome" aria-live="polite">
         {task==='import' ? <>
           <strong>{r.added??0} new reviews queued</strong>
-          <p>{r.existing??0} already imported · {r.skipped??0} skipped · {r.needsReview??0} uncertain candidates not imported.</p>
+          <p>{r.existing??0} already imported · {r.skipped??0} skipped · {r.needsReview??0} uncertain sources saved in the inbox.</p>
+          {!!r.deferred && <p>{r.deferred} previously checked, cooling down or held sources not reprocessed.</p>}
+          {r.budgetReached && <p className="rd-warning">Reached the bounded import budget. Run again for more new uploads.</p>}
+          {!!r.channelFailures && <p className="rd-warning">{r.channelFailures} channel playlists could not be read.</p>}
+          {r.stoppedReason && <p className="rd-warning">Stopped: {humanReason(r.stoppedReason)}. Check the inbox before retrying.</p>}
           {r.timedOut && <p className="rd-warning">Reached the time limit. Run again to continue; duplicate videos are skipped.</p>}
           {!!r.issues?.length && <details><summary>Uncertain candidates ({r.issues.length})</summary><ul className="rd-issues">{r.issues.map((i,n)=><li key={n}><a target="_blank" rel="noreferrer" href={'https://www.youtube.com/watch?v='+encodeURIComponent(i.videoId)}>{i.videoId}</a> — {humanReason(i.reason)}</li>)}</ul></details>}
         </> : <>
           <strong>{r.processed??0} reviews checked</strong>
           <p>{r.enriched??0} {task==='audit'?'passed evidence checks':'verified and published'} · {r.held??0} {task==='audit'?'questionable':'withheld'} · {r.noContent??0} missing evidence · {r.failed??0} failed.</p>
+          {!!r.deferred && <p>{r.deferred} sources deferred by the private queue.</p>}
+          {r.stoppedReason && <p className="rd-warning">Stopped: {humanReason(r.stoppedReason)}.</p>}
           {task==='audit' && <p>No existing data was changed. Compare each proposal with the original video before making corrections.</p>}
           {r.nextCursor ? <p>More reviews remain in this pass. Click the button again to continue.</p> : <p>End of this pass. A new pass starts from the beginning.</p>}
           {!!r.reports?.length && <details open={task==='audit'}><summary>Review-by-review results ({r.reports.length})</summary><div className="rd-reports">{r.reports.map((report,i)=><AuditReport key={report.id+'-'+i} report={report} onOpen={openLibrary}/>)}</div></details>}
@@ -214,7 +223,7 @@ export function ReviewDesk({ creators, summary, summaryError, onRefresh, openLib
     </section>
     <section className="rd-task">
       <span className="rd-step"><ShieldCheck size={23}/></span>
-      <div className="rd-task-content"><h3>2. Verify new reviews</h3><p>Read full transcripts and check the verdict twice. Publish only supported recommendations and quotations. Existing scored reviews are never overwritten here.</p>
+      <div className="rd-task-content"><h3>2. Verify new reviews</h3><p>Read full transcripts and check the verdict twice. Publish only supported recommendations; a quote is optional. Failed sources return to the inbox with a bounded retry delay. Existing scored reviews are never overwritten.</p>
         <div className="rd-actions"><button className="rd-button primary" disabled={!!busy} onClick={()=>run('verify')}>{busy==='verify'?'Verifying…':cursors.verify?'Verify next batch':'Verify 10 reviews'}</button>
           {cursors.verify && <button className="rd-button quiet" disabled={!!busy} onClick={()=>setCursors(c=>({...c,verify:null}))}>Restart pass</button>}
           <button className="rd-link" onClick={()=>openLibrary('pending')}>View pending queue <ArrowUpRight size={14}/></button></div>
@@ -226,6 +235,8 @@ export function ReviewDesk({ creators, summary, summaryError, onRefresh, openLib
       <div className="rd-task-content"><h3>3. Resolve withheld reviews</h3><p>Watch the original video when identity or verdict is uncertain. Correct the match, confirm a verdict or leave it hidden. No need to delete its history.</p>
         <button className="rd-button" onClick={()=>openLibrary('needs_review')}>Open withheld queue{summary?.withheld!=null?' ('+summary.withheld+')':''}</button></div>
     </section>
+    {process.env.NODE_ENV==='development'&&<IngestionPreview channel={channel}/>}
+    <IngestionInbox channel={channel} onOpen={id=>openLibrary('all',id)} onRefresh={onRefresh} refreshToken={inboxRefresh}/>
     {process.env.NODE_ENV==='development'&&<ReviewRecovery onOpen={id=>openLibrary('needs_review',id)}/>}
     {process.env.NODE_ENV==='development'&&<section className="rd-audit">
       <div className="rd-section-head"><div><h3>TV recovery preview</h3><p>Find genuine mixed reviews and exact series, season or episode verdicts in the old TV catalogue. Checks up to three sources per click. Nothing is published or changed.</p></div></div>
