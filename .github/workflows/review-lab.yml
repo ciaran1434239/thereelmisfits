@@ -21,14 +21,14 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24'
-      - name: Run read-only comparison
+      - name: Capture blind source evidence
         env:
-          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
-          TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
           RAPIDAPI_KEY: ${{ secrets.RAPIDAPI_KEY }}
           SUPADATA_API_KEY: ${{ secrets.SUPADATA_API_KEY }}
-        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/remote-lab/compare.mjs
+        run: |
+          node --test scripts/remote-lab/capture.test.mjs
+          node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/remote-lab/capture.mjs
       - name: Upload encrypted report
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
