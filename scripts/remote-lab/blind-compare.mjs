@@ -2,7 +2,7 @@
 // changed captions from entering a previously source-judged comparison.
 import {readFile,writeFile} from "node:fs/promises";
 import {capture,sealCapture} from "./capture.mjs";
-const PIN="7d9a1b12edda27b21b07751670fecd666f08841f";
+const PIN="eb6264547c164f716d1fc8b377e368f3c81359df";
 function reduced(r) {
   const t=r.target,v=r.result,i=r.inspection;
   return {kind:r.kind,reason:r.reason??null,
@@ -11,8 +11,8 @@ function reduced(r) {
     inspection:i?{identity:i.identity,scopeChanged:i.scopeChanged,targetChanged:i.targetChanged,verdict:i.verdict,ratingProfile:i.ratingProfile,verdictEvidence:i.verdictEvidence,ratingEvidence:i.ratingEvidence}:null};
 }
 export async function compare(cases,env,ops) {
-  const report={readOnly:true,cohort:"blind-source-02",productionCommit:PIN,independentlyHumanJudged:false,models:ops.models,reports:[]};
-  if(!Array.isArray(cases)||cases.length!==4||new Set(cases.map(r=>r.videoId)).size!==4||!cases.every(r=>/^[a-f0-9]{64}$/.test(r.sourceSha256))){report.error="invalid_locked_manifest";return report;}
+  const report={readOnly:true,cohort:"blind-source-03",productionCommit:PIN,independentlyHumanJudged:false,models:ops.models,reports:[]};
+  if(!Array.isArray(cases)||cases.length<1||cases.length>4||new Set(cases.map(r=>r.videoId)).size!==cases.length||!cases.every(r=>/^[a-f0-9]{64}$/.test(r.sourceSha256))){report.error="invalid_locked_manifest";return report;}
   if(!env.OPENAI_API_KEY||!env.TMDB_API_KEY){report.error="missing_model_configuration";return report;}
   for(const row of cases) {
     const item={videoId:row.videoId,reason:"not_checked"};report.reports.push(item);
@@ -40,7 +40,7 @@ if(import.meta.main) {
   const {evaluateIncomingReview}=await import("../../engine/lib/reviews/evaluate.ts");
   const {inspectScopedCandidate,SCOPED_MODEL}=await import("../../engine/lib/reviews/scoped-candidate.ts");
   const {DEFAULT_MODEL}=await import("../../engine/lib/reviews/policy.ts");
-  const cases=JSON.parse(await readFile(new URL("./locked-cases-02.json",import.meta.url),"utf8"));
+  const cases=JSON.parse(await readFile(new URL("./locked-cases-03.json",import.meta.url),"utf8"));
   const recipient=await readFile(new URL("./report-public.pem",import.meta.url));
   const report=await compare(cases,process.env,{video:fetchVideoSource,caption:fetchRecoveryTranscript,current:evaluateIncomingReview,candidate:inspectScopedCandidate,models:{current:DEFAULT_MODEL,candidate:SCOPED_MODEL}});
   const sealed=sealCapture(report,recipient);

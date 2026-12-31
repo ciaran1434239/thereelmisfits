@@ -18,18 +18,25 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
+      - name: Check out pinned production engine
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: eb6264547c164f716d1fc8b377e368f3c81359df
+          path: engine
+          persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24'
-      - name: Capture blind source evidence 03
+      - name: Compare locked source evidence 03
         env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
           YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
           RAPIDAPI_KEY: ${{ secrets.RAPIDAPI_KEY }}
           SUPADATA_API_KEY: ${{ secrets.SUPADATA_API_KEY }}
         run: |
-          node --test scripts/remote-lab/capture.test.mjs
-          cp scripts/remote-lab/cases-03.json scripts/remote-lab/cases.json
-          node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/remote-lab/capture.mjs
+          node --test scripts/remote-lab/capture.test.mjs scripts/remote-lab/blind-compare.test.mjs
+          node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/remote-lab/blind-compare.mjs
       - name: Upload encrypted report
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

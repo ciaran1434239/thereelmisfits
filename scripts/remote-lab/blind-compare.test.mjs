@@ -20,3 +20,11 @@ test("current provider failure stops candidate and further runs",async()=>{
  const r=await compare(cases,env,ops);
  assert.equal(r.reports.length,1);assert.equal(r.reports[0].reason,"current_engine_error");
 });
+test("missing caption reduces cohort without admitting duplicates or over-budget sources",async()=>{
+ const ops={video:async()=>source,caption:async()=>({ok:true,transcript}),current:async()=>({kind:"held"}),candidate:async()=>({kind:"held"}),models:{}};
+ const r=await compare(cases.slice(0,3),env,ops);
+ assert.equal(r.reports.length,3);
+ for(const invalid of [[],[cases[0],cases[0]],[...cases,{...cases[0],videoId:"abcdefghij9"}]]) {
+  assert.equal((await compare(invalid,env,ops)).error,"invalid_locked_manifest");
+ }
+});

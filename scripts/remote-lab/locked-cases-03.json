@@ -1,0 +1,26 @@
+[
+  {
+    "videoId": "7SXeLTkkOBA",
+    "channelId": "UC2iUwfYi_1FCGGqhOUNx-iA",
+    "medium": "movie",
+    "targetId": 1003596,
+    "season": null,
+    "sourceSha256": "a1b20b96ec56e321912782300acb46c28226d6bdc4b84cbe5cfe1d4e1ecc0cec"
+  },
+  {
+    "videoId": "VBDATfvf7ZU",
+    "channelId": "UCmEbe0XH51CI09gm_9Fcn8Q",
+    "medium": "tv",
+    "targetId": 97860,
+    "season": null,
+    "sourceSha256": "369cd84fc75e969458e9e7d0c4949f4cf31399837338601d67bc34ef98e688c6"
+  },
+  {
+    "videoId": "D7-Dz3slkR0",
+    "channelId": "UCQhHCq1Xyj3pVEx1ebf49HQ",
+    "medium": "tv",
+    "targetId": 119051,
+    "season": 2,
+    "sourceSha256": "06a4b52c500dd6c5792019bbe295b87e3a618b83886a3effd52bdffe371b1b0b"
+  }
+]
