@@ -1060,3 +1060,20 @@ test("verified verdict reports why an optional public quote was withheld", async
     assert.equal("quote" in r.inspection, false);
   }
 });
+
+test("explicit overall meh can be neutral; incidental criticism or directional advice cannot", () => {
+  const movie = {...identity, medium:"movie", scope:"whole", season:null, episode:null, scopeEvidence:null, title:"Example Film"};
+  const v={...verifier,medium:"movie",scope:"whole",season:null,episode:null};
+  for(const [evidence,expected] of [
+    ["My conclusion is meh.", "verified"],
+    ["Overall, it's just meh.", "verified"],
+    ["The soundtrack is meh.", "held"],
+    ["My conclusion is meh, but I recommend it.", "held"],
+    ["My conclusion is meh, skip it.", "held"],
+  ]) {
+    const p={...proposal,identity:movie,verdictEvidence:evidence};
+    const r=adjudicateScoped(p,v,evidence,source.channelId);
+    assert.equal(r.status,expected);
+    if(expected==="verified"){assert.equal(r.isNeutral,true);assert.equal(r.recommend,null);}
+  }
+});

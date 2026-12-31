@@ -4,6 +4,7 @@ import { ScopePreviewButton } from './scope-preview';
 import { IngestionInbox } from './ingestion-inbox';
 import { IngestionPreview } from './ingestion-preview';
 import { ReviewRecovery } from './review-recovery';
+import { BetaAuditPlan } from './beta-audit-plan';
 import type { InspectionAttempt } from '@/lib/reviews/candidate-inspect';
 import { useState } from 'react';
 import { ArrowUpRight, CheckCircle2, CircleAlert, ClipboardCheck, Download, RefreshCw, ShieldCheck } from 'lucide-react';
@@ -254,7 +255,7 @@ export function ReviewDesk({ creators, summary, summaryError, onRefresh, openLib
       <div className="rd-section-head"><div><div className="rd-inline"><ClipboardCheck size={21}/><h3>Audit older reviews</h3></div><p>Check existing automatic verdicts and quotes without modifying them. Useful for testing the AI and spotting errors like the Harry Potter mismatch.</p></div>
         <button className="rd-button quiet" aria-expanded={auditOpen} onClick={()=>setAuditOpen(!auditOpen)}>{auditOpen?'Close audit':'Open audit'}</button>
       </div>
-      {auditOpen && <div><p className="rd-callout"><CheckCircle2 size={17}/> Read-only · up to 10 existing reviews per batch · uses OpenAI credits. The current model is GPT-4o mini.</p><div className="rd-actions">
+      {auditOpen && <div><BetaAuditPlan onOpen={id=>openLibrary('legacy',id)}/><p className="rd-callout"><CheckCircle2 size={17}/> Read-only · up to 10 existing reviews per batch · uses OpenAI credits. The current model is GPT-4o mini.</p><div className="rd-actions">
         <button className="rd-button" disabled={!!busy} onClick={()=>run('audit')}>{busy==='audit'?'Auditing…':cursors.audit?'Audit next batch':'Audit 10 older reviews'}</button>
         {cursors.audit && <button className="rd-button quiet" disabled={!!busy} onClick={()=>setCursors(c=>({...c,audit:null}))}>Restart pass</button>}
       </div>{outcome('audit')}</div>}

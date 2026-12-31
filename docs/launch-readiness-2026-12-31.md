@@ -37,3 +37,20 @@ The source-only capture selected critical-sounding titles before reading any sto
 Runs: [capture](https://github.com/ciaran1434239/thereelmisfits/actions/runs/52996728590), [comparison](https://github.com/ciaran1434239/thereelmisfits/actions/runs/52997122774). This is an enriched diagnostic sample, not the 50-case human benchmark. Neither positive nor negative examples are sufficient to establish absence of bias. No production model switch, API key disclosure, or database write.
 
 The candidate preview now distinguishes no proposed quote, nonliteral quote, independent verifier rejection, and publication-quality guard rejection, without showing rejected raw text. This adds observability, not relaxed publication rules or new API calls. The reason why prior model evaluations yielded no quote cannot be reconstructed from their reduced reports; record the reason in the next lab output.
+
+## Private beta audit — priority batch 01
+
+Live read-only aggregation found the lead Dune: Part Three (12/20 recommend, 60%) and next most reviewed Avengers: Doomsday (7/20, 35%, 19 recent). No active editorial pin. Selected the strongest opposing public takes using the existing excerpt scoring on both films. This is a risk-directed operational audit, not an unbiased benchmark.
+
+| Film / critic | Prior vote | Candidate result | Stored quote |
+| --- | --- | --- | --- |
+| Dune / Luke Hearfield | Recommend | Verified recommend | Literal word match |
+| Dune / The Critical Drinker | Skip | Held: neutral evidence not explicit | Literal word match, but overall verdict is conditional/mixed |
+| Avengers / Sean Chandler | Recommend | Verified recommend | Literal word match |
+| Avengers / Nerdrotic | Skip | Verified skip | Literal word match |
+
+All four source captions were retrieved and evaluated; the three candidate verified verdicts included verified snippets. The fourth explicitly stated an overall indifferent conclusion and qualified advice for different audiences. Both extraction and verification said neutral, but the deterministic neutral rule did not recognise explicit overall “meh.” Added narrow recognition of overall conclusion/verdict/rating phrasing, with tests rejecting incidental comments and directional advice. Rechecked the actual captured evidence against the new guard (literal match and explicit neutral). This is a targeted fix, not a second live model run; do not silently change the historical vote or Dune score.
+
+[Read-only workflow run](https://github.com/ciaran1434239/thereelmisfits/actions/runs/53001758122). Private captions and raw results remain encrypted/outside the repository. No database rows were changed.
+
+The admin Review desk → Audit older reviews now includes a read-only priority list. It uses the actual homepage hero and chart selection, selects latest eligible votes per critic/movie, skips verified/manual/withheld/invalid video sources, prioritises both directions, and caps the plan at 24 sources. Opening a review does not run the AI. This is a planning view, not a durable audit completion ledger. Candidate results remain in the private lab report until an explicit reviewed publication path is used.

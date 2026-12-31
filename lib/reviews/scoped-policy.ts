@@ -224,6 +224,8 @@ export function explicitlyMixed(evidence: string) {
   if (directionalEvidence(evidence)) return false;
   return (
     explicitlyLukewarm(evidence) ||
+    // Explicit overall indifference, not an isolated "meh" about one element.
+    /\b(?:(?:my|our) (?:overall |final )?(?:conclusion|verdict|rating) (?:is|was)|(?:overall|ultimately),? (?:it(?:'s| is| was)|i(?:'m| am) feeling))\s+(?:just )?meh\b/i.test(evidence) ||
     /\b(?:i (?:have|had|was left with) mixed feelings|i(?:'m| am) (?:really )?(?:torn|on the fence)|i (?:feel|felt) (?:very |really )?mixed|neither (?:very )?good nor (?:very )?bad|(?:overall|ultimately),? (?:it(?:'s| is| was) )?(?:just )?(?:fine|average|middling|mixed))\b/i.test(
       evidence,
     )
