@@ -1,7 +1,7 @@
 // No database credential, database client or write path. Public repository:
 // publish only encrypted, reduced diagnostic output, not raw source captions.
 import { readFile, writeFile } from "node:fs/promises";
-import { randomBytes, publicEncrypt, constants, createCipheriv } from "node:crypto";
+import { randomBytes, publicEncrypt, constants, createCipheriv, createHash } from "node:crypto";
 import { fetchVideoSource, fetchRecoveryTranscript } from "../../lib/reviews/source.ts";
 import { evaluateIncomingReview } from "../../lib/reviews/evaluate.ts";
 import { inspectScopedCandidate, SCOPED_MODEL } from "../../lib/reviews/scoped-candidate.ts";
@@ -51,6 +51,7 @@ if (!Array.isArray(cases)||cases.length<1||cases.length>4||!cases.every(valid)||
         if(["caption_access_denied","caption_rate_limited"].includes(caption.reason))break;
         continue;
       }
+      item.sourceSha256=createHash("sha256").update(caption.transcript,"utf8").digest("hex");
       const stored={id:row.targetId,medium:row.medium,season:row.season,episode:null,channelId:row.channelId};
       const keys={ai:process.env.OPENAI_API_KEY,tmdb:process.env.TMDB_API_KEY};
       const current=await evaluateIncomingReview(source,caption.transcript,stored,keys);
