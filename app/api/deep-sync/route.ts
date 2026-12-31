@@ -4,7 +4,11 @@ import { classifyMetadata } from "@/lib/reviews/model";
 import { fetchVideoSource } from "@/lib/reviews/source";
 import { resolveTarget } from "@/lib/reviews/resolve";
 import { storePending } from "@/lib/reviews/persist";
-import { isBlocklisted } from "@/lib/sync-helpers";
+import {
+  fetchPlaylistVideos,
+  summarizeDiscovery,
+  type Upload,
+} from "@/lib/reviews/discovery";
 import { identityIssue, candidateMultiReview } from "@/lib/reviews/policy";
 import { claimJob, finishJob } from "@/lib/reviews/ingestion-jobs";
 import {
@@ -18,60 +22,6 @@ import {
 } from "@/lib/reviews/ingestion-policy";
 export const maxDuration = 300;
 export const dynamic = "force-dynamic";
-type Upload = { id: string; title: string };
-async function fetchVideos(
-  playlistId: string,
-  key: string,
-  pages: number,
-  cutoff: number,
-): Promise<Upload[]> {
-  const ids = new Map<string, Upload>();
-  let token: string | undefined;
-  for (let page = 0; page < pages; page++) {
-    const query = new URLSearchParams({
-      key,
-      playlistId,
-      part: "snippet,contentDetails",
-      maxResults: "50",
-    });
-    if (token) query.set("pageToken", token);
-    const res = await fetch(
-      "https://www.googleapis.com/youtube/v3/playlistItems?" + query,
-      { cache: "no-store", signal: AbortSignal.timeout(12000) },
-    );
-    if (!res.ok) throw Error("playlist_unavailable");
-    const data = await res.json();
-    if (!Array.isArray(data.items)) throw Error("playlist_unavailable");
-    for (const video of data.items) {
-      const date = Date.parse(
-        video.contentDetails?.videoPublishedAt ?? video.snippet?.publishedAt,
-      );
-      const id =
-        video.contentDetails?.videoId ?? video.snippet?.resourceId?.videoId;
-      const title =
-        typeof video.snippet?.title === "string" ? video.snippet.title : "";
-      if (
-        validVideoId(id) &&
-        (!cutoff || date >= cutoff) &&
-        !isBlocklisted(title)
-      )
-        ids.set(id, { id, title });
-    }
-    token = data.nextPageToken;
-    if (
-      !token ||
-      (cutoff &&
-        data.items.some(
-          (v: any) =>
-            Date.parse(
-              v.contentDetails?.videoPublishedAt ?? v.snippet?.publishedAt,
-            ) < cutoff,
-        ))
-    )
-      break;
-  }
-  return [...ids.values()];
-}
 export async function GET(req: NextRequest) {
   const key = process.env.OPENAI_API_KEY,
     yt = process.env.YOUTUBE_API_KEY,
@@ -126,7 +76,7 @@ export async function GET(req: NextRequest) {
   }
   const pages = Math.max(
     1,
-    Math.min(12, Number(url.searchParams.get("pages") ?? 4) || 4),
+    Math.min(12, Math.floor(Number(url.searchParams.get("pages") ?? 4)) || 4),
   );
   const hours = Math.max(0, Number(url.searchParams.get("since") ?? 0) || 0),
     cutoff = hours ? Date.now() - hours * 3600000 : 0;
@@ -204,27 +154,37 @@ export async function GET(req: NextRequest) {
   }
   // Rotate across channels before spending the next paid-classification slot.
   const work: { creator: (typeof creators)[number]; uploads: Upload[] }[] = [];
+  const discoveredIds = new Set<string>();
+  const unknownDateIds = new Set<string>();
+  const candidateIds = new Set<string>();
+  const visitedIds = new Set<string>();
+  let channelsRead = 0;
+  let channelsIncomplete = 0;
   for (const creator of creators) {
     const uploads = new Map(
       (due.get(String(creator.id)) ?? []).map((u) => [u.id, u]),
     );
-    if (Date.now() - started > 85000) {
+    if (video) {
+      uploads.set(video, { id: video, title: "" });
+    } else if (Date.now() - started > 85000) {
       timedOut = true;
+      channelsIncomplete++;
     } else {
-      try {
-        const discovered = video
-          ? [{ id: video, title: "" }]
-          : await fetchVideos(
-              creator.youtube_channel_id.replace(/^UC/, "UU"),
-              yt,
-              pages,
-              cutoff,
-            );
-        for (const u of discovered) uploads.set(u.id, u);
-      } catch {
-        channelFailures++;
-      }
+      const result = await fetchPlaylistVideos(
+        creator.youtube_channel_id.replace(/^UC/, "UU"),
+        yt,
+        pages,
+        cutoff,
+        started + 85000,
+      );
+      if (result.pagesRead > 0) channelsRead++;
+      if (!result.complete) channelsIncomplete++;
+      if (result.failed) channelFailures++;
+      for (const upload of result.discovered) discoveredIds.add(upload.id);
+      for (const id of result.dateUnknown) unknownDateIds.add(id);
+      for (const upload of result.candidates) uploads.set(upload.id, upload);
     }
+    for (const id of uploads.keys()) candidateIds.add(id);
     if (uploads.size) work.push({ creator, uploads: [...uploads.values()] });
   }
   outer: for (
@@ -243,6 +203,7 @@ export async function GET(req: NextRequest) {
         budgetReached = true;
         break outer;
       }
+      visitedIds.add(upload.id);
       const prior = await db
         .from("reviews")
         .select("id")
@@ -360,6 +321,17 @@ export async function GET(req: NextRequest) {
     timedOut,
     budgetReached,
     stoppedReason,
+    discovery: video
+      ? undefined
+      : summarizeDiscovery({
+          discovered: discoveredIds,
+          dateUnknown: unknownDateIds,
+          candidates: candidateIds,
+          visited: visitedIds,
+          channels: creators.length,
+          channelsRead,
+          channelsIncomplete,
+        }),
     note: "New matches are unscored. Intake outcomes persist privately; held sources require deliberate retry.",
   });
 }

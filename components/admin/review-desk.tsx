@@ -38,6 +38,8 @@ export const qualityTitles: Record<Quality, string> = {
 export function humanReason(reason?: string) {
   const names: Record<string, string> = {
     verified: 'Evidence checks passed',
+    firsthand_movie_viewing_unconfirmed: 'The source may explicitly say the film was not watched',
+    partial_season_unconfirmed: 'A partial season or split release is not a complete-season verdict',
     firsthand_verdict_unconfirmed: 'The verdict may come from someone who did not review the title',
     channel_verdict_unconfirmed: 'The designated reviewer or panel verdict could not be established',
     borderline_channel_rating: 'The channel’s rating is borderline; a separate explicit recommendation is required',
@@ -91,6 +93,7 @@ type Report = {
 export type EngineResult = {
   success?: boolean; audit?: boolean; processed?: number; enriched?: number; held?: number; noContent?: number; failed?: number;
   added?: number; existing?: number; skipped?: number; needsReview?: number; timedOut?: boolean; deferred?: number; budgetReached?: boolean; stoppedReason?: string|null; channelFailures?: number;
+  discovery?: { discoveredSources:number; excludedByFormat:number; unknownDateSources:number; candidateSources:number; unvisitedSources:number; channels:number; channelsRead:number;channelsIncomplete:number };
   reports?: Report[]; nextCursor?: string | null; issues?: { videoId: string; reason: string }[];
 };
 type Task = 'import' | 'verify' | 'audit';
@@ -178,6 +181,11 @@ export function ReviewDesk({ creators, summary, summaryError, onRefresh, openLib
         {task==='import' ? <>
           <strong>{r.added??0} new reviews queued</strong>
           <p>{r.existing??0} already imported · {r.skipped??0} skipped · {r.needsReview??0} uncertain sources saved in the inbox.</p>
+          {r.discovery && <details><summary>Import coverage</summary>
+            <p>{r.discovery.channelsRead} of {r.discovery.channels} channel playlists read · {r.discovery.discoveredSources} unique uploads found in the selected window · {r.discovery.excludedByFormat} excluded by format.</p>
+            <p>{r.discovery.candidateSources} unique candidates (including due retries) · {r.discovery.unvisitedSources} not reached in this run.{r.discovery.unknownDateSources ? ` ${r.discovery.unknownDateSources} uploads had no usable publication date.` : ''}</p>
+            {!!r.discovery.channelsIncomplete && <p className="rd-warning">{r.discovery.channelsIncomplete} channel scans stopped at the page or time limit, or failed. These counts describe the pages actually read, not the entire catalogue.</p>}
+          </details>}
           {!!r.deferred && <p>{r.deferred} previously checked, cooling down or held sources not reprocessed.</p>}
           {r.budgetReached && <p className="rd-warning">Reached the bounded import budget. Run again for more new uploads.</p>}
           {!!r.channelFailures && <p className="rd-warning">{r.channelFailures} channel playlists could not be read.</p>}

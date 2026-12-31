@@ -1,11 +1,11 @@
 // ── Blocklist ────────────────────────────────────────────────────────────────
 
 export function isBlocklisted(title: string): boolean {
-  const BLOCKLIST = [
-    'LIVE', 'FNT', 'FRIDAY NIGHT TIGHTS', 'OPEN BAR',
-    'WEEKLY RECAP', 'NEWS', 'SHORTS',
-  ];
-  return BLOCKLIST.some(phrase => new RegExp('\\b'+phrase+'\\b', 'i').test(title));
+  // Generic words can be the film title (They Live, Broadcast News, Shorts).
+  // Explicit review framing goes to the normal metadata classifier, not a
+  // title-only discard. Obvious recurring formats are cheaper to skip.
+  if (/\breviews?\b/i.test(title)) return false;
+  return /^(?:\s*\[\s*(?:live|news|shorts)\s*\]|\s*\(?\s*(?:weekly recap|movie news|breaking news|live stream|livestream|shorts)\s*[:|]|\s*(?:friday night tights|fnt|open bar|weekly recap)\s*(?:#\s*\d+|[-–—:|]))/i.test(title);
 }
 
 // ── Title matching ────────────────────────────────────────────────────────────
