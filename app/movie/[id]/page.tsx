@@ -56,6 +56,7 @@ export default async function Movie({
       .eq("movie_id", Number(id))
       .order("posted_at", { ascending: false }),
   ]);
+  if (reviews.error) throw Error("Critic reviews temporarily unavailable");
   const rawRows = (reviews.data ?? []).map((r) => ({
     ...r,
     critic: Array.isArray(r.creators) ? r.creators[0] : r.creators,

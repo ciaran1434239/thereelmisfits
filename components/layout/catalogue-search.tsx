@@ -118,8 +118,9 @@ export function CatalogueSearch({
           }}
           onFocus={() => setOpen(true)}
           onKeyDown={(e) => {
-            if (e.key === "Escape") {
+            if (e.key === "Escape" && expanded) {
               e.preventDefault();
+              e.stopPropagation();
               setOpen(false);
               setActive(-1);
             }

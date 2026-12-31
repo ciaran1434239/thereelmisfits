@@ -291,7 +291,7 @@ function ReleaseShelf({
   region: Region;
   streaming?: boolean;
 }) {
-  if (!films.length) return null;
+  if (!films.length && id === "new-releases") return null;
   return (
     <section id={id} className="release-shelf" aria-labelledby={id + "-title"}>
       <div className="section-heading">
@@ -300,6 +300,7 @@ function ReleaseShelf({
         </h2>
       </div>
       <p className="shelf-note">{note}</p>
+      {!films.length && <p className="availability">No titles could be verified for this section right now.</p>}
       <div className="film-grid">
         {films.map((f) => (
           <Link
@@ -631,7 +632,7 @@ export default async function HomePage({
             </div>
           </section>
         )}
-        {!!upcoming.length && (
+        {(
           <section className="upcoming-shelf" id="coming-soon">
             <div className="section-heading">
               <h2>
@@ -641,6 +642,7 @@ export default async function HomePage({
             <p className="shelf-note">
               Upcoming theatrical releases · {REGIONS[region]} · TMDB
             </p>
+            {!upcoming.length && <p className="availability">No upcoming releases could be verified right now.</p>}
             <div className="film-grid">
               {upcoming.map((f) => (
                 <Link

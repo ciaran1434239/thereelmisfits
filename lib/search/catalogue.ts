@@ -10,6 +10,7 @@ type LocalRow = {
   poster_path: string | null;
   reviews: { id: string }[];
   release_date?: string;
+  first_air_date?: string;
 };
 async function localMatches(
   type: "movie" | "tv",
@@ -29,7 +30,7 @@ async function localMatches(
       .select(
         type === "movie"
           ? "id,title,poster_path,release_date,reviews(id)"
-          : "id,title,poster_path,reviews(id)",
+          : "id,title,poster_path,first_air_date,reviews(id)",
       )
       .ilike("title", `%${literal}%`)
       .in("reviews.quality_status", PUBLIC_QUALITY_STATUSES)
@@ -42,7 +43,7 @@ async function localMatches(
         title: displayMovieTitle(r.title),
         type,
         poster_path: r.poster_path ?? null,
-        year: r.release_date?.slice(0, 4) ?? null,
+        year: (r.release_date ?? r.first_air_date)?.slice(0, 4) ?? null,
         hasReviews: (r.reviews ?? []).length > 0,
       })),
     };

@@ -20,7 +20,7 @@ const HOME_LINKS = [
 const NAV = [
   {
     label: 'Movies',
-    href: '/movies',
+    href: '/reviews?type=movie',
     groups: [
       {
         heading: 'Now',
@@ -64,8 +64,10 @@ const NAV = [
 
 function DropdownPanel({
   groups,
+  onClose,
 }: {
   groups: readonly { heading: string; items: readonly { label: string; href: string }[] }[];
+  onClose: () => void;
 }) {
   return (
     <div data-keep-dark className="absolute top-full left-1/2 -translate-x-1/2 pt-2 z-50">
@@ -83,6 +85,7 @@ function DropdownPanel({
               <Link
                 key={item.label}
                 href={item.href as any}
+                onClick={onClose}
                 className="block text-[13px] font-[500] text-white/60 hover:text-white transition-colors py-1 whitespace-nowrap"
               >
                 {item.label}
@@ -100,6 +103,7 @@ function DropdownPanel({
 function DesktopNavItem({ item, home = false }: { item: (typeof NAV)[number]; home?: boolean }) {
   const [open, setOpen] = useState(false);
   const timeout = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
 
   useEffect(() => () => { if (timeout.current) clearTimeout(timeout.current); }, []);
   function show() {
@@ -111,17 +115,17 @@ function DesktopNavItem({ item, home = false }: { item: (typeof NAV)[number]; ho
   }
 
   return (
-    <div className="relative flex items-center gap-1" onMouseEnter={show} onMouseLeave={hide} onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false); }} onKeyDown={e => { if (e.key === "Escape") setOpen(false); }}>
+    <div className="relative flex items-center gap-1" onMouseEnter={show} onMouseLeave={hide} onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false); }} onKeyDown={e => { if (e.key === "Escape" && open) { setOpen(false); trigger.current?.focus(); } }}>
       <Link
         href={item.href as any}
         className={home ? 'flex items-center gap-1 whitespace-nowrap py-2 text-sm font-bold text-white hover:text-[#ff6464]' : `flex items-center gap-1 whitespace-nowrap text-[12px] font-[500] uppercase tracking-[0.1em] transition-colors duration-150 py-1 ${open ? 'text-white' : 'text-white/55 hover:text-white'}`}
       >
         {item.label}
       </Link>
-      <button aria-label={`Show ${item.label} menu`} aria-expanded={open} onClick={() => { if (timeout.current) clearTimeout(timeout.current); setOpen(v => !v); }} className="p-1 text-white/75 hover:text-white">
+      <button ref={trigger} aria-label={`Show ${item.label} menu`} aria-expanded={open} onClick={() => { if (timeout.current) clearTimeout(timeout.current); setOpen(v => !v); }} className="p-1 text-white/75 hover:text-white">
         <ChevronDown size={12} className={open ? "rotate-180" : ""} />
       </button>
-      {open && <DropdownPanel groups={item.groups} />}
+      {open && <DropdownPanel groups={item.groups} onClose={() => setOpen(false)} />}
     </div>
   );
 }
@@ -186,6 +190,8 @@ export function Header() {
   const path = usePathname() ?? '/';
   const home = path === '/' || path.startsWith('/movie/') || path === '/tv' || path.startsWith('/show/');
   const { user, loading, signInWithGoogle, signOut } = useAuth();
+  const mobileToggle = useRef<HTMLButtonElement>(null);
+  useEffect(() => { setMobileOpen(false); setUserMenuOpen(false); }, [path]);
 
   return (
     <>
@@ -259,6 +265,7 @@ export function Header() {
           {/* Mobile toggle */}
           <button
             className="lg:hidden text-white/60 hover:text-white p-1 transition-colors"
+            ref={mobileToggle}
             aria-expanded={mobileOpen}
             aria-controls="mobile-menu"
             onClick={() => setMobileOpen(!mobileOpen)}
@@ -271,7 +278,7 @@ export function Header() {
 
       {/* ── MOBILE MENU ──────────────────────────────────────────── */}
       {mobileOpen && (
-        <div id="mobile-menu" data-keep-dark className="lg:hidden absolute top-full left-0 w-full bg-[#111] shadow-xl py-6 px-6 flex flex-col gap-5 z-50 max-h-[80vh] overflow-y-auto">
+        <div id="mobile-menu" onKeyDown={e => { if (e.key === "Escape" && !e.defaultPrevented) { setMobileOpen(false); mobileToggle.current?.focus(); } }} data-keep-dark className="lg:hidden absolute top-full left-0 w-full bg-[#111] shadow-xl py-6 px-6 flex flex-col gap-5 z-50 max-h-[80vh] overflow-y-auto">
           <div className="md:hidden"><CatalogueSearch mobile onNavigate={() => setMobileOpen(false)} /></div>
           {NAV.map(item => (
             <MobileNavItem key={item.label} item={item} onClose={() => setMobileOpen(false)} />

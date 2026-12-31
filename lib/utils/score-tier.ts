@@ -25,7 +25,7 @@ export function getScoreTier(pct: number): ScoreTier {
 
 export const TILE_CLASSES: Record<ScoreTier, string> = {
   recommend: 'bg-[#2BA640] text-white',
-  okay:      'bg-[#D97706] text-white',
+  okay:      'bg-[#D97706] text-[#1A1A1A]',
   pass:      'bg-[#E21D1D] text-white',
 };
 
@@ -47,7 +47,7 @@ export const BADGE_SIZE = 'text-[12px] font-[800] px-2 py-[3px] border border-[#
 
 export const BADGE_CLASSES: Record<ScoreTier, string> = {
   recommend: 'bg-[#2FBF5A] text-white',
-  okay:      'bg-[#E0A22B] text-white',
+  okay:      'bg-[#E0A22B] text-[#1A1A1A]',
   pass:      'bg-[#C8201F] text-white',
 };
 
