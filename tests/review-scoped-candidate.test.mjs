@@ -881,3 +881,41 @@ test("rematch missing literal evidence gets at most one retry, never selects dis
   assert.equal(extractions, 1);
   assert.equal(verifications, 0);
 });
+
+test("split-season titles and partial screeners cannot establish a full season", () => {
+  const season = {
+    ...identity,
+    scope: "season",
+    episode: null,
+    scopeEvidence: "Season 2",
+    thumbnailText: null,
+  };
+  for (const [title, thumbnailText, text] of [
+    ["Example Show Season 2 Part 1 review", null, "I enjoyed it."],
+    ["Example Show Season 2 review", "Volume Two", "I enjoyed it."],
+    [
+      "Example Show Season 2 review",
+      null,
+      "I only saw the first half of season 2.",
+    ],
+    [
+      "Example Show Season 2 review",
+      null,
+      "I watched the first seven episodes.",
+    ],
+  ]) {
+    assert.equal(
+      exactScopeIssue({ ...season, thumbnailText }, { ...source, title }, text),
+      "partial_season_unconfirmed",
+      title,
+    );
+  }
+  assert.equal(
+    exactScopeIssue(
+      season,
+      { ...source, title: "Example Show Season 2 review" },
+      "I finished season 2. The first half was stronger than the second.",
+    ),
+    null,
+  );
+});

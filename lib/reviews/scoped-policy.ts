@@ -167,8 +167,19 @@ export function exactScopeIssue(
       observed.episodes.length
     )
       return "exact_season_not_established";
+    // A season number can identify a split release. Treat part labels in
+    // review headings as ambiguous, but allow discussion of halves in speech.
+    const headings = [source.title, identity.thumbnailText ?? "", evidence];
     if (
-      /\b(?:first|initial|only)\s+(?:\d+|two|three|four|five|six|several|few)\s+episodes\b/i.test(
+      headings.some((heading) =>
+        /\b(?:(?:part|pt|volume|vol)\.?\s*#?\s*(?:\d+|one|two|three|i{1,3})|(?:first|second|back)\s+half)\b/i.test(
+          heading,
+        ),
+      ) ||
+      /\b(?:first|initial|only)\s+(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|several|few)\s+episodes?\b/i.test(
+        transcript,
+      ) ||
+      /\b(?:only\s+(?:(?:saw|watched|seen|received)\s+)?|(?:saw|watched|seen|received)\s+only\s+)(?:the\s+)?(?:first|second|back)\s+half\b/i.test(
         transcript,
       )
     )
