@@ -69,8 +69,18 @@ export async function POST(req: NextRequest) {
     );
   if (claim.data.claimed !== true) {
     const reason = claim.data.reason;
-    if (reason === "window_already_used" || reason === "run_in_progress")
-      return reply({ success: true, stage, status: "skipped", reason });
+    if (reason === "window_already_used") {
+      const previousStatus = claim.data.previousStatus;
+      // A replay of a failed or unknown slot must not be interpreted as success.
+      const completed = previousStatus === "completed";
+      return reply({
+        success: completed, stage, status: "skipped", reason,
+        previousStatus: ["completed", "stopped", "failed", "running"].includes(previousStatus)
+          ? previousStatus : "unknown",
+      }, completed ? 200 : 409);
+    }
+    if (reason === "run_in_progress" || reason === "intake_not_completed")
+      return reply({ success: false, stage, status: "skipped", reason }, 409);
     return reply({ success: false, error: "Run claim declined." }, 503);
   }
   let outcome: ReturnType<typeof automationSummary>;

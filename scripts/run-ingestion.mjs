@@ -49,7 +49,8 @@ export async function runIngestion({
         result.stage === stage &&
         (result.status === "completed" ||
           (result.status === "skipped" &&
-            result.reason === "window_already_used"));
+            result.reason === "window_already_used" &&
+            result.previousStatus === "completed"));
       log(JSON.stringify({ stage, status: good ? result.status : "stopped" }));
       if (!good) return false;
     } catch {

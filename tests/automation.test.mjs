@@ -199,3 +199,21 @@ test("all-channel discovery failure stops; concurrent claimed window is not foll
   );
   assert.equal(called, 1);
 });
+
+test("only a confirmed completed replay unlocks the following stage", async () => {
+  for (const previousStatus of ["failed", "stopped", "running", undefined, "completed"]) {
+    const calls = [];
+    const result = await runIngestion({
+      origin: "https://example.test", token, log: () => {},
+      fetcher: async (_url, init) => {
+        const {stage} = JSON.parse(init.body);
+        calls.push(stage);
+        return {ok: true, json: async () => stage === "intake" ?
+          {success: true, stage, status: "skipped", reason: "window_already_used", previousStatus} :
+          {success: true, stage, status: "completed"}};
+      }
+    });
+    assert.equal(result, previousStatus === "completed");
+    assert.deepEqual(calls, previousStatus === "completed" ? ["intake","verify"] : ["intake"]);
+  }
+});

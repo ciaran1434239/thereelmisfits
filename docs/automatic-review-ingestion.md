@@ -29,3 +29,17 @@ Live database: migration installed; anonymous and authenticated users cannot rea
 Local HTTP integration with a mock database/provider configuration checked the real API route: wrong token, arbitrary body fields, query override and browser origin rejected; intake and verify completed with no candidates; repeat intake skipped; protected admin status returned recorded results. No paid provider requests were made. This is not a deployed-site or live ingestion test.
 
 Regression: 191 production tests passed, zero failures; TypeScript check passed. The separate experimental coverage-pilot test has two pre-existing failures and was not included in the production suite.
+
+## Local Mac scheduler (2027-01-01)
+
+Owner confirmed the site is currently localhost-only. A cloud scheduler cannot reach it; no deployment or GitHub schedule has been enabled. For an optional local beta, from the project directory on macOS (Node 24, dependencies installed, existing .env.local credentials present):
+
+- Check only (no provider calls): `node --env-file=.env.local scripts/local-ingestion.mjs --preflight`
+- **Opt in to recurring imports:** `node scripts/install-local-ingestion.mjs install`. This checks the existing credential configuration and installs a user LaunchAgent at 00:17, 06:17, 12:17 and 18:17 local time. No immediate run. It works while the Mac is on and the user is logged in; macOS may coalesce sleeping schedules. The six-hour UTC database ledger still caps spending. Use only one scheduler.
+- See installation: `node scripts/install-local-ingestion.mjs status`. Read run history in Review desk → Automatic review imports; the normal dev endpoint may remain disabled while the private scheduled worker is configured. Local result logs are under `~/Library/Logs/ReelMisfits`.
+- Stop: `node scripts/install-local-ingestion.mjs uninstall`. Existing database records are not deleted. A job already in flight may have made provider calls.
+- Optional explicit bounded manual run: `node --env-file=.env.local scripts/local-ingestion.mjs --run`. It may call the configured paid providers and consumes the current window.
+
+The worker makes a temporary copy of application files (not .env files, Git metadata or unrelated workspace files), uses the existing node_modules and private caption cache, and binds Next.js only to a randomly chosen local loopback port. A fresh machine token is held only in process environment. The worker shuts down and removes its temporary project after both stages or on failure. No permanent changes to the normal .env.local are required. No cloud scheduler or Mac LaunchAgent was installed remotely. macOS-specific installation has not been run on a Mac; the worker lifecycle was exercised on Linux using a fake database and provider configuration. Once the actual site is deployed, remove this local schedule before activating a hosted scheduler.
+
+The live claim RPC now serializes both stages, rejects direct verification until intake completed in the same UTC window, and returns previous terminal status for consumed slots. A stopped/failed/unknown slot cannot unlock verify via replay; completed replay may safely proceed. Rolled-back live SQL tests confirmed direct verify rejection, overlap prevention, completed/failed/stopped replay behavior and no public claim permission. Live ledger still has no real runs; this is not a live paid ingestion test.
