@@ -15,8 +15,8 @@ const groups = [
     title: "Ranked",
     links: [
       { label: "Film charts", href: "/ranked" },
-      { label: "Box Office", href: "/box-office" },
-      { label: "Critic leaderboard", href: "/critics/league" },
+      { label: "Box office", href: "/box-office" },
+      { label: "Clash of the Critics", href: "/clash" },
     ],
   },
   {

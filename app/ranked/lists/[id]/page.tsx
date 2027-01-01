@@ -8,14 +8,16 @@ const TMDB_KEY = process.env.TMDB_API_KEY;
 
 export default async function ListDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
+  if (!/^[1-9]\d{0,14}$/.test(id)) notFound();
 
   const { data: list } = await supabase
     .from('charts')
     .select('*, chart_entries(*)')
-    .eq('id', parseInt(id))
+    .eq('id', Number(id))
+    .eq('status', 'published')
     .single();
 
-  if (!list || list.status === 'draft') notFound();
+  if (!list || list.status !== 'published') notFound();
 
   const rawEntries = [...(list.chart_entries ?? [])].sort((a: any, b: any) => a.rank - b.rank);
 

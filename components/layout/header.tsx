@@ -44,17 +44,15 @@ const NAV = [
     href: '/ranked',
     groups: [
       {
-        heading: 'Critics',
+        heading: 'Film charts',
         items: [
-          { label: 'Leaderboard', href: '/critics/league' },
-          { label: 'Box Office',  href: '/box-office' },
+          { label: 'All film charts', href: '/ranked' },
+          { label: 'Clash of the Critics', href: '/clash' },
         ],
       },
       {
-        heading: 'Lists',
-        items: [
-          { label: 'The Lists', href: '/charts' },
-        ],
+        heading: 'More',
+        items: [{ label: 'Box office', href: '/box-office' }],
       },
     ],
   },

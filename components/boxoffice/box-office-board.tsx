@@ -37,7 +37,7 @@ function fmt(n: number): string {
 }
 
 function getTotal(m: BOREntry): number {
-  return (m.total_gross && m.total_gross > 0) ? m.total_gross : m.weekend_gross;
+  return m.total_gross && m.total_gross > 0 ? m.total_gross : 0;
 }
 
 function buildStudioLabel(movie: BOREntry): string {
@@ -179,7 +179,7 @@ function TableRow({ movie }: { movie: BOREntry }) {
               className="tabular-nums whitespace-nowrap leading-none"
               style={{ fontSize: '0.68rem', color: 'rgba(255,255,255,0.4)' }}
             >
-              {fmt(getTotal(movie))} total
+              {getTotal(movie) ? fmt(getTotal(movie)) + " total" : "Total unavailable"}
             </span>
           </div>
         </div>
@@ -207,8 +207,8 @@ function TableRow({ movie }: { movie: BOREntry }) {
 // ── Region toggle ──────────────────────────────────────────────────────────────
 
 const REGIONS = [
-  { value: 'domestic'      as const, label: 'Domestic' },
-  { value: 'international' as const, label: 'International' },
+  { value: 'domestic'      as const, label: 'US / Canada' },
+  { value: 'international' as const, label: 'Worldwide' },
 ] as const;
 
 type Region = (typeof REGIONS)[number]['value'];
@@ -259,6 +259,7 @@ export function BoxOfficeBoard({ domestic, international, weekOf }: Props) {
           <button
             key={r.value}
             onClick={() => setRegion(r.value)}
+            aria-pressed={region === r.value}
             style={region === r.value ? pillActive : pillInactive}
           >
             {r.label}
@@ -269,7 +270,7 @@ export function BoxOfficeBoard({ domestic, international, weekOf }: Props) {
             className="ml-auto font-bold uppercase"
             style={{ fontSize: '0.65rem', color: 'rgba(255,255,255,0.3)', letterSpacing: '0.06em' }}
           >
-            Updated {dateLabel}
+            Week of {dateLabel}
           </span>
         )}
       </div>

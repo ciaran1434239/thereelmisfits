@@ -94,10 +94,10 @@ export function summarize(votes: Vote[], now: number) {
   return [...films.values()].sort((a, b) => b.latest - a.latest || a.id - b.id);
 }
 
-export function charts(films: Film[], pin?: number) {
+export function rankFilmCharts(films: Film[]) {
   const popular = films
     .filter((f) => f.month > 0)
-    .sort((a, b) => b.month - a.month || b.latest - a.latest);
+    .sort((a, b) => b.month - a.month || b.latest - a.latest || a.id - b.id);
   const best = films
     .filter((f) => f.recentCount >= 5 && f.recentPct >= 70)
     .sort(
@@ -106,8 +106,13 @@ export function charts(films: Film[], pin?: number) {
         b.recentCount - a.recentCount ||
         b.recentLatest - a.recentLatest ||
         a.id - b.id,
-    )
-    .slice(0, 5);
+    );
+  return { popular, best };
+}
+
+export function charts(films: Film[], pin?: number) {
+  const { popular, best: rankedBest } = rankFilmCharts(films);
+  const best = rankedBest.slice(0, 5);
   const debate = (f: Film) => f.count >= 5 && f.yes > 0 && f.yes < f.count;
   const hero =
     films.find((f) => f.id === pin) ??
