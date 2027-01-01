@@ -391,7 +391,7 @@ function RowBuilder({
           <MovieSearch
             row={row}
             onSelect={r => onUpdate({
-              movieId:         r.id,
+              movieId:         r.type === 'movie' ? r.id : null,
               movieTitle:      r.title,
               movieYear:       r.year,
               moviePosterPath: r.poster_path,
@@ -446,7 +446,9 @@ function ListEditorForm({
   onBack: () => void;
   onSaved: () => void;
 }) {
-  const [chartId, setChartId] = useState<string | null>(initial?.id ?? null);
+  const chartId = useRef<string | null>(initial?.id ?? null);
+  const savingRef = useRef(false);
+  const revision = useRef(0);
   const [title, setTitle] = useState(initial?.title ?? '');
   const [subtitle, setSubtitle] = useState(initial?.subtitle ?? '');
   const [coverUrl, setCoverUrl] = useState(initial?.image_url ?? '');
@@ -466,6 +468,8 @@ function ListEditorForm({
   const [error, setError] = useState<string | null>(null);
   const [dirty, setDirty] = useState(false);
 
+  function markDirty() { revision.current++; setDirty(true); setSavedLabel(false); }
+
   // Drag-and-drop
   const [dragIndex, setDragIndex] = useState<number | null>(null);
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
@@ -482,24 +486,19 @@ function ListEditorForm({
     return () => window.removeEventListener('listRowSearchResults', handle);
   }, []);
 
-  // Auto-save every 60 seconds if dirty
-  useEffect(() => {
-    const id = setInterval(() => { if (dirty) save(); }, AUTO_SAVE_INTERVAL);
-    return () => clearInterval(id);
-  });
 
   function updateRow(localId: string, patch: Partial<ListRow>) {
-    setDirty(true);
+    markDirty();
     setRows(prev => prev.map(r => r.localId === localId ? { ...r, ...patch } : r));
   }
 
   function removeRow(localId: string) {
-    setDirty(true);
+    markDirty();
     setRows(prev => prev.filter(r => r.localId !== localId));
   }
 
   function addRow() {
-    setDirty(true);
+    markDirty();
     setRows(prev => [...prev, emptyRow()]);
   }
 
@@ -517,7 +516,7 @@ function ListEditorForm({
       setDragOverIndex(null);
       return;
     }
-    setDirty(true);
+    markDirty();
     setRows(prev => {
       const next = [...prev];
       const moved = next.splice(dragIndex, 1)[0];
@@ -534,106 +533,81 @@ function ListEditorForm({
     setTimeout(() => setSavedLabel(false), 2500);
   }
 
-  const save = useCallback(async () => {
+  const save = useCallback(async (publish = false) => {
+    if (savingRef.current) return;
     if (!title.trim()) { setError('Title is required'); return; }
+    savingRef.current = true;
     setSaving(true);
     setError(null);
-
-    // 1. Save/create the chart
-    let id = chartId;
-    if (!id) {
+    const savedRevision = revision.current;
+    try {
+      // Keep the same ID even when a response is lost, so retries are idempotent.
+      const id = chartId.current ?? (chartId.current = crypto.randomUUID());
       const res = await fetch('/api/admin/charts', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          action:        'create_chart',
-          title:         title.trim(),
-          subtitle:      subtitle.trim() || null,
-          image_url:     coverUrl || null,
-          category_tags: tags,
-          is_featured:   featured,
-          status:        'draft',
+          action: 'save_chart', id, title, subtitle, image_url: coverUrl || null,
+          category_tags: tags, is_featured: featured, publish,
+          entries: rows.map(r => ({
+            movieId: r.movieId, movieTitle: r.movieTitle, movieYear: r.movieYear,
+            moviePosterPath: r.moviePosterPath, oneLiner: r.oneLiner, customImageUrl: r.customImageUrl,
+          })),
         }),
       });
       const data = await res.json();
-      if (!data.success) { setError(data.error ?? 'Save failed'); setSaving(false); return; }
-      id = data.chart.id;
-      setChartId(id);
-    } else {
-      const res = await fetch('/api/admin/charts', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action:        'update_chart',
-          id,
-          title:         title.trim(),
-          subtitle:      subtitle.trim() || null,
-          image_url:     coverUrl || null,
-          category_tags: tags,
-          is_featured:   featured,
-        }),
-      });
-      const data = await res.json();
-      if (!data.success) { setError(data.error ?? 'Save failed'); setSaving(false); return; }
+      if (!res.ok || !data.success || data.id !== id) throw Error(data.error ?? 'Save failed');
+      // An edit made while a save was in flight must remain marked unsaved.
+      if (revision.current === savedRevision) { setDirty(false); flashSaved(); }
+      if (publish) { setStatus('published'); setPublishConfirm(false); }
+      onSaved();
+      return id;
+    } catch (error) {
+      setError(error instanceof Error ? error.message : 'Save failed. Try again.');
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
     }
-
-    // 2. Batch-save entries
-    const entriesRes = await fetch('/api/admin/charts', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        action:   'upsert_entries',
-        chart_id: id,
-        entries:  rows.map((r, i) => ({
-          rank:            i + 1,
-          movieId:         r.movieId,
-          movieTitle:      r.movieTitle,
-          movieYear:       r.movieYear,
-          moviePosterPath: r.moviePosterPath,
-          oneLiner:        r.oneLiner,
-          customImageUrl:  r.customImageUrl,
-        })),
-      }),
-    });
-    const entriesData = await entriesRes.json();
-    if (!entriesData.success) { setError(entriesData.error ?? 'Entry save failed'); setSaving(false); return; }
-
-    setSaving(false);
-    setDirty(false);
-    flashSaved();
-    onSaved();
-    return id;
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [title, subtitle, coverUrl, tags, featured, rows, chartId]);
+  }, [title, subtitle, coverUrl, tags, featured, rows]);
+
+  // Save after a quiet editing period, rather than racing every field blur.
+  useEffect(() => {
+    if (!dirty || saving || !title.trim() || publishConfirm) return;
+    const timer = setTimeout(() => { void save(); }, AUTO_SAVE_INTERVAL);
+    return () => clearTimeout(timer);
+  }, [dirty, saving, title, publishConfirm, save]);
 
   async function publish() {
-    const id = await save();
-    if (!id) return;
-    const res = await fetch('/api/admin/charts', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'publish_chart', id }),
-    });
-    const data = await res.json();
-    if (data.success) { setStatus('published'); flashSaved(); }
-    else setError(data.error ?? 'Publish failed');
-    setPublishConfirm(false);
+    await save(true);
   }
 
   async function unpublish() {
-    if (!chartId) return;
-    const res = await fetch('/api/admin/charts', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'unpublish_chart', id: chartId }),
-    });
-    const data = await res.json();
-    if (data.success) { setStatus('draft'); flashSaved(); }
-    else setError(data.error ?? 'Unpublish failed');
-    setPublishConfirm(false);
+    if (!chartId.current || savingRef.current) return;
+    savingRef.current = true;
+    setSaving(true);
+    setError(null);
+    try {
+      const res = await fetch('/api/admin/charts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'unpublish_chart', id: chartId.current }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) throw Error(data.error ?? 'Unpublish failed');
+      setStatus('draft');
+      setPublishConfirm(false);
+      onSaved();
+    } catch (error) {
+      setError(error instanceof Error ? error.message : 'Unpublish failed');
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
+    }
   }
 
   function handleBack() {
+    if (savingRef.current) return;
     if (dirty && !confirm('You have unsaved changes. Leave without saving?')) return;
     onBack();
   }
@@ -644,6 +618,7 @@ function ListEditorForm({
       <div className="flex items-center gap-3 mb-6 flex-wrap">
         <button
           onClick={handleBack}
+          disabled={saving}
           className="text-[10px] font-black uppercase tracking-widest text-white/40 hover:text-white transition-colors"
         >
           ← All Lists
@@ -669,12 +644,13 @@ function ListEditorForm({
             disabled={saving}
             className="px-4 py-1.5 rounded text-[10px] font-black uppercase tracking-widest bg-white/10 hover:bg-white/20 text-white transition-colors disabled:opacity-40"
           >
-            {saving ? 'Saving…' : 'Save Draft'}
+            {saving ? 'Saving…' : status === 'published' ? 'Save changes' : 'Save Draft'}
           </button>
 
           {!publishConfirm ? (
             <button
               onClick={() => setPublishConfirm(true)}
+              disabled={saving}
               className="px-4 py-1.5 rounded text-[10px] font-black uppercase tracking-widest text-white transition-colors"
               style={{ background: status === 'published' ? 'rgba(255,255,255,0.15)' : '#C8201F' }}
             >
@@ -687,6 +663,7 @@ function ListEditorForm({
               </span>
               <button
                 onClick={status === 'published' ? unpublish : publish}
+                disabled={saving}
                 className="text-[10px] font-black text-[#C8201F] hover:text-white transition-colors"
               >
                 Confirm
@@ -714,8 +691,7 @@ function ListEditorForm({
               value={title}
               placeholder="e.g. Screen Failures: 10 Roles That Should've Been Recast"
               className="w-full bg-[#111] border border-white/10 rounded px-3 py-2 text-[14px] text-white placeholder-white/20 focus:outline-none focus:border-white/30"
-              onChange={e => { setTitle(e.target.value); setDirty(true); }}
-              onBlur={() => save()}
+              onChange={e => { setTitle(e.target.value); markDirty(); }}
             />
           </div>
           <div>
@@ -725,8 +701,7 @@ function ListEditorForm({
               value={subtitle}
               placeholder="e.g. Hollywood's most painful miscasting moments"
               className="w-full bg-[#111] border border-white/10 rounded px-3 py-2 text-[13px] text-white placeholder-white/20 focus:outline-none focus:border-white/30"
-              onChange={e => { setSubtitle(e.target.value); setDirty(true); }}
-              onBlur={() => save()}
+              onChange={e => { setSubtitle(e.target.value); markDirty(); }}
             />
           </div>
         </div>
@@ -735,7 +710,7 @@ function ListEditorForm({
           <ImageUploadZone
             currentUrl={coverUrl || null}
             preview={coverPreview}
-            onUploaded={url => { setCoverUrl(url); setDirty(true); }}
+            onUploaded={url => { setCoverUrl(url); markDirty(); }}
             onPreview={url => setCoverPreview(url)}
             label="Cover artwork"
             height={140}
@@ -752,7 +727,7 @@ function ListEditorForm({
                     <button
                       key={tag}
                       onClick={() => {
-                        setDirty(true);
+                        markDirty();
                         setTags(prev => active ? prev.filter(t => t !== tag) : [...prev, tag]);
                       }}
                       className="text-[9px] font-black uppercase tracking-widest px-2 py-1 rounded-sm transition-colors"
@@ -774,7 +749,7 @@ function ListEditorForm({
                 <input
                   type="checkbox"
                   checked={featured}
-                  onChange={e => { setFeatured(e.target.checked); setDirty(true); }}
+                  onChange={e => { setFeatured(e.target.checked); markDirty(); }}
                   className="accent-[#C8201F] w-4 h-4"
                 />
                 <span className="text-[12px] font-semibold text-white/70">Feature on homepage</span>
@@ -808,7 +783,7 @@ function ListEditorForm({
               onDragStart={() => handleDragStart(index)}
               onDragOver={() => handleDragOver(index)}
               onDrop={() => handleDrop(index)}
-              onBlur={() => save()}
+              onBlur={() => {}}
             />
           ))}
         </div>
