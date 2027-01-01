@@ -1,9 +1,11 @@
+import { Suspense } from "react";
 import { weeklyCriticPicks } from "@/lib/data/critic-roster";
 import { displayQuote, displayMovieTitle } from "@/lib/data/review-integrity";
 import { REGIONS, type Region } from "@/lib/data/availability-rules";
 import { Chart } from "@/components/home/film-chart-rail";
 import Link from "next/link";
 import { Avatar } from "@/components/home/avatar";
+import { DiscoveryAnchor } from "@/components/home/discovery-anchor";
 import { ReviewArtwork } from "@/components/home/review-artwork";
 import { MeetCritics } from "@/components/home/meet-critics";
 import { getHomeCharts, takes } from "@/lib/data/critics-home";
@@ -32,6 +34,12 @@ import { CountryPicker } from "@/components/movie/country-picker";
 import "./home.css";
 
 export const dynamic = "force-dynamic";
+// Match the responsive columns in home.css; cap widths at the desktop wrap.
+const HERO_SIZES = "(max-width: 680px) calc(100vw - 30px), (max-width: 940px) calc(100vw - 42px), (max-width: 1150px) 57vw, (max-width: 1704px) 60vw, 1020px";
+const REVIEW_SIZES = "(max-width: 360px) calc(100vw - 30px), (max-width: 680px) calc(50vw - 22px), (max-width: 940px) 30vw, (max-width: 1704px) 21vw, 350px";
+const CLASH_SIZES = "(max-width: 680px) calc(100vw - 30px), (max-width: 1704px) 32vw, 540px";
+const SHELF_SIZES = "(max-width: 680px) calc(50vw - 22px), (max-width: 940px) 48vw, (max-width: 1704px) 24vw, 410px";
+const WEEKLY_SIZES = "(max-width: 700px) 45vw, (max-width: 1704px) 29vw, 460px";
 const movies = "/reviews?type=movie&sort=recent";
 function watch(video: string) {
   return "https://www.youtube.com/watch?v=" + video;
@@ -97,7 +105,7 @@ async function Feature({ region, film: f }: { region: Region; film: Film }) {
   return (
     <section className="lead-grid" aria-labelledby="lead-title">
       <Link href={`/movie/${f.id}?region=${region}`} className="hero-image">
-        <ReviewArtwork src={src} title="" eager />
+        <ReviewArtwork src={src} title="" eager sizes={HERO_SIZES} />
         <div className="hero-gradient" />
         <div className="hero-copy">
           <h1 id="lead-title">{headline(f.title, f.pct, f.count)}</h1>
@@ -162,7 +170,7 @@ async function Review({
               : "Reviews of " + r.movieTitle
           }
         >
-          <ReviewArtwork src={still} title={r.movieTitle} />
+          <ReviewArtwork src={still} title={r.movieTitle} sizes={REVIEW_SIZES} />
           {video && (
             <span className="review-play" aria-hidden="true">
               <span className="play-icon" />
@@ -211,7 +219,7 @@ async function ClashCard({ region, film: f }: { region: Region; film: Film }) {
   return (
     <article className="clash-card">
       <Link className="clash-film" href={`/movie/${f.id}?region=${region}`}>
-        <ReviewArtwork src={await homeArtwork(f.id, f.backdrop)} title="" />
+        <ReviewArtwork src={await homeArtwork(f.id, f.backdrop)} title="" sizes={CLASH_SIZES} />
         <h3>{f.title}</h3>
       </Link>
       <div className="clash-bar-labels">
@@ -244,6 +252,7 @@ async function FilmCard({
         <ReviewArtwork
           src={await homeArtwork(f.id, f.backdrop)}
           title={f.title}
+          sizes={SHELF_SIZES}
         />
       </div>
       <div>
@@ -312,6 +321,7 @@ function ReleaseShelf({
               <ReviewArtwork
                 src={f.artwork}
                 title={displayMovieTitle(f.title)}
+                sizes={SHELF_SIZES}
               />
             </div>
             <h3 className="film-name">{displayMovieTitle(f.title)}</h3>
@@ -352,8 +362,8 @@ export default async function HomePage({
 }) {
   const params = await searchParams;
   const region = await visitorRegion(params.region);
-  const { films, critics, votes, hero, clash, popular, best, picks } =
-    await getHomeCharts();
+  const data = await getHomeCharts();
+  const { films, hero, clash, popular, best } = data;
   const featured = new Set(
     [hero, ...clash.slice(0, 3)]
       .map((f) => f?.id)
@@ -370,30 +380,6 @@ export default async function HomePage({
   ]);
   const panned = criticallyPanned(films, used);
   panned.forEach((f) => used.add(f.id));
-  const gems = await selectHiddenGems(films, used);
-  gems.forEach((f) => used.add(f.id));
-  const availability = await getAvailabilityShelves(films, region);
-  [
-    ...availability.cinemas,
-    ...availability.recent,
-    ...availability.streaming,
-  ].forEach((f) => used.add(f.id));
-  // Reserve the weekly feature before the generic recommendations shelf.
-  const weekly = weeklyCriticPicks(votes, Date.now(), used);
-  weekly?.picks.forEach((v) => used.add(v.movie_id));
-  const watchList = picks.filter((f) => !used.has(f.id)).slice(0, 8);
-  watchList.forEach((f) => used.add(f.id));
-  const [upcoming, pickQuotes] = await Promise.all([
-    comingSoon(region, used),
-    getPickQuotes(
-      weekly?.picks.flatMap((v) => (v.reviewId ? [v.reviewId] : [])) ?? [],
-    ),
-  ]);
-  const hasAvailability =
-    availability.cinemas.length +
-      availability.recent.length +
-      availability.streaming.length >
-    0;
   return (
     <div className="rm-home">
       <div className="wrap top-content">
@@ -425,6 +411,7 @@ export default async function HomePage({
                 alt=""
                 width="520"
                 height="347"
+                loading="lazy" decoding="async"
               />
             </div>
             <Chart films={popular} />
@@ -443,6 +430,7 @@ export default async function HomePage({
                 src="/brand/critic-clash.webp"
                 width="760"
                 height="253"
+                loading="lazy" decoding="async"
                 alt=""
               />
               <h2>
@@ -465,6 +453,63 @@ export default async function HomePage({
           </div>
         </section>
       )}
+      <Suspense
+        fallback={
+          <div className="wrap discovery" role="status">
+            <p className="shelf-note">Checking movie availability in {REGIONS[region]}…</p>
+          </div>
+        }
+      >
+        <DiscoveryContent region={region} data={data} reserved={used} panned={panned} />
+      </Suspense>
+    </div>
+  );
+}
+
+// Regional catalogue calls are slower than review queries. Stream this part
+// separately without changing shelf selection, score rules or deduplication.
+async function DiscoveryContent({
+  region,
+  data,
+  reserved,
+  panned,
+}: {
+  region: Region;
+  data: Awaited<ReturnType<typeof getHomeCharts>>;
+  reserved: Set<number>;
+  panned: Film[];
+}) {
+  const { films, critics, votes, picks } = data;
+  const used = new Set(reserved);
+  const [gems, availability] = await Promise.all([
+    selectHiddenGems(films, used),
+    getAvailabilityShelves(films, region),
+  ]);
+  gems.forEach((f) => used.add(f.id));
+  [
+    ...availability.cinemas,
+    ...availability.recent,
+    ...availability.streaming,
+  ].forEach((f) => used.add(f.id));
+  // Reserve the weekly feature before the generic recommendations shelf.
+  const weekly = weeklyCriticPicks(votes, Date.now(), used);
+  weekly?.picks.forEach((v) => used.add(v.movie_id));
+  const watchList = picks.filter((f) => !used.has(f.id)).slice(0, 8);
+  watchList.forEach((f) => used.add(f.id));
+  const [upcoming, pickQuotes] = await Promise.all([
+    comingSoon(region, used),
+    getPickQuotes(
+      weekly?.picks.flatMap((v) => (v.reviewId ? [v.reviewId] : [])) ?? [],
+    ),
+  ]);
+  const hasAvailability =
+    availability.cinemas.length +
+      availability.recent.length +
+      availability.streaming.length >
+    0;
+  return (
+    <>
+      <DiscoveryAnchor />
       <div className="wrap discovery">
         <div className="availability-shelves" id="availability">
           <div className="availability-control">
@@ -604,6 +649,7 @@ export default async function HomePage({
                         <ReviewArtwork
                           src={await homeArtwork(v.movie_id, v.backdrop)}
                           title={v.title}
+                          sizes={WEEKLY_SIZES}
                         />
                       </Link>
                       <div className="weekly-pick-copy">
@@ -654,6 +700,7 @@ export default async function HomePage({
                     <ReviewArtwork
                       src={filmArtwork(f.backdrop_path)}
                       title={displayMovieTitle(f.title)}
+                      sizes={SHELF_SIZES}
                     />
                   </div>
                   <h3 className="film-name">{displayMovieTitle(f.title)}</h3>
@@ -671,6 +718,6 @@ export default async function HomePage({
           </section>
         )}
       </div>
-    </div>
+    </>
   );
 }

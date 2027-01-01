@@ -12,9 +12,11 @@ import {
 export function CatalogueSearch({
   onNavigate,
   mobile = false,
+  autoFocus = false,
 }: {
   onNavigate?: () => void;
   mobile?: boolean;
+  autoFocus?: boolean;
 }) {
   const router = useRouter();
   const id = useId();
@@ -27,6 +29,9 @@ export function CatalogueSearch({
   const [active, setActive] = useState(-1);
   const [loading, setLoading] = useState(false);
   const [partial, setPartial] = useState(false);
+  useEffect(() => {
+    if (autoFocus) input.current?.focus();
+  }, [autoFocus]);
   useEffect(() => {
     function outside(e: PointerEvent) {
       if (!root.current?.contains(e.target as Node)) setOpen(false);
@@ -144,7 +149,7 @@ export function CatalogueSearch({
           }}
           placeholder="Search movies & TV…"
           autoComplete="off"
-          className={`rounded-md pl-9 pr-3 py-2 text-sm border border-white/25 bg-white/10 text-white placeholder:text-white/65 focus:outline focus:outline-2 focus:outline-red-400 ${mobile ? "w-full" : "w-44 xl:w-56"}`}
+          className={`rounded-md pl-9 pr-3 py-2 text-base md:text-sm border border-white/25 bg-white/10 text-white placeholder:text-white/65 focus:outline focus:outline-2 focus:outline-red-400 ${mobile ? "w-full" : "w-44 xl:w-56"}`}
         />
       </form>
       {expanded && (
@@ -169,7 +174,7 @@ export function CatalogueSearch({
             role="listbox"
             id={id}
             aria-label="Matching titles"
-            className="max-h-[45vh] overflow-y-auto"
+            className="max-h-[45dvh] overflow-y-auto overscroll-contain"
           >
             {results.map((r, i) => (
               <li

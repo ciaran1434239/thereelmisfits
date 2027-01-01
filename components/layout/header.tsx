@@ -2,7 +2,7 @@
 
 import { useState, useRef, useEffect } from 'react';
 import Link from 'next/link';
-import { Menu, X, LogIn, LogOut, User, ChevronDown } from 'lucide-react';
+import { Menu, X, LogIn, LogOut, User, ChevronDown, Search } from 'lucide-react';
 import { usePathname } from 'next/navigation';
 import { useAuth } from '@/lib/context/auth-context';
 
@@ -185,16 +185,49 @@ function MobileNavItem({
 export function Header() {
   const [mobileOpen, setMobileOpen]   = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const path = usePathname() ?? '/';
   const home = path === '/' || path.startsWith('/movie/') || path === '/tv' || path.startsWith('/show/');
   const { user, loading, signInWithGoogle, signOut } = useAuth();
   const mobileToggle = useRef<HTMLButtonElement>(null);
-  useEffect(() => { setMobileOpen(false); setUserMenuOpen(false); }, [path]);
+  const searchToggle = useRef<HTMLButtonElement>(null);
+  const header = useRef<HTMLElement>(null);
+  useEffect(() => { setMobileOpen(false); setMobileSearchOpen(false); setUserMenuOpen(false); }, [path]);
+  useEffect(() => {
+    const closeOutside = (event: PointerEvent) => {
+      if (!header.current?.contains(event.target as Node)) {
+        setMobileOpen(false);
+        setMobileSearchOpen(false);
+        setUserMenuOpen(false);
+      }
+    };
+    const desktop = window.matchMedia("(min-width: 1024px)");
+    const tablet = window.matchMedia("(min-width: 768px)");
+    const closeMenu = () => { if (desktop.matches) setMobileOpen(false); };
+    const closeSearch = () => { if (tablet.matches) setMobileSearchOpen(false); };
+    document.addEventListener("pointerdown", closeOutside);
+    desktop.addEventListener("change", closeMenu);
+    tablet.addEventListener("change", closeSearch);
+    return () => {
+      document.removeEventListener("pointerdown", closeOutside);
+      desktop.removeEventListener("change", closeMenu);
+      tablet.removeEventListener("change", closeSearch);
+    };
+  }, []);
 
   return (
     <>
-    <header className={`sticky top-0 z-50 w-full header-dark bg-[#111]`}>
-      <div className={`mx-auto flex items-center justify-between px-4 sm:px-6 ${home ? 'max-w-[1704px] lg:px-8 gap-3 py-1.5' : 'max-w-[1140px] gap-4 py-3 xl:gap-8'}`}>
+    <header ref={header} onKeyDown={event => {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      if (mobileSearchOpen) {
+        setMobileSearchOpen(false);
+        searchToggle.current?.focus();
+      } else if (mobileOpen) {
+        setMobileOpen(false);
+        mobileToggle.current?.focus();
+      }
+    }} className="sticky top-0 z-50 w-full header-dark bg-[#111]">
+      <div className={`mx-auto flex items-center justify-between px-4 sm:px-6 ${home ? 'max-w-[1704px] lg:px-8 gap-3 py-1.5' : 'max-w-[1140px] gap-2 sm:gap-4 py-3 xl:gap-8'}`}>
 
         {/* Homepage identity lives in the illustrated masthead above this navigation. */}
         {home ? (
@@ -205,7 +238,7 @@ export function Header() {
           </Link>
         )}
 
-        <nav aria-label="Main navigation" className={`hidden items-center lg:flex ${home ? 'gap-5 xl:gap-7' : 'gap-7 xl:gap-10'}`}>
+        <nav aria-label="Main navigation" className={`hidden items-center lg:flex ${home ? 'gap-5 xl:gap-7' : 'gap-3 xl:gap-6'}`}>
           {home && <Link href="/" aria-current={path === '/' ? 'page' : undefined} className="whitespace-nowrap aria-[current=page]:border-b-2 border-[#EC252B] py-2 text-sm font-bold text-white">Home</Link>}
           <DesktopNavItem item={NAV[0]} home={home} />
           <DesktopNavItem item={NAV[1]} home={home} />
@@ -215,16 +248,31 @@ export function Header() {
         </nav>
 
         {/* ── SEARCH + AUTH ─────────────────────────────────────── */}
-        <div className="flex items-center gap-3 shrink-0 ml-auto">
+        <div className="flex items-center gap-1 sm:gap-3 shrink-0 ml-auto">
 
           <CatalogueSearch />
+          <button
+            ref={searchToggle}
+            type="button"
+            aria-label={mobileSearchOpen ? "Close search" : "Open search"}
+            aria-expanded={mobileSearchOpen}
+            aria-controls="mobile-search"
+            className="md:hidden inline-flex h-11 w-11 items-center justify-center text-white hover:text-[#ff6464]"
+            onClick={() => {
+              setMobileSearchOpen(v => !v);
+              setMobileOpen(false);
+              setUserMenuOpen(false);
+            }}
+          >
+            {mobileSearchOpen ? <X size={22} /> : <Search size={22} />}
+          </button>
 
           {/* Auth */}
           {!loading && (
             user ? (
-              <div className="relative">
-                <button
-                  onClick={() => setUserMenuOpen(!userMenuOpen)}
+              <div className="relative hidden sm:block">
+                <button aria-label="Account menu" aria-expanded={userMenuOpen}
+                  onClick={() => { setUserMenuOpen(!userMenuOpen); setMobileOpen(false); setMobileSearchOpen(false); }}
                   className="w-9 h-9 rounded-full bg-white/10 flex items-center justify-center text-white overflow-hidden border border-white/15"
                 >
                   {user.user_metadata?.avatar_url ? (
@@ -262,11 +310,11 @@ export function Header() {
 
           {/* Mobile toggle */}
           <button
-            className="lg:hidden text-white/60 hover:text-white p-1 transition-colors"
+            className="lg:hidden inline-flex h-11 w-11 items-center justify-center text-white/80 hover:text-white transition-colors"
             ref={mobileToggle}
             aria-expanded={mobileOpen}
             aria-controls="mobile-menu"
-            onClick={() => setMobileOpen(!mobileOpen)}
+            onClick={() => { setMobileOpen(!mobileOpen); setMobileSearchOpen(false); setUserMenuOpen(false); }}
             aria-label={mobileOpen ? 'Close menu' : 'Open menu'}
           >
             {mobileOpen ? <X size={22} /> : <Menu size={22} />}
@@ -274,10 +322,14 @@ export function Header() {
         </div>
       </div>
 
+      {mobileSearchOpen && (
+        <div id="mobile-search" data-keep-dark className="md:hidden absolute top-full left-0 w-full bg-[#111] px-4 pb-4 pt-2 shadow-xl">
+          <CatalogueSearch mobile autoFocus onNavigate={() => setMobileSearchOpen(false)} />
+        </div>
+      )}
       {/* ── MOBILE MENU ──────────────────────────────────────────── */}
       {mobileOpen && (
-        <div id="mobile-menu" onKeyDown={e => { if (e.key === "Escape" && !e.defaultPrevented) { setMobileOpen(false); mobileToggle.current?.focus(); } }} data-keep-dark className="lg:hidden absolute top-full left-0 w-full bg-[#111] shadow-xl py-6 px-6 flex flex-col gap-5 z-50 max-h-[80vh] overflow-y-auto">
-          <div className="md:hidden"><CatalogueSearch mobile onNavigate={() => setMobileOpen(false)} /></div>
+        <div id="mobile-menu" data-keep-dark className="lg:hidden absolute top-full left-0 w-full bg-[#111] shadow-xl py-6 px-6 flex flex-col gap-5 z-50 max-h-[80dvh] overflow-y-auto overscroll-contain">
           {NAV.map(item => (
             <MobileNavItem key={item.label} item={item} onClose={() => setMobileOpen(false)} />
           ))}

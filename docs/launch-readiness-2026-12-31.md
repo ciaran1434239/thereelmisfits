@@ -109,3 +109,22 @@ Live SQL verification (rollback-only): signup created a temporary profile after 
 ## 2027-01-01 — automated ingestion: local scheduler and two-stage replay safety
 
 Owner confirmed no hosted deployment exists. Main has no scheduled ingestion workflow; the development branch has an opt-in workflow for future deployment. Live DB at inspection: 42 review channels, one due film, zero automatic runs, 4,286 reviews. No paid providers invoked. Installed `harden_automation_stage_order` on live DB: both stages share claim lock, verify requires successful intake in same six-hour UTC window, and consumed slots expose prior status; stopped/failed/unknown replay cannot trigger verify. Rollback-only live SQL tests passed. Local worker uses existing .env.local credentials with a temporary machine token, disposable isolated Next project and bound loopback port, then shuts down. Optional macOS LaunchAgent installer (not installed remotely) checks local credentials and dependencies and schedules four windows a day with no immediate start. It can be removed with uninstall. Mac must be on/logged in; it is not a substitute for hosted production scheduling. Full fixture-backed HTTP lifecycle succeeded for intake and verification without provider calls; 207 production tests and TypeScript passed. Mac launchctl installation itself cannot be tested in this Linux environment; no actual scheduled review has yet been ingested. Two known pre-existing experimental coverage-pilot failures remain excluded.
+
+### 1 January 2027 — homepage delivery and mobile navigation
+- Stream regional discovery separately from the editorial lead, latest reviews and
+  charts. Hidden-gem and regional availability checks can run concurrently; shelf
+  order, score thresholds, deduplication and country qualification are unchanged.
+- Serve responsive TMDB backdrop/poster candidates with layout-specific widths;
+  prioritise the lead image, lazy-load lower illustrations. Smaller phones get
+  a single latest-review column at 360px and below.
+- Direct mobile search access, larger menu/search controls, Escape focus return,
+  outside-click dismissal, complementary panel exclusion and delayed hash support.
+- Fixture HTTP regression (3.5s simulated catalogue delay): top reviews/charts
+  arrived at 8.3s including cold dev compilation, regional shelves at 12.0s,
+  a 3.7s head start. Not a real-world load-time measurement. Final response
+  retained availability, correct regional film, responsive image sources and
+  excluded withheld fixture reviews.
+- Production unit regressions: 210 passed (experimental coverage-pilot suite
+  excluded as before). TypeScript passed. A mobile Playwright smoke spec is
+  included; browser binaries were unavailable in this environment, so visual
+  layout and actual touch/keyboard behaviour still need browser verification.

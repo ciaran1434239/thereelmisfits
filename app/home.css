@@ -1540,3 +1540,14 @@
   object-position: center;
   background: #191919;
 }
+
+/* On very narrow phones preserve readable review metadata instead of
+   squeezing two prominent critic cards into 145px columns. */
+@media (max-width: 360px) {
+  .rm-home .reviews-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .rm-home .section-heading {
+    flex-wrap: wrap;
+  }
+}
