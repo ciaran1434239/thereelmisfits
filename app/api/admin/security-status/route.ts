@@ -26,7 +26,7 @@ export async function GET() {
       success: true,
       ready: true,
       message:
-        "Server-only administrator access verified. Database permission lockdown can be scheduled.",
+        "Server-only administrator access verified. This verifies credentials only; database permissions are checked separately.",
     });
   } catch {
     return NextResponse.json({

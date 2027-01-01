@@ -7,7 +7,6 @@ import { notFound } from 'next/navigation';
 import { ArrowUpRight, ThumbsUp, ThumbsDown, Minus } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { tileClasses } from '@/lib/utils/score-tier';
-import { CommunityVote } from '@/components/movie/community-vote';
 import { AvatarImg } from '@/components/ui/avatar-img';
 import { getGameById, coverUrl, heroUrl } from '@/lib/igdb';
 
@@ -112,7 +111,7 @@ export default async function GamePage({ params }: { params: Promise<{ id: strin
             )}
 
             {/* Score tiles */}
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3">
               <div className={`rounded-xl p-4 text-center ${
                 recPct !== null
                   ? tileClasses(recPct)
@@ -132,7 +131,6 @@ export default async function GamePage({ params }: { params: Promise<{ id: strin
                     : `${totalReviews} ${totalReviews === 1 ? 'review' : 'reviews'}`}
                 </div>
               </div>
-              <CommunityVote movieId={gameId} initialVotes={[]} compact />
             </div>
 
             {/* Metadata */}

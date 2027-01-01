@@ -1,3 +1,4 @@
+import { isEditorialListId } from "@/lib/data/editorial-list-id";
 import { redirect, notFound } from "next/navigation";
 export default async function ListDetailPage({
   params,
@@ -5,6 +6,6 @@ export default async function ListDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  if (!/^[1-9]\d{0,14}$/.test(id)) notFound();
+  if (!isEditorialListId(id)) notFound();
   redirect(`/ranked/lists/${id}`);
 }

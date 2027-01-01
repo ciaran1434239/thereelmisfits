@@ -28,7 +28,7 @@ type ListRow = {
 };
 
 type ChartData = {
-  id: number;
+  id: string;
   title: string;
   subtitle: string | null;
   image_url: string | null;
@@ -41,7 +41,7 @@ type ChartData = {
 };
 
 type EntryData = {
-  id: number;
+  id: string;
   rank: number;
   title: string;
   year: string | null;
@@ -446,7 +446,7 @@ function ListEditorForm({
   onBack: () => void;
   onSaved: () => void;
 }) {
-  const [chartId, setChartId] = useState<number | null>(initial?.id ?? null);
+  const [chartId, setChartId] = useState<string | null>(initial?.id ?? null);
   const [title, setTitle] = useState(initial?.title ?? '');
   const [subtitle, setSubtitle] = useState(initial?.subtitle ?? '');
   const [coverUrl, setCoverUrl] = useState(initial?.image_url ?? '');
@@ -602,12 +602,12 @@ function ListEditorForm({
     setDirty(false);
     flashSaved();
     onSaved();
+    return id;
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [title, subtitle, coverUrl, tags, featured, rows, chartId]);
 
   async function publish() {
-    if (!chartId) { await save(); }
-    const id = chartId;
+    const id = await save();
     if (!id) return;
     const res = await fetch('/api/admin/charts', {
       method: 'POST',

@@ -635,7 +635,7 @@ function ToolsPanel({onReload}:{onReload:()=>void}) {
         ['lists','Editorial lists','Edit ranked lists and curated film collections.'],
         ['boxoffice','Box office data','Manage manually imported weekend totals. Use only current, sourced figures.'],
         ['maintenance','Channel maintenance','Refresh critic profile pictures only.'],
-        ['security','Database security','Verify the server-only key before locking down public database writes.'],
+        ['security','Database security','Check server-only administrator credentials.'],
       ] as const).map(([id,title,copy])=><button key={id} className={'rd-tool '+(panel===id?'active':'')} onClick={()=>setPanel(panel===id?null:id)}><strong>{title}</strong><span>{copy}</span><span className="rd-link">{panel===id?'Close':'Open'} <ArrowUpRight size={14}/></span></button>)}
     </div>
     {panel==='lists'&&<section className="rd-legacy"><ListsTab/></section>}

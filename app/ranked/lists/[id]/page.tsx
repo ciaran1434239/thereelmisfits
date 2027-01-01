@@ -1,3 +1,4 @@
+import { isEditorialListId } from "@/lib/data/editorial-list-id";
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
@@ -8,12 +9,12 @@ const TMDB_KEY = process.env.TMDB_API_KEY;
 
 export default async function ListDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  if (!/^[1-9]\d{0,14}$/.test(id)) notFound();
+  if (!isEditorialListId(id)) notFound();
 
   const { data: list } = await supabase
     .from('charts')
     .select('*, chart_entries(*)')
-    .eq('id', Number(id))
+    .eq('id', id)
     .eq('status', 'published')
     .single();
 

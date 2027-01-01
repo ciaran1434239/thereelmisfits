@@ -42,7 +42,8 @@ export async function POST(req: NextRequest) {
       category_tags:  category_tags ?? [],
       is_featured:    is_featured ?? false,
       status:         status ?? 'draft',
-      published_at:   status === 'published' ? new Date().toISOString() : null,
+      // Default CURRENT_DATE for drafts; the public policy uses status.
+      ...(status === 'published' ? { published_at: new Date().toISOString().slice(0, 10) } : {}),
       created_at:     new Date().toISOString(),
     }).select().single();
 
@@ -76,7 +77,7 @@ export async function POST(req: NextRequest) {
   if (body.action === 'publish_chart') {
     const { error } = await adminSupabase().from('charts').update({
       status:       'published',
-      published_at: new Date().toISOString(),
+      published_at: new Date().toISOString().slice(0, 10),
       updated_at:   new Date().toISOString(),
     }).eq('id', body.id);
     if (error) return NextResponse.json({ success: false, error: error.message }, { status: 500 });
@@ -96,7 +97,7 @@ export async function POST(req: NextRequest) {
   // ── upsert_entries (batch replace) ──────────────────────────────
   if (body.action === 'upsert_entries') {
     const { chart_id, entries } = body as {
-      chart_id: number;
+      chart_id: string;
       entries: {
         rank: number;
         movieId: number | null;
