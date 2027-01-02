@@ -8,6 +8,7 @@ import {
   targetIssue,
   type Source,
   type Medium,
+  type Extraction,
 } from "./policy.ts";
 import { incomingGuard } from "./incoming-guard.ts";
 import { resolveTarget, type CatalogMatch } from "./resolve.ts";
@@ -37,7 +38,11 @@ export async function evaluateReview(
   stored: StoredReview,
   keys: { ai: string; tmdb: string },
   model?: string,
-  ops = { extractReview, resolveTarget, verifyReview },
+  ops: {
+    extractReview: (source: Source, transcript: string, key: string, model?: string) => ReturnType<typeof extractReview>;
+    resolveTarget: typeof resolveTarget;
+    verifyReview: (source: Source, transcript: string, target: CatalogMatch, proposal: Extraction, key: string, model?: string) => ReturnType<typeof verifyReview>;
+  } = { extractReview, resolveTarget, verifyReview },
   candidate = false,
   advanced = false,
   incomingSafety = false,
