@@ -389,3 +389,19 @@ Independently identify the scope, medium and verdict before comparing the propos
     model,
   );
 }
+
+// Read-only evidence experiment: only a source excerpt can be returned.
+// A caller must retain the existing identity, verdict, rating, and quote.
+export async function retryVerdictEvidence(
+  source: Source, transcript: string, proposal: Extraction, key: string,
+): Promise<string | null> {
+  if (proposal.recommend === null || proposal.basis === "none") return null;
+  const result = await request(
+    key, "review_evidence_retry",
+    EXTRACTION_PROMPT + "\nEvidence-only recovery: the supplied proposal's subject, verdict and basis are fixed. Do not reinterpret or change them. Return one literal contiguous excerpt from the transcript proving the SAME overall verdict in the actual critic's voice, or null if no such evidence exists. Do not paraphrase, combine sentences, convert a rating into digits, or select an isolated sentiment against the overall conclusion. The proposal may be wrong: return null if it is not supported. Return only verdictEvidence.",
+    schema({ verdictEvidence: stringOrNull }), sourceParts(source, transcript, proposal),
+    (x): x is { verdictEvidence: string | null } => !!x && typeof x === "object" &&
+      "verdictEvidence" in x && (x.verdictEvidence === null || typeof x.verdictEvidence === "string"),
+  );
+  return result?.verdictEvidence ?? null;
+}
