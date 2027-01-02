@@ -43,6 +43,16 @@ export type CatalogueFailure =
   | "catalogue_network_error"
   | "catalogue_invalid_response";
 type FailureReporter = (failure: CatalogueFailure) => void;
+export type CatalogueUnconfirmed =
+  | "catalogue_search_too_broad"
+  | "catalogue_exact_title_missing"
+  | "catalogue_release_unconfirmed"
+  | "catalogue_year_mismatch"
+  | "catalogue_multiple_versions"
+  | "catalogue_cross_medium_ambiguous"
+  | "catalogue_target_evidence_unconfirmed"
+  | "ambiguous_catalogue_match";
+type UnconfirmedReporter = (reason: CatalogueUnconfirmed) => void;
 function httpFailure(status: number): CatalogueFailure {
   return status === 401 || status === 403 ? "catalogue_access_denied"
     : status === 402 || status === 429 ? "catalogue_rate_limited"
@@ -61,6 +71,7 @@ async function tmdbSearch(
   candidate = false,
   explicitYear?: number,
   onFailure?: FailureReporter,
+  onUnconfirmed?: UnconfirmedReporter,
 ): Promise<TmdbHit[] | null> {
   const fail = (reason: CatalogueFailure) => {
     onFailure?.(reason);
@@ -105,7 +116,11 @@ async function tmdbSearch(
     };
     const first = await pages(1);
     // A successful but overly broad search remains an editorial uncertainty.
-    if (!first || first.total_pages > (candidate ? 15 : 5)) return null;
+    if (!first) return null;
+    if (first.total_pages > (candidate ? 15 : 5)) {
+      onUnconfirmed?.("catalogue_search_too_broad");
+      return null;
+    }
     if (first.total_pages > 1 && !first.results.length) return fail("catalogue_invalid_response");
     const rest = await Promise.all(
       Array.from({ length: Math.max(0, first.total_pages - 1) }, (_, i) => pages(i + 2)),
@@ -171,6 +186,7 @@ export function chooseTmdbMatch(
   transcript?: string,
   candidate = false,
   allowExactEpisode = false,
+  onUnconfirmed?: UnconfirmedReporter,
 ): CatalogMatch | null {
   if (
     identityIssue(identity, source, transcript, candidate, allowExactEpisode) ||
@@ -183,11 +199,12 @@ export function chooseTmdbMatch(
   const other = identity.medium === "movie" ? shows : movies;
   const opposite = identity.medium === "movie" ? "tv" : "movie";
   const date = Date.parse(source.publishedAt);
-  const ownCandidates = own
+  const exactCandidates = own
     .map((h) =>
       matchHit(h, identity.medium as "movie" | "tv", identity, candidate),
     )
-    .filter((h): h is CatalogMatch => !!h)
+    .filter((h): h is CatalogMatch => !!h);
+  const ownCandidates = exactCandidates
     .filter(
       (h) =>
         Number.isFinite(Date.parse(h.releaseDate)) &&
@@ -198,7 +215,20 @@ export function chooseTmdbMatch(
   const unique = [
     ...new Map(ownCandidates.map((h) => [h.id, h])).values(),
   ].filter((h) => year === null || Number(h.releaseDate.slice(0, 4)) === year);
-  if (unique.length !== 1) return null;
+  if (unique.length !== 1) {
+    // Diagnostics only: keep the original match decision exactly as before.
+    // Detect title existence independently of release date (matchHit requires one).
+    const exactNameExists = own.some(h =>
+      !(identity.medium === "tv" && BLOCKED_SHOWS.has(h.id)) &&
+      [identity.medium === "movie" ? h.title : h.name,
+        identity.medium === "movie" ? h.original_title : h.original_name]
+        .some(n => n && catalogueTitle(n, candidate) === catalogueTitle(identity.title!, candidate)));
+    onUnconfirmed?.(unique.length > 1 ? "catalogue_multiple_versions"
+      : ownCandidates.length > 0 ? "catalogue_year_mismatch"
+      : exactCandidates.length > 0 || exactNameExists ? "catalogue_release_unconfirmed"
+      : "catalogue_exact_title_missing");
+    return null;
+  }
   const match = unique[0]!;
   // Canonical translated title can differ from title in the source; defer rather than guess.
   if (
@@ -210,8 +240,10 @@ export function chooseTmdbMatch(
       candidate,
       allowExactEpisode,
     )
-  )
+  ) {
+    onUnconfirmed?.("catalogue_target_evidence_unconfirmed");
     return null;
+  }
   const crossMedium = other
     .map((h) =>
       matchHit(
@@ -241,7 +273,10 @@ export function chooseTmdbMatch(
       explicitlyYear(text, titleYear);
     const tvCue =
       televisionCue(text) || /\b(?:tv|series|season)\s+review\b/i.test(text);
-    if (identity.medium === "movie" ? !filmCue || tvCue : !tvCue) return null;
+    if (identity.medium === "movie" ? !filmCue || tvCue : !tvCue) {
+      onUnconfirmed?.("catalogue_cross_medium_ambiguous");
+      return null;
+    }
   }
   return match;
 }
@@ -254,6 +289,7 @@ export async function resolveTarget(
   allowExactEpisode = false,
   yearAwarePreview = false,
   onFailure?: FailureReporter,
+  onUnconfirmed?: UnconfirmedReporter,
 ): Promise<CatalogMatch | null> {
   if (
     identityIssue(identity, source, transcript, candidate, allowExactEpisode) ||
@@ -310,8 +346,8 @@ export async function resolveTarget(
     !televisionCue(source.title + " " + (identity.thumbnailText ?? ""));
   const searchYear = narrowed ? year : undefined;
   const [movies, shows] = await Promise.all([
-    tmdbSearch(identity.title, "movie", tmdbKey, candidate, searchYear, onFailure),
-    tmdbSearch(identity.title, "tv", tmdbKey, candidate, searchYear, onFailure),
+    tmdbSearch(identity.title, "movie", tmdbKey, candidate, searchYear, onFailure, onUnconfirmed),
+    tmdbSearch(identity.title, "tv", tmdbKey, candidate, searchYear, onFailure, onUnconfirmed),
   ]);
   if (!movies || !shows) return null;
   // A later-season review must use that season's own air date, not the
@@ -373,6 +409,7 @@ export async function resolveTarget(
     transcript,
     candidate,
     allowExactEpisode,
+    onUnconfirmed,
   );
   return match && searchYear !== undefined
     ? { ...match, yearSearch: searchYear }
@@ -381,7 +418,7 @@ export async function resolveTarget(
 
 export type CatalogueResolution =
   | { kind: "matched"; target: CatalogMatch }
-  | { kind: "unconfirmed" }
+  | { kind: "unconfirmed"; reason: CatalogueUnconfirmed }
   | { kind: "error"; reason: CatalogueFailure };
 
 // Detailed operational result for intake and new review verification.
@@ -391,8 +428,9 @@ export async function resolveTargetDetailed(
   candidate = false, allowExactEpisode = false, yearAwarePreview = false,
 ): Promise<CatalogueResolution> {
   const failures = new Set<CatalogueFailure>();
+  let unconfirmed: CatalogueUnconfirmed = "ambiguous_catalogue_match";
   const target = await resolveTarget(identity, source, key, transcript,
-    candidate, allowExactEpisode, yearAwarePreview, failure => failures.add(failure));
+    candidate, allowExactEpisode, yearAwarePreview, failure => failures.add(failure), reason => { unconfirmed = reason; });
   // Both movie and TV queries run concurrently. Select a deterministic
   // priority, preferring a provider-wide fault over a malformed response.
   const priority: CatalogueFailure[] = [
@@ -402,5 +440,5 @@ export async function resolveTargetDetailed(
   ];
   const reason = priority.find(failure => failures.has(failure));
   if (reason) return { kind: "error", reason };
-  return target ? { kind: "matched", target } : { kind: "unconfirmed" };
+  return target ? { kind: "matched", target } : { kind: "unconfirmed", reason: unconfirmed };
 }

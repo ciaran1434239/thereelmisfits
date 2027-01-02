@@ -80,7 +80,7 @@ export async function GET(req: NextRequest) {
       contentType: classification?.medium ?? null,
       scope: classification?.scope ?? null,
       thumbnailText: classification?.thumbnailText ?? null,
-      issue: issue ?? (lookup?.kind === "error" ? lookup.reason : !match ? "catalogue_match_unconfirmed" : null),
+      issue: issue ?? (lookup && lookup.kind !== "matched" ? lookup.reason : !match ? "catalogue_match_unconfirmed" : null),
     },
     tmdbMatch:
       match && match.medium !== "game"

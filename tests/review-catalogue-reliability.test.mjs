@@ -47,13 +47,20 @@ test("incomplete pagination cannot discard a possible competing adaptation",asyn
    assert.deepEqual(await resolveTargetDetailed(movie,source,"secret",transcript),{kind:"error",reason});
  }
  globalThis.fetch=async u=>!isMovie(u)?results():new URL(u).searchParams.get("page")==="1"?results([hit],2,1):results([{...hit,id:2}],2,2);
- assert.deepEqual(await resolveTargetDetailed(movie,source,"secret",transcript),{kind:"unconfirmed"});
+ assert.deepEqual(await resolveTargetDetailed(movie,source,"secret",transcript),{kind:"unconfirmed",reason:"catalogue_multiple_versions"});
 });
 test("empty, ambiguous and overly broad complete results stay unconfirmed; unique exact match still works",async t=>{
  const orig=globalThis.fetch;t.after(()=>{globalThis.fetch=orig;});
- for(const response of [()=>results([],0),()=>results([hit,{...hit,id:2}]),()=>results([hit],6)]){
+ for(const [response,reason] of [
+   [()=>results([],0),"catalogue_exact_title_missing"],
+   [()=>results([hit,{...hit,id:2}]),"catalogue_multiple_versions"],
+   [()=>results([hit],6),"catalogue_search_too_broad"],
+   [()=>results([{...hit,release_date:"2027-01-01"}]),"catalogue_release_unconfirmed"],
+   [()=>results([{...hit,release_date:""}]),"catalogue_release_unconfirmed"],
+   [()=>results([{...hit,release_date:"2024-01-01"}]),"catalogue_year_mismatch"],
+ ]){
    globalThis.fetch=async u=>isMovie(u)?response():results();
-   assert.deepEqual(await resolveTargetDetailed(movie,source,"secret",transcript),{kind:"unconfirmed"});
+   assert.deepEqual(await resolveTargetDetailed(movie,source,"secret",transcript),{kind:"unconfirmed",reason});
  }
  globalThis.fetch=async u=>isMovie(u)?results([hit]):results();
  const match=await resolveTargetDetailed(movie,source,"secret",transcript);
@@ -79,7 +86,7 @@ test("a failed season lookup for a competing series never resolves to the surviv
  failure=()=>new Response("",{status:404});
  assert.equal((await resolveTargetDetailed(tv,s,"secret")).target?.id,10);
  failure=()=>json({season_number:2,air_date:"2025-02-01"});
- assert.deepEqual(await resolveTargetDetailed(tv,s,"secret"),{kind:"unconfirmed"});
+ assert.deepEqual(await resolveTargetDetailed(tv,s,"secret"),{kind:"unconfirmed",reason:"catalogue_multiple_versions"});
 });
 test("production evaluator leaves source pending on TMDB failure, while exact ambiguity remains held",async t=>{
  const orig=globalThis.fetch;t.after(()=>{globalThis.fetch=orig;});
@@ -96,4 +103,17 @@ test("production evaluator leaves source pending on TMDB failure, while exact am
    assert.equal(result.kind,kind);assert.equal(result.reason,expected);
    assert.equal(calls,1); // no independent verifier until target is confirmed
  }
+});
+
+test("cross-medium ambiguity and unsupported older releases have distinct diagnostics without changing nullable resolution",async t=>{
+ const orig=globalThis.fetch;t.after(()=>{globalThis.fetch=orig;});
+ const ambiguous={...source,title:"Example Movie Review".replace(" Movie Review"," Review")};
+ const identity={...movie,title:"Example",evidence:"Example",year:null};
+ const film={id:1,title:"Example",release_date:"2025-12-01"};
+ globalThis.fetch=async u=>isMovie(u)?results([film]):results([{id:2,name:"Example",first_air_date:"2025-12-01"}]);
+ assert.deepEqual(await resolveTargetDetailed(identity,ambiguous,"secret"),{kind:"unconfirmed",reason:"catalogue_cross_medium_ambiguous"});
+ assert.equal(await resolveTarget(identity,ambiguous,"secret"),null);
+ globalThis.fetch=async u=>isMovie(u)?results([{...film,release_date:"2001-01-01"}]):results();
+ assert.deepEqual(await resolveTargetDetailed(identity,ambiguous,"secret"),{kind:"unconfirmed",reason:"catalogue_target_evidence_unconfirmed"});
+ assert.equal(await resolveTarget(identity,ambiguous,"secret"),null);
 });

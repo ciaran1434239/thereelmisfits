@@ -89,6 +89,13 @@ export function humanReason(reason?: string) {
     catalogue_match_unconfirmed:
       "The exact film or series could not be confirmed",
     ambiguous_catalogue_match: "The catalogue did not establish a unique title and version",
+    catalogue_search_too_broad: "Too many catalogue results to check safely",
+    catalogue_exact_title_missing: "No exact film or series title was found",
+    catalogue_release_unconfirmed: "The matching title has no confirmed eligible release date",
+    catalogue_year_mismatch: "The review year does not match the eligible catalogue release",
+    catalogue_multiple_versions: "More than one version matches this title and year",
+    catalogue_cross_medium_ambiguous: "Both a film and a series match; the source does not establish which",
+    catalogue_target_evidence_unconfirmed: "The catalogue title or version is not supported by the source evidence",
     catalogue_access_denied: "Catalogue access denied; check the TMDB credentials",
     catalogue_rate_limited: "Catalogue service rate or quota limit reached",
     catalogue_provider_error: "Catalogue service unavailable; retry later",

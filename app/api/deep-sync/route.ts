@@ -448,21 +448,20 @@ async function runImport(req: NextRequest, historical?: HistoricalTarget) {
               outcome = terminalOutcome("held", "nonfilm_automation_deferred");
             else {
               const lookup = await resolveTargetDetailed(identity, source, tmdb);
-              const target = lookup.kind === "matched" ? lookup.target : null;
               if (lookup.kind === "error")
                 outcome = retryOutcome(lookup.reason, claim.attempts);
-              else if (!target)
-                outcome = terminalOutcome("held", "ambiguous_catalogue_match");
+              else if (lookup.kind === "unconfirmed")
+                outcome = terminalOutcome("held", lookup.reason);
               else if (
                 historical &&
-                !matchesHistoricalTarget(historical.movieId, target)
+                !matchesHistoricalTarget(historical.movieId, lookup.target)
               ) {
                 outcome = terminalOutcome("held", "historical_target_mismatch");
-                await finishJob(claim, outcome, title, target);
+                await finishJob(claim, outcome, title, lookup.target);
                 issue(upload.id, outcome.reason);
                 continue;
               } else {
-                const result = await storePending(source, target, claim);
+                const result = await storePending(source, lookup.target, claim);
                 if (result.status === "queued") {
                   added++;
                   continue;
@@ -471,7 +470,7 @@ async function runImport(req: NextRequest, historical?: HistoricalTarget) {
                   result.status === "retry"
                     ? retryOutcome(result.reason, claim.attempts)
                     : terminalOutcome(result.status, result.reason);
-                await finishJob(claim, outcome, title, target);
+                await finishJob(claim, outcome, title, lookup.target);
                 if (outcome.status === "duplicate") skipped++;
                 else issue(upload.id, outcome.reason);
                 if (result.reason === "database_stage_unconfirmed") {
