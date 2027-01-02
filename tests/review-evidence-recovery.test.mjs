@@ -7,6 +7,9 @@ const p={identity:{status:"review",title:"Dune Part Two",medium:"movie",year:202
 test("only exact movie title evidence is repaired, without changing the proposal",()=>{
   assert.deepEqual(repairMovieIdentity(p,source,transcript),{...p,identity:{...p.identity,evidence:source.title}});
   assert.equal(repairMovieIdentity(p,{...source,title:"Dune Part 2 Review"},transcript),null);
+  assert.equal(repairMovieIdentity(p,source,"I watched some different film and recommend it."),null);
+  assert.equal(repairMovieIdentity(p,{...source,title:"Dune Part Two Review plus another film"},transcript),null);
+  assert.equal(repairMovieIdentity({...p,recommend:null,basis:"none"},source,transcript),null);
   assert.equal(repairMovieIdentity(p,{...source,title:"Dune Part Two HBO series review"},transcript),null);
   assert.equal(repairMovieIdentity({...p,identity:{...p.identity,evidence:"HBO series"}},source,transcript),null);
   assert.equal(repairMovieIdentity({...p,identity:{...p.identity,scope:"episode"}},source,transcript),null);
@@ -68,4 +71,50 @@ test("verdict repair uses at most one evidence request and a new independent che
   assert.equal(result.candidate.kind,"verified");
   assert.equal(result.candidate.result.recommend,true);
   assert.equal(retries,1);assert.equal(checks,2);
+});
+
+test("recovery cannot inspect or change a verdict based on metadata alone",async()=>{
+ const result=await compareEvidenceRecovery(source,"I watched a different film and I recommend this movie to everybody.",{id:1,medium:"movie",season:null,channelId:"c"},{ai:"",tmdb:""},{
+   extractReview:async()=>p,
+   resolveTarget:async()=>{throw Error("must not resolve missing spoken identity");},
+   verifyReview:async()=>{throw Error("must not verify missing spoken identity");},
+   retryVerdictEvidence:async()=>{throw Error("must not retry");}
+ });
+ assert.equal(result.baseline.reason,"unverified_identity_evidence");
+ assert.equal(result.candidate,null);
+});
+
+test("identity-only pilot preserves both verdict directions and never requests verdict repair",async()=>{
+ const target={id:1,title:"Dune Part Two",medium:"movie",releaseDate:"2024-03-01",season:null};
+ for(const [recommend,evidence] of [[true,"I recommend this film to everybody."],[false,"I do not recommend this film to anybody."]]){
+   const text="I watched Dune Part Two. "+evidence;
+   const prop={...p,recommend,verdictEvidence:evidence};
+   let checks=0;
+   const ops={
+     extractReview:async()=>prop,resolveTarget:async()=>target,
+     verifyReview:async(s,t,tar,extraction)=>{checks++;assert.equal(extraction.recommend,recommend);assert.equal(extraction.verdictEvidence,evidence);return {identity:"confirmed",recommend,verdictSupported:true,quoteSupported:false,firsthandVerdictSupported:true,channelVerdictSupported:true};},
+     retryVerdictEvidence:async()=>{throw Error("identity-only never requests verdict repair");}
+   };
+   const result=await compareEvidenceRecovery(source,text,{id:1,medium:"movie",season:null,channelId:"c"},{ai:"",tmdb:""},ops,{identityOnly:true});
+   assert.equal(result.baseline.reason,"unverified_identity_evidence");
+   assert.equal(result.candidate.kind,"verified");
+   assert.equal(result.candidate.result.recommend,recommend);
+   assert.equal(checks,1);
+ }
+});
+test("identity-only pilot does not turn a neutral or partial TV or multiple-film proposal into a vote",async()=>{
+ for(const [s,prop] of [
+   [source,{...p,recommend:null,basis:"none"}],
+   [{...source,title:"Dune Part Two Review plus another movie"},p],
+   [{...source,title:"Dune Part Two HBO series review"},p],
+   [source,{...p,identity:{...p.identity,medium:"tv",season:1,scope:"season"}}],
+ ]){
+   const r=await compareEvidenceRecovery(s,transcript,{id:1,medium:"movie",season:null,channelId:"c"},{ai:"",tmdb:""},{
+     extractReview:async()=>prop,
+     resolveTarget:async()=>{throw Error("must not resolve rejected identity");},
+     verifyReview:async()=>{throw Error("must not verify rejected identity");},
+     retryVerdictEvidence:async()=>{throw Error("must not retry verdict");},
+   },{identityOnly:true});
+   assert.equal(r.candidate,null);
+ }
 });

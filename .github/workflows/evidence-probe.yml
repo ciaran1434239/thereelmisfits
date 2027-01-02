@@ -1,0 +1,32 @@
+name: Bounded read-only evidence probe
+on:
+  push:
+    branches: [remote-evidence-controls-20270102]
+    paths:
+      - '.github/workflows/evidence-probe.yml'
+      - 'scripts/evidence-probe/**'
+permissions:
+  contents: read
+concurrency:
+  group: evidence-controls-20270102
+  cancel-in-progress: false
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - run: node --test tests/review-evidence-recovery.test.mjs
+      - name: Compare exact-evidence recovery on six source-locked controls
+        env:
+          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
+          RAPIDAPI_KEY: ${{ secrets.RAPIDAPI_KEY }}
+          SUPADATA_API_KEY: ${{ secrets.SUPADATA_API_KEY }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
+        run: node scripts/evidence-probe/probe.mjs
