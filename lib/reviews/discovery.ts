@@ -252,6 +252,73 @@ export function intakePriority(upload: IntakeUpload): Priority {
     : "other";
 }
 
+// Scheduled intake is film-only. Prefer explicit whole-film review framing,
+// while retaining generic and opinion-led titles. A suspected non-film or
+// roundup title is a low spending priority, not an eligibility decision.
+export type FilmIntakePriority = "due" | "film" | "review" | "other" | "background";
+
+export function filmIntakePriority(upload: IntakeUpload): FilmIntakePriority {
+  if (upload.due) return "due";
+  const title = upload.title;
+  if (
+    /\b(?:seasons?\s+\d+|(?:episodes?|eps?\.?)\s*\d+|s\d{1,2}e\d{1,3}|(?:tv|web|(?:television|anime))\s+(?:series|show)\s+review|(?:series|season|episode)\s+review|trailer\s+(?:review|reaction|breakdown)|review\s+roundup|tier\s+list|box\s+office|charts\s+with\s+dan|friday\s+night\s+tights|honou?rable\s+mentions)\b/i.test(title) ||
+    /\b(?:top\s+\d+|(?:best|worst|most\s+anticipated|most\s+underrated)\s+(?:\w+\s+){0,2}(?:movies|films|shows|games)\b|rank(?:ed|ing)\s+(?:every|all|the\s+best))\b/i.test(title)
+  ) return "background";
+  if (/\b(?:movie|film)\s+reviews?\b/i.test(title)) return "film";
+  return intakePriority(upload) === "review" ? "review" : "other";
+}
+
+export function* orderFilmIntakeCandidates<T>(
+  work: Work<T>[],
+): Generator<PlannedSource<T>> {
+  const tiers = ["due", "film", "review", "other", "background"] as const;
+  const pools = Object.fromEntries(tiers.map(t => [t, []])) as unknown as
+    Record<FilmIntakePriority, PlannedSource<T>[][]>;
+  for (const { creator, uploads } of work) {
+    const queues = Object.fromEntries(tiers.map(t => [t, []])) as unknown as
+      Record<FilmIntakePriority, PlannedSource<T>[]>;
+    for (const upload of uploads)
+      queues[filmIntakePriority(upload)].push({ creator, upload });
+    for (const tier of tiers)
+      if (queues[tier].length) pools[tier].push(queues[tier]);
+  }
+  function* roundRobin(queues: PlannedSource<T>[][]) {
+    for (let i = 0; queues.some(q => q.length > i); i++)
+      for (const q of queues) if (q[i]) yield q[i]!;
+  }
+  const it = {
+    due: roundRobin(pools.due),
+    film: roundRobin(pools.film),
+    review: roundRobin(pools.review),
+    other: roundRobin(pools.other),
+    background: roundRobin(pools.background),
+  };
+  // Six-slot budget: up to three explicit film reviews; one due retry,
+  // one generic review and one opinion-led title when available.
+  // Unused slots fall through to the remaining pools. Background titles
+  // still remain available when higher-priority work has been exhausted.
+  const pattern = ["due", "film", "film", "review", "film", "other"] as const;
+  while (true) {
+    let found = false;
+    for (const tier of pattern) {
+      let next = it[tier].next();
+      if (next.done) {
+        for (const fallback of ["film", "review", "other", "due"] as const) {
+          if (fallback === tier) continue;
+          next = it[fallback].next();
+          if (!next.done) break;
+        }
+      }
+      if (!next.done) {
+        found = true;
+        yield next.value;
+      }
+    }
+    if (!found) break;
+  }
+  yield* it.background;
+}
+
 export function* orderIntakeCandidates<T>(
   work: Work<T>[],
 ): Generator<PlannedSource<T>> {

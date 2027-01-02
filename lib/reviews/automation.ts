@@ -115,6 +115,14 @@ export function automationSummary(
                   queueSampleUnvisited: count("queueSampleUnvisited"),
                   channelsScheduled: count("channelsScheduled"),
                   rosterChannels: count("rosterChannels"),
+                  ...(d.selectedPriorities && typeof d.selectedPriorities === "object"
+                    ? { selectedPriorities: Object.fromEntries(
+                      ["due","film","review","other","background"].map(tier => {
+                        const v = (d.selectedPriorities as Record<string, unknown>)[tier];
+                        return [tier, typeof v === "number" && Number.isSafeInteger(v) && v >= 0 ? v : 0];
+                      }),
+                    ) }
+                    : {}),
                 }
               : {}),
             channelsIncomplete: incomplete,

@@ -8,6 +8,8 @@ import { storePending } from "@/lib/reviews/persist";
 import {
   discoverChannelPlaylists,
   orderIntakeCandidates,
+  orderFilmIntakeCandidates,
+  filmIntakePriority,
   summarizeDiscovery,
   type Upload,
 } from "@/lib/reviews/discovery";
@@ -364,7 +366,11 @@ async function runImport(req: NextRequest, historical?: HistoricalTarget) {
       0,
     );
   }
-  outer: for (const { creator, upload } of orderIntakeCandidates(work)) {
+  const selectedPriorities = { due: 0, film: 0, review: 0, other: 0, background: 0 };
+  const ordered = automation
+    ? orderFilmIntakeCandidates(work)
+    : orderIntakeCandidates(work);
+  outer: for (const { creator, upload } of ordered) {
     if (Date.now() - started > 205000) {
       timedOut = true;
       break outer;
@@ -410,6 +416,7 @@ async function runImport(req: NextRequest, historical?: HistoricalTarget) {
       continue;
     }
     attempted++;
+    if (automation) selectedPriorities[filmIntakePriority(upload)]++;
     let title = upload.title;
     let outcome: JobOutcome;
     try {
@@ -517,6 +524,7 @@ async function runImport(req: NextRequest, historical?: HistoricalTarget) {
           channelsScheduled: scanCreators.length,
           storedDiscoverySources,
           queuedDiscoverySources,
+          selectedPriorities,
           queueSampleUnvisited: work
             .flatMap((w) => w.uploads)
             .filter((u) => !visitedIds.has(u.id)).length,

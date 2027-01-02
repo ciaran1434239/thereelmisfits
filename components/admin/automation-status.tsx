@@ -133,6 +133,16 @@ export function AutomationStatus() {
                           missing captions · {count(s.failed)} failed
                         </p>
                       )}
+                      {r.stage === "intake" && !!s.selectedPriorities &&
+                        typeof s.selectedPriorities === "object" && (
+                          <p className="rd-muted">
+                            Intake mix: {count((s.selectedPriorities as Record<string, unknown>).film)} explicit film ·{" "}
+                            {count((s.selectedPriorities as Record<string, unknown>).review)} general review ·{" "}
+                            {count((s.selectedPriorities as Record<string, unknown>).other)} unmarked ·{" "}
+                            {count((s.selectedPriorities as Record<string, unknown>).due)} retries ·{" "}
+                            {count((s.selectedPriorities as Record<string, unknown>).background)} lower priority
+                          </p>
+                        )}
                       {!!s.budgetReached && (
                         <p>
                           Intake budget reached; outstanding uploads can be

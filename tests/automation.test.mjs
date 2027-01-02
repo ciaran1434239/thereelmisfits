@@ -217,3 +217,12 @@ test("only a confirmed completed replay unlocks the following stage", async () =
     assert.deepEqual(calls, previousStatus === "completed" ? ["intake","verify"] : ["intake"]);
   }
 });
+
+test("records only numeric intake selection counts, not source information", () => {
+  const r = automationSummary("intake", {
+    success: true, queuedDiscoverySources: 42,
+    selectedPriorities: { film: 3, review: 1, other: 1, due: 1, background: "private title", extra: "private data" },
+  }, true);
+  assert.deepEqual(r.summary.selectedPriorities, { due: 1, film: 3, review: 1, other: 1, background: 0 });
+  assert.ok(!JSON.stringify(r).includes("private"));
+});

@@ -106,3 +106,26 @@ The optional starter list contains eight researched reviewer channels not
 present in the roster when checked on 2027-01-02. It only appends addresses to
 the form; it never enrolls them automatically. Individual videos still undergo
 normal review, creator and title verification.
+
+
+### Film-first intake ordering (2027-01-02)
+
+The live roster was expanded from 42 to 83 review channels after verifying all
+41 new canonical identities through the YouTube API. No review or verdict was
+created in that enrollment. The last 48 hours of intake jobs included 21
+attempts: nine metadata non-reviews, six TV scope issues, four queued, and two
+other held cases. The persistent discovery table was still empty, indicating
+that the running Mac worker had not yet picked up the discovery-queue update.
+
+Within the same six-attempt automatic intake budget, prioritise explicit film
+reviews, with reserved opportunities for due retries, generic review titles
+and unmarked opinions. Numeric episode/season titles, series reviews,
+rankings, trailer commentary and box-office updates move to a lower-priority
+pool. They are not deleted or permanently excluded. Manual/TV intake and
+all source, catalogue, transcript and verdict checks remain unchanged.
+The private run summary records the five selection counts so the operator
+can compare actual queue yield without recording titles or captions.
+
+The new ordering takes effect after the local worker receives the code update.
+Do not infer improved publication accuracy or volume from title-based
+scheduling tests. Check subsequent run summaries before raising API budgets.
