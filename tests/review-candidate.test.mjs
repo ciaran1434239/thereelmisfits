@@ -327,8 +327,10 @@ test("candidate catalogue can check later pages but never assumes uniqueness fro
     const movie = u.pathname.endsWith("/movie");
     requests.push([movie, page]);
     const results =
-      movie && page === 6
-        ? [{ id: 123, title: "The Great Film", release_date: "2026-12-01" }]
+      movie
+        ? page === 6
+          ? [{ id: 123, title: "The Great Film", release_date: "2026-12-01" }]
+          : [{ id: 200 + page, title: "Unrelated Film " + page, release_date: "2026-12-01" }]
         : [];
     return new Response(
       JSON.stringify({ total_pages: movie ? 6 : 1, results }),

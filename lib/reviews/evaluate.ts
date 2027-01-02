@@ -11,7 +11,7 @@ import {
   type Extraction,
 } from "./policy.ts";
 import { incomingGuard } from "./incoming-guard.ts";
-import { resolveTarget, type CatalogMatch } from "./resolve.ts";
+import { resolveTarget, resolveTargetDetailed, type CatalogueFailure, type CatalogMatch } from "./resolve.ts";
 
 export type StoredReview = {
   id: number;
@@ -40,7 +40,7 @@ export async function evaluateReview(
   model?: string,
   ops: {
     extractReview: (source: Source, transcript: string, key: string, model?: string) => ReturnType<typeof extractReview>;
-    resolveTarget: typeof resolveTarget;
+    resolveTarget: (identity: Extraction["identity"], source: Source, key: string, transcript?: string, candidate?: boolean) => ReturnType<typeof resolveTarget>;
     verifyReview: (source: Source, transcript: string, target: CatalogMatch, proposal: Extraction, key: string, model?: string) => ReturnType<typeof verifyReview>;
   } = { extractReview, resolveTarget, verifyReview },
   candidate = false,
@@ -123,15 +123,22 @@ export const evaluateIncomingReview = async (
     // Only production incoming jobs need operational failure detail. The
     // historical audit and benchmark retain their existing result contract.
     let failure: ModelFailure | undefined;
+    let catalogueFailure: CatalogueFailure | undefined;
     const result = await evaluateReview(
       source, transcript, stored, keys, undefined,
       {
         extractReview: (s, t, k, m) => extractReview(s, t, k, m, f => { failure = f; }),
-        resolveTarget,
+        resolveTarget: async (identity, s, key, t, candidate) => {
+          const lookup = await resolveTargetDetailed(identity, s, key, t, candidate);
+          if (lookup.kind === "error") catalogueFailure = lookup.reason;
+          return lookup.kind === "matched" ? lookup.target : null;
+        },
         verifyReview: (s, t, target, p, k, m) => verifyReview(s, t, target, p, k, m, f => { failure = f; }),
       },
       false, false, true,
     );
+    if (result.kind === "held" && result.reason === "catalogue_match_unconfirmed" && catalogueFailure)
+      return { kind: "error" as const, reason: catalogueFailure, target: null };
     if (result.kind === "error" && failure) {
       const stage = result.reason === "extraction_unavailable" ? "extraction"
         : result.reason === "verification_unavailable" ? "verification" : null;

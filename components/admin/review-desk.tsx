@@ -88,6 +88,14 @@ export function humanReason(reason?: string) {
       "The original video appears to review a different production",
     catalogue_match_unconfirmed:
       "The exact film or series could not be confirmed",
+    ambiguous_catalogue_match: "The catalogue did not establish a unique title and version",
+    catalogue_access_denied: "Catalogue access denied; check the TMDB credentials",
+    catalogue_rate_limited: "Catalogue service rate or quota limit reached",
+    catalogue_provider_error: "Catalogue service unavailable; retry later",
+    catalogue_request_rejected: "Catalogue service rejected the request",
+    catalogue_timeout: "Catalogue lookup timed out; retry later",
+    catalogue_network_error: "Catalogue connection failed; retry later",
+    catalogue_invalid_response: "Catalogue search was incomplete or returned invalid data; retry later",
     wrong_creator: "The source channel does not match the stored critic",
     transcript_missing_unusable_or_too_long:
       "A complete usable transcript was unavailable",

@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { adminSupabase } from "@/lib/supabase-admin";
 import { classifyMetadata } from "@/lib/reviews/model";
 import { fetchVideoSource } from "@/lib/reviews/source";
-import { resolveTarget } from "@/lib/reviews/resolve";
+import { resolveTargetDetailed } from "@/lib/reviews/resolve";
 import {
   identityIssue,
   episodeCue,
@@ -59,14 +59,15 @@ export async function GET(req: NextRequest) {
   const issue = classification
     ? identityIssue(classification, source)
     : "classification_unavailable";
-  const match =
+  const lookup =
     classification && !issue
-      ? await resolveTarget(
+      ? await resolveTargetDetailed(
           classification,
           source,
           process.env.TMDB_API_KEY ?? "",
         )
       : null;
+  const match = lookup?.kind === "matched" ? lookup.target : null;
   return NextResponse.json({
     success: true,
     videoId,
@@ -79,7 +80,7 @@ export async function GET(req: NextRequest) {
       contentType: classification?.medium ?? null,
       scope: classification?.scope ?? null,
       thumbnailText: classification?.thumbnailText ?? null,
-      issue: issue ?? (!match ? "catalogue_match_unconfirmed" : null),
+      issue: issue ?? (lookup?.kind === "error" ? lookup.reason : !match ? "catalogue_match_unconfirmed" : null),
     },
     tmdbMatch:
       match && match.medium !== "game"

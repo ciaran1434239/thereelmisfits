@@ -34,50 +34,92 @@ export type CatalogMatch = Target & {
 };
 const BLOCKED_SHOWS = new Set([321564, 101978]);
 type SearchResult = { results: TmdbHit[]; total_pages: number };
+export type CatalogueFailure =
+  | "catalogue_access_denied"
+  | "catalogue_rate_limited"
+  | "catalogue_provider_error"
+  | "catalogue_request_rejected"
+  | "catalogue_timeout"
+  | "catalogue_network_error"
+  | "catalogue_invalid_response";
+type FailureReporter = (failure: CatalogueFailure) => void;
+function httpFailure(status: number): CatalogueFailure {
+  return status === 401 || status === 403 ? "catalogue_access_denied"
+    : status === 402 || status === 429 ? "catalogue_rate_limited"
+    : status === 408 ? "catalogue_timeout"
+    : status >= 500 ? "catalogue_provider_error" : "catalogue_request_rejected";
+}
+function exceptionFailure(error: unknown): CatalogueFailure {
+  return error instanceof SyntaxError ? "catalogue_invalid_response"
+    : error instanceof Error && ["AbortError", "TimeoutError"].includes(error.name)
+      ? "catalogue_timeout" : "catalogue_network_error";
+}
 async function tmdbSearch(
   title: string,
   type: "movie" | "tv",
   key: string,
   candidate = false,
   explicitYear?: number,
+  onFailure?: FailureReporter,
 ): Promise<TmdbHit[] | null> {
-  if (!key) return null;
+  const fail = (reason: CatalogueFailure) => {
+    onFailure?.(reason);
+    return null;
+  };
+  if (!key) return fail("catalogue_access_denied");
   try {
     const pages = async (page: number): Promise<SearchResult | null> => {
-      const q = new URLSearchParams({
-        api_key: key,
-        query: title,
-        language: "en-US",
-        page: String(page),
-        include_adult: "false",
-      });
-      if (explicitYear !== undefined)
-        q.set(
-          type === "movie" ? "primary_release_year" : "first_air_date_year",
-          String(explicitYear),
+      try {
+        const q = new URLSearchParams({
+          api_key: key,
+          query: title,
+          language: "en-US",
+          page: String(page),
+          include_adult: "false",
+        });
+        if (explicitYear !== undefined)
+          q.set(type === "movie" ? "primary_release_year" : "first_air_date_year", String(explicitYear));
+        const r = await fetch(
+          "https://api.themoviedb.org/3/search/" + type + "?" + q,
+          { next: { revalidate: 86400 }, signal: AbortSignal.timeout(10_000) },
         );
-      const r = await fetch(
-        "https://api.themoviedb.org/3/search/" + type + "?" + q,
-        { next: { revalidate: 86400 }, signal: AbortSignal.timeout(10_000) },
-      );
-      if (!r.ok) return null;
-      const data = await r.json();
-      return Array.isArray(data.results) && Number.isInteger(data.total_pages)
-        ? data
-        : null;
+        if (!r.ok) return fail(httpFailure(r.status));
+        const data = await r.json();
+        if (!data || !Array.isArray(data.results) ||
+            !Number.isSafeInteger(data.total_pages) || data.total_pages < 0 ||
+            (data.page !== undefined && data.page !== page) ||
+            (data.total_pages === 0 && data.results.length !== 0) ||
+            data.results.some((hit: unknown) => {
+              if (!hit || typeof hit !== "object") return true;
+              const h = hit as TmdbHit;
+              const name = type === "movie" ? h.title : h.name;
+              const textFields = [h.original_title, h.original_name, h.release_date, h.first_air_date,
+                h.backdrop_path, h.poster_path];
+              return !Number.isSafeInteger(h.id) || h.id <= 0 || typeof name !== "string" || !name.trim() ||
+                textFields.some(value => value != null && typeof value !== "string");
+            })) return fail("catalogue_invalid_response");
+        return data;
+      } catch (error) {
+        return fail(exceptionFailure(error));
+      }
     };
     const first = await pages(1);
-    // Don't silently ignore potentially competing exact-name hits.
+    // A successful but overly broad search remains an editorial uncertainty.
     if (!first || first.total_pages > (candidate ? 15 : 5)) return null;
+    if (first.total_pages > 1 && !first.results.length) return fail("catalogue_invalid_response");
     const rest = await Promise.all(
-      Array.from({ length: Math.max(0, first.total_pages - 1) }, (_, i) =>
-        pages(i + 2),
-      ),
+      Array.from({ length: Math.max(0, first.total_pages - 1) }, (_, i) => pages(i + 2)),
     );
-    if (rest.some((r) => r === null)) return null;
-    return [...first.results, ...rest.flatMap((r) => r?.results ?? [])];
-  } catch {
-    return null;
+    if (rest.some(r => r === null)) return null;
+    if (rest.some(r => r!.total_pages !== first.total_pages || !r!.results.length))
+      return fail("catalogue_invalid_response");
+    const all = [...first.results, ...rest.flatMap(r => r?.results ?? [])];
+    // A shifting catalogue page can silently lose a competing adaptation.
+    if (new Set(all.map(h => h.id)).size !== all.length)
+      return fail("catalogue_invalid_response");
+    return all;
+  } catch (error) {
+    return fail(exceptionFailure(error));
   }
 }
 function matchHit(
@@ -211,6 +253,7 @@ export async function resolveTarget(
   candidate = false,
   allowExactEpisode = false,
   yearAwarePreview = false,
+  onFailure?: FailureReporter,
 ): Promise<CatalogMatch | null> {
   if (
     identityIssue(identity, source, transcript, candidate, allowExactEpisode) ||
@@ -267,8 +310,8 @@ export async function resolveTarget(
     !televisionCue(source.title + " " + (identity.thumbnailText ?? ""));
   const searchYear = narrowed ? year : undefined;
   const [movies, shows] = await Promise.all([
-    tmdbSearch(identity.title, "movie", tmdbKey, candidate, searchYear),
-    tmdbSearch(identity.title, "tv", tmdbKey, candidate, searchYear),
+    tmdbSearch(identity.title, "movie", tmdbKey, candidate, searchYear, onFailure),
+    tmdbSearch(identity.title, "tv", tmdbKey, candidate, searchYear, onFailure),
   ]);
   if (!movies || !shows) return null;
   // A later-season review must use that season's own air date, not the
@@ -282,6 +325,11 @@ export async function resolveTarget(
             catalogueTitle(identity.title!, candidate),
       ),
     );
+    let incomplete = false;
+    const failSeason = (failure: CatalogueFailure) => {
+      incomplete = true;
+      onFailure?.(failure);
+    };
     await Promise.all(
       hits.map(async (s) => {
         try {
@@ -293,25 +341,29 @@ export async function resolveTarget(
             `https://api.themoviedb.org/3/tv/${s.id}/season/${identity.season}${allowExactEpisode && identity.scope === "episode" ? "/episode/" + identity.episode : ""}?${q}`,
             { next: { revalidate: 86400 }, signal: AbortSignal.timeout(10000) },
           );
-          if (r.ok) {
-            const data = await r.json();
-            if (
-              data.season_number === identity.season &&
-              typeof data.air_date === "string"
-            ) {
-              if (allowExactEpisode && identity.scope === "episode") {
-                if (data.episode_number === identity.episode) {
-                  s.episode_air_date = data.air_date;
-                  s.episode_number = data.episode_number;
-                }
-              } else s.season_air_date = data.air_date;
-            }
+          // A confirmed 404 is a missing season/episode; other errors
+          // cannot eliminate a competing series from consideration.
+          if (r.status === 404) return;
+          if (!r.ok) return failSeason(httpFailure(r.status));
+          const data = await r.json();
+          const exactEpisode = allowExactEpisode && identity.scope === "episode";
+          if (!data || data.season_number !== identity.season ||
+              (exactEpisode && data.episode_number !== identity.episode) ||
+              (data.air_date !== null && typeof data.air_date !== "string"))
+            return failSeason("catalogue_invalid_response");
+          // Unknown or unreleased dates are not proof of a release.
+          if (typeof data.air_date === "string") {
+            if (exactEpisode) {
+              s.episode_air_date = data.air_date;
+              s.episode_number = data.episode_number;
+            } else s.season_air_date = data.air_date;
           }
-        } catch {
-          /* No verified season date: matchHit rejects. */
+        } catch (error) {
+          failSeason(exceptionFailure(error));
         }
       }),
     );
+    if (incomplete) return null;
   }
   const match = chooseTmdbMatch(
     identity,
@@ -325,4 +377,30 @@ export async function resolveTarget(
   return match && searchYear !== undefined
     ? { ...match, yearSearch: searchYear }
     : match;
+}
+
+export type CatalogueResolution =
+  | { kind: "matched"; target: CatalogMatch }
+  | { kind: "unconfirmed" }
+  | { kind: "error"; reason: CatalogueFailure };
+
+// Detailed operational result for intake and new review verification.
+// Preserve the legacy nullable API for existing audits and previews.
+export async function resolveTargetDetailed(
+  identity: Identity, source: Source, key: string, transcript?: string,
+  candidate = false, allowExactEpisode = false, yearAwarePreview = false,
+): Promise<CatalogueResolution> {
+  const failures = new Set<CatalogueFailure>();
+  const target = await resolveTarget(identity, source, key, transcript,
+    candidate, allowExactEpisode, yearAwarePreview, failure => failures.add(failure));
+  // Both movie and TV queries run concurrently. Select a deterministic
+  // priority, preferring a provider-wide fault over a malformed response.
+  const priority: CatalogueFailure[] = [
+    "catalogue_access_denied", "catalogue_rate_limited", "catalogue_request_rejected",
+    "catalogue_provider_error", "catalogue_timeout", "catalogue_network_error",
+    "catalogue_invalid_response",
+  ];
+  const reason = priority.find(failure => failures.has(failure));
+  if (reason) return { kind: "error", reason };
+  return target ? { kind: "matched", target } : { kind: "unconfirmed" };
 }

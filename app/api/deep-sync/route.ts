@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { adminSupabase } from "@/lib/supabase-admin";
 import { classifyMetadata, type ModelFailure } from "@/lib/reviews/model";
 import { fetchVideoSource } from "@/lib/reviews/source";
-import { resolveTarget } from "@/lib/reviews/resolve";
+import { resolveTargetDetailed } from "@/lib/reviews/resolve";
 import { matchesHistoricalTarget } from "@/lib/reviews/historical-search";
 import { storePending } from "@/lib/reviews/persist";
 import {
@@ -447,8 +447,11 @@ async function runImport(req: NextRequest, historical?: HistoricalTarget) {
             else if (automation && identity.medium !== "movie")
               outcome = terminalOutcome("held", "nonfilm_automation_deferred");
             else {
-              const target = await resolveTarget(identity, source, tmdb);
-              if (!target)
+              const lookup = await resolveTargetDetailed(identity, source, tmdb);
+              const target = lookup.kind === "matched" ? lookup.target : null;
+              if (lookup.kind === "error")
+                outcome = retryOutcome(lookup.reason, claim.attempts);
+              else if (!target)
                 outcome = terminalOutcome("held", "ambiguous_catalogue_match");
               else if (
                 historical &&
