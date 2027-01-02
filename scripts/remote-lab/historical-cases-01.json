@@ -1,0 +1,77 @@
+{
+  "movie": {
+    "id": 693134,
+    "title": "Dune: Part Two",
+    "release_date": "2024-02-27"
+  },
+  "channels": [
+    {
+      "id": "13e8f6db-dc47-4ccb-a24c-6efdcb0ec519",
+      "name": "Austin Burke",
+      "youtube_channel_id": "UCqGjEbwn6wGz1QYCtKV2yig"
+    },
+    {
+      "id": "2b1bf14e-01b3-4d3a-8fbf-020b775eb7da",
+      "name": "Cody Leach",
+      "youtube_channel_id": "UCcrkZ_zDZPRwDj--qoxm9cw"
+    },
+    {
+      "id": "635d608b-e78c-4675-9b09-d58ec4aeb547",
+      "name": "Dan Murrell",
+      "youtube_channel_id": "UCbiOAho0h23IMInURiESx1w"
+    },
+    {
+      "id": "8d047f24-f448-4771-9363-6354d1245859",
+      "name": "Jeremy Jahns",
+      "youtube_channel_id": "UC7v3-2K1N84V67IF-WTRG-Q"
+    },
+    {
+      "id": "f79cdd9d-55e9-4339-8e68-1f465ecfee4b",
+      "name": "Sean Chandler Talks About",
+      "youtube_channel_id": "UCQxTL5uhg3jYRakna8CvJ5g"
+    },
+    {
+      "id": "1f3b81ca-97bb-4845-b798-9f323c3c3128",
+      "name": "The Critical Drinker",
+      "youtube_channel_id": "UCSJPFQdZwrOutnmSFYtbstA"
+    }
+  ],
+  "tv": [
+    {
+      "id": "2e752011-5f88-46cb-8c8a-cf76f84f7421",
+      "videoId": "52zFFNr2RA0",
+      "channelId": "UCAXR2zenCwvRIyQd9ydtfaA",
+      "medium": "tv",
+      "targetId": 66732,
+      "season": null,
+      "title": "Stranger Things 5 Finale SPOILER REVIEW & BREAKDOWN - Episode 8 Ending"
+    },
+    {
+      "id": "07b47c3f-1f50-455a-9aee-f5072044fa14",
+      "videoId": "urHyeJ-UOGg",
+      "channelId": "UCQhHCq1Xyj3pVEx1ebf49HQ",
+      "medium": "tv",
+      "targetId": 76479,
+      "season": 5,
+      "title": "The Boys - Season 5 (2026) Prime Video Review | Episodes 1 - 7"
+    },
+    {
+      "id": "b4192e95-5615-4258-8e5f-597682744984",
+      "videoId": "aOEAb1artVs",
+      "channelId": "UCTRVvNebe--lFOjVBKU6GFQ",
+      "medium": "tv",
+      "targetId": 202555,
+      "season": 2,
+      "title": "DAREDEVIL: BORN AGAIN SEASON 2 EPISODE 1 REVIEW | Film Threat"
+    },
+    {
+      "id": "379118e0-53db-414b-a353-bbf28582a563",
+      "videoId": "UsV0NP1Zeco",
+      "channelId": "UCkFbAywlXz4W0BCle2eFyUw",
+      "medium": "tv",
+      "targetId": 202555,
+      "season": 2,
+      "title": "I Watched All Of Daredevil Born Again Season 2 And… (REVIEW)"
+    }
+  ]
+}

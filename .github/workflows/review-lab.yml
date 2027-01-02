@@ -21,13 +21,13 @@ jobs:
       - name: Check out pinned production engine
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: 2800668e64d694ba54ad26664cb17a0b4f3d3ce5
+          ref: f5485bad736749627c6114d66b3b9b721b7899d2
           path: engine
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24'
-      - name: Probe pending reviews with actual guarded engine
+      - name: Bounded historical film search and TV scope pilot
         env:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
@@ -35,8 +35,8 @@ jobs:
           RAPIDAPI_KEY: ${{ secrets.RAPIDAPI_KEY }}
           SUPADATA_API_KEY: ${{ secrets.SUPADATA_API_KEY }}
         run: |
-          node --test scripts/remote-lab/capture.test.mjs scripts/remote-lab/pending-probe.test.mjs
-          node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/remote-lab/pending-probe.mjs
+          node --test scripts/remote-lab/historical-search.test.mjs
+          node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/remote-lab/historical-01.mjs
       - name: Upload encrypted report
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
