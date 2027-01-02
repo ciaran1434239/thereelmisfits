@@ -17,8 +17,19 @@ export type Region = keyof typeof REGIONS;
 export function isRegion(value: unknown): value is Region {
   return typeof value === "string" && Object.hasOwn(REGIONS, value);
 }
-export function resolveRegion(explicit: unknown, ipCountry: unknown): Region {
-  return isRegion(explicit) ? explicit : isRegion(ipCountry) ? ipCountry : "GB";
+export const REGION_COOKIE = "reel-region";
+export function resolveRegion(
+  explicit: unknown,
+  ipCountry: unknown,
+  preference?: unknown,
+): Region {
+  return isRegion(explicit)
+    ? explicit
+    : isRegion(preference)
+      ? preference
+      : isRegion(ipCountry)
+        ? ipCountry
+        : "GB";
 }
 export function regionalDate(
   releases: RegionalRelease[],

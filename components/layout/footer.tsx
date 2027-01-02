@@ -1,3 +1,4 @@
+import { FooterCountry } from "./footer-country";
 import { TmdbAttribution } from "./tmdb-attribution";
 import Link from "next/link";
 import type { Route } from "next";
@@ -65,6 +66,7 @@ export function Footer({ wide = false }: { wide?: boolean } = {}) {
           <p className="text-xs font-bold text-white/70">
             © {new Date().getFullYear()} The Reel Misfits · All rights reserved
           </p>
+          <FooterCountry />
           <div className="flex items-center gap-3 text-white/75 text-xs max-w-sm">
             <TmdbAttribution />
             <span>

@@ -5,9 +5,10 @@ import {
 } from "./movie-presentation";
 import { isHiddenGem, type GemSignals } from "./hidden-gem-rules";
 import { hiddenGems, type Film } from "./home-rules";
-import { headers } from "next/headers";
+import { headers, cookies } from "next/headers";
 import {
   resolveRegion,
+  REGION_COOKIE,
   offsetDay,
   qualifyAvailability,
   upcomingTheatricalDate,
@@ -207,9 +208,14 @@ export async function homeArtwork(
 }
 
 export async function visitorRegion(requested?: string) {
-  const h = await headers();
-  // Vercel supplies this country-level header. No IP/precise location is stored.
-  return resolveRegion(requested, h.get("x-vercel-ip-country"));
+  const [h, preferences] = await Promise.all([headers(), cookies()]);
+  // Hosting infrastructure can supply a country-level header. Local dev has
+  // no geolocation header. Store only an explicit country preference, not IP.
+  return resolveRegion(
+    requested,
+    h.get("x-vercel-ip-country") ?? h.get("cf-ipcountry"),
+    preferences.get(REGION_COOKIE)?.value,
+  );
 }
 
 type CatalogueCandidate = {
@@ -253,12 +259,11 @@ const releaseDetails = (id: number) =>
     "movie/" + id + "?append_to_response=release_dates,watch/providers",
   );
 
-export async function getAvailabilityShelves(
-  films: Film[],
+function availabilityPath(
+  kind: AvailabilityShelf | "upcoming",
   region: Region,
-  limit = 4,
+  today: string,
 ) {
-  const today = new Date().toISOString().slice(0, 10);
   const makeQuery = (p: Record<string, string>) =>
     "discover/movie?" +
     new URLSearchParams({
@@ -267,25 +272,118 @@ export async function getAvailabilityShelves(
       sort_by: "popularity.desc",
       ...p,
     }).toString();
+  if (kind === "cinemas") return "movie/now_playing?region=" + region;
+  if (kind === "upcoming") return "movie/upcoming?region=" + region;
+  if (kind === "new")
+    return makeQuery({
+      region,
+      with_release_type: "2|3|4",
+      "release_date.gte": offsetDay(today, -30),
+      "release_date.lte": today,
+      "primary_release_date.gte": offsetDay(today, -30),
+      "primary_release_date.lte": today,
+    });
+  return makeQuery({
+    watch_region: region,
+    with_watch_monetization_types: "flatrate",
+    "primary_release_date.lte": today,
+  });
+}
+async function qualifiedCard(
+  f: CatalogueCandidate,
+  d: TmdbResult | null,
+  kind: AvailabilityShelf | "upcoming",
+  region: Region,
+  today: string,
+  score?: Film,
+): Promise<AvailabilityCardFilm | null> {
+  if (!d || d.id !== f.id || d.adult === true) return null;
+  const evidence =
+    kind === "upcoming"
+      ? (() => {
+          const date = upcomingTheatricalDate(d, region, today);
+          return date ? { date, providers: [] } : null;
+        })()
+      : qualifyAvailability(d, kind, region, today, kind === "cinemas");
+  if (!evidence || (kind === "new" && (!score || score.count < 5))) return null;
+  const artwork =
+    (needsAlternateStill(f.id)
+      ? await homeArtwork(f.id, d.backdrop_path ?? null)
+      : null) ??
+    filmArtwork(d.backdrop_path) ??
+    filmArtwork(f.backdrop_path) ??
+    filmArtwork(d.poster_path, "w500") ??
+    filmArtwork(f.poster_path, "w500");
+  if (!artwork && kind !== "upcoming") return null;
+  return { id: f.id, title: d.title || f.title, artwork, ...evidence, score };
+}
+// Browse provider catalogue pages independently of homepage editorial exclusions.
+// A provider page can contain fewer verified entries; navigation is by candidate page, not a fictional verified total.
+export async function getRegionalCollection(
+  films: Film[],
+  kind: AvailabilityShelf | "upcoming",
+  region: Region,
+  page: number,
+) {
+  const today = new Date().toISOString().slice(0, 10);
+  const listings = await tmdb<MovieList>(
+    availabilityPath(kind, region, today) + "&page=" + page,
+  );
+  if (!Array.isArray(listings?.results))
+    return {
+      items: [] as AvailabilityCardFilm[],
+      hasNext: false,
+      unavailable: true,
+    };
+  const scores = new Map(films.map((f) => [f.id, f])),
+    seen = new Set<number>();
+  const candidates = listings.results
+    .filter(
+      (f) =>
+        Number.isSafeInteger(f.id) &&
+        f.id > 0 &&
+        typeof f.title === "string" &&
+        !seen.has(f.id) &&
+        (seen.add(f.id), true) &&
+        (kind !== "new" || (scores.get(f.id)?.count ?? 0) >= 5),
+    )
+    .slice(0, 20);
+  const items: AvailabilityCardFilm[] = [];
+  for (let i = 0; i < candidates.length; i += 8) {
+    const checked = await Promise.all(
+      candidates
+        .slice(i, i + 8)
+        .map(async (f) =>
+          qualifiedCard(
+            f,
+            await releaseDetails(f.id),
+            kind,
+            region,
+            today,
+            scores.get(f.id),
+          ),
+        ),
+    );
+    items.push(...checked.filter((f): f is AvailabilityCardFilm => f !== null));
+  }
+  if (kind === "upcoming")
+    items.sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id);
+  return {
+    items,
+    hasNext: page < Math.min(500, Math.max(1, listings.total_pages ?? 1)),
+    unavailable: false,
+  };
+}
+export async function getAvailabilityShelves(
+  films: Film[],
+  region: Region,
+  limit = 4,
+) {
+  const today = new Date().toISOString().slice(0, 10);
   const [cinemaList, newList, streamList] = await Promise.all([
-    listCandidates("movie/now_playing?region=" + region),
-    listCandidates(
-      makeQuery({
-        region,
-        with_release_type: "2|3|4",
-        "release_date.gte": offsetDay(today, -30),
-        "release_date.lte": today,
-        "primary_release_date.gte": offsetDay(today, -30),
-        "primary_release_date.lte": today,
-      }),
-    ),
-    listCandidates(
-      makeQuery({
-        watch_region: region,
-        with_watch_monetization_types: "flatrate",
-        "primary_release_date.lte": today,
-      }),
-    ),
+    listCandidates(availabilityPath("cinemas", region, today)),
+    listCandidates(availabilityPath("new", region, today)),
+    listCandidates(availabilityPath("streaming", region, today)),
   ]);
   // Availability is a separate browsing intent from editorial rows.
   const used = new Set<number>();
@@ -320,31 +418,16 @@ export async function getAvailabilityShelves(
       for (let j = 0; j < batch.length && selected.length < limit; j++) {
         const f = batch[j]!,
           d = details[j];
-        if (!d || d.id !== f.id || d.adult === true) continue;
-        const evidence = qualifyAvailability(
-          d,
+        const card = await qualifiedCard(
+          f,
+          d ?? null,
           kind,
           region,
           today,
-          kind === "cinemas",
+          scores.get(f.id),
         );
-        if (!evidence) continue;
-        const artwork =
-          (needsAlternateStill(f.id)
-            ? await homeArtwork(f.id, d.backdrop_path ?? null)
-            : null) ??
-          filmArtwork(d.backdrop_path) ??
-          filmArtwork(f.backdrop_path) ??
-          filmArtwork(d.poster_path, "w500") ??
-          filmArtwork(f.poster_path, "w500");
-        if (!artwork) continue; // Don't fill discovery shelves with broken placeholders.
-        selected.push({
-          id: f.id,
-          title: d.title || f.title,
-          artwork,
-          ...evidence,
-          score: scores.get(f.id),
-        });
+        if (!card) continue;
+        selected.push(card);
         if (kind !== "new") used.add(f.id);
       }
     }
@@ -359,24 +442,38 @@ export async function getAvailabilityShelves(
   return { cinemas, recent, streaming };
 }
 
-export async function comingSoon(region: Region, excluded: Set<number>) {
+export async function comingSoon(
+  region: Region,
+  excluded: Set<number>,
+  limit = 4,
+) {
   const today = new Date().toISOString().slice(0, 10);
-  const list = await listCandidates("movie/upcoming?region=" + region);
-  const results: (CatalogueCandidate & { date: string })[] = [];
+  const list = await listCandidates(
+    availabilityPath("upcoming", region, today),
+  );
+  const results: AvailabilityCardFilm[] = [];
   const candidates = list.filter((f) => !excluded.has(f.id)).slice(0, 24);
   for (let i = 0; i < candidates.length; i += 8) {
-    const batch = candidates.slice(i, i + 8);
     const checked = await Promise.all(
-      batch.map(async (f) => {
-        const d = await releaseDetails(f.id);
-        const date =
-          d?.id === f.id ? upcomingTheatricalDate(d, region, today) : null;
-        return date ? { ...f, date } : null;
-      }),
+      candidates
+        .slice(i, i + 8)
+        .map(async (f) =>
+          qualifiedCard(
+            f,
+            await releaseDetails(f.id),
+            "upcoming",
+            region,
+            today,
+          ),
+        ),
     );
-    results.push(...checked.filter((f): f is NonNullable<typeof f> => !!f));
+    results.push(
+      ...checked.filter((f): f is AvailabilityCardFilm => f !== null),
+    );
   }
-  return results.sort((a, b) => a.date.localeCompare(b.date)).slice(0, 4);
+  return results
+    .sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id)
+    .slice(0, limit);
 }
 
 // Reserve gems only after validating their broader audience reach. Fetch at most
@@ -402,4 +499,23 @@ export async function selectHiddenGems(
   }
   // Prefer no shelf at all to one title or a padded row of blockbusters.
   return selected.length >= 2 ? selected.slice(0, limit) : [];
+}
+
+// Independent full-list gem pages: check every candidate in the requested page, even if only one qualifies. Home shelf retains the two-film minimum.
+export async function getHiddenGemCollection(films: Film[], page: number) {
+  const ranked = hiddenGems(films, new Set(), films.length);
+  const size = 24,
+    candidates = ranked.slice((page - 1) * size, page * size),
+    items: Film[] = [];
+  const now = Date.now();
+  for (let i = 0; i < candidates.length; i += 8) {
+    const batch = candidates.slice(i, i + 8);
+    const signals = await Promise.all(
+      batch.map((f) => tmdb<GemSignals>("movie/" + f.id)),
+    );
+    items.push(
+      ...batch.filter((f, j) => isHiddenGem(signals[j] ?? null, f.id, now)),
+    );
+  }
+  return { items, hasNext: page * size < ranked.length };
 }

@@ -1551,3 +1551,257 @@
     flex-wrap: wrap;
   }
 }
+
+/* Discovery shelves: native swipe, clean clipped edge, visible controls only
+   when there are more cards. The hero, review wall and Clash grid stay fixed. */
+.rm-home .shelf-heading {
+  align-items: center;
+}
+.rm-home .shelf-heading h2 {
+  min-width: 0;
+}
+.rm-home .shelf-heading h2 a:hover {
+  text-decoration: underline;
+  text-decoration-color: var(--red);
+  text-underline-offset: 4px;
+}
+.rm-home .shelf-actions {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex: 0 0 auto;
+}
+.rm-home .shelf-arrows {
+  display: flex;
+  gap: 6px;
+}
+.rm-home .shelf-arrows[hidden] {
+  display: none;
+}
+.rm-home .shelf-arrows button {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  color: var(--ink);
+  background: transparent;
+  cursor: pointer;
+}
+.rm-home .shelf-arrows button:hover:not(:disabled) {
+  color: white;
+  background: var(--red-dark);
+  border-color: var(--red-dark);
+}
+.rm-home .shelf-arrows button:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+.rm-home .shelf-track {
+  --rail-card: calc((100% - 3 * var(--card-gap-x)) / 4);
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: var(--rail-card);
+  gap: var(--card-gap-x);
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  padding: 3px 0 8px;
+  margin-top: -3px;
+  min-width: 0;
+}
+.rm-home .shelf-track:has(> :nth-child(5)) {
+  --rail-card: calc((100% - 4 * var(--card-gap-x)) / 4.24);
+}
+.rm-home .shelf-track::-webkit-scrollbar {
+  display: none;
+}
+.rm-home .shelf-track > * {
+  min-width: 0;
+  scroll-snap-align: start;
+}
+.rm-home .shelf-track > a:focus-visible,
+.rm-home .shelf-arrows button:focus-visible,
+.rm-home .shelf-track:focus-visible {
+  outline: 2px solid var(--red-dark);
+  outline-offset: -2px;
+}
+.rm-home .panned-band .shelf-arrows button,
+.rm-home .panned-band .shelf-actions .text-link {
+  color: #fff;
+}
+.rm-home .panned-band .shelf-track :focus-visible {
+  outline-color: #ff6964;
+}
+
+/* The weekly feature is one compact editorial row, not three stacked stories. */
+.rm-home .weekly-feature {
+  grid-template-columns: minmax(135px, 185px) minmax(0, 1fr);
+  gap: 28px;
+}
+.rm-home .weekly-profile {
+  padding: 2px 0 0;
+  align-items: center;
+  text-align: center;
+}
+.rm-home .weekly-profile > span {
+  font-size: 13px;
+}
+.rm-home .weekly-picks {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--card-gap-x);
+}
+.rm-home .weekly-pick {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  min-width: 0;
+}
+.rm-home .weekly-pick .film-name {
+  margin: 0 0 5px;
+}
+.rm-home .weekly-pick blockquote {
+  margin: 5px 0 8px;
+}
+.rm-home .weekly-pick-copy {
+  min-width: 0;
+}
+.rm-home .collection-page {
+  padding: 36px 0 var(--section-gap);
+  min-height: 65vh;
+}
+.rm-home .collection-intro {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 18px 30px;
+  margin: 18px 0 32px;
+}
+.rm-home .collection-intro h1 {
+  font:
+    700 clamp(38px, 5vw, 64px)/0.98 Barlow,
+    Impact,
+    sans-serif;
+  margin-bottom: 12px;
+}
+.rm-home .collection-intro p {
+  font:
+    400 16px/1.5 DM,
+    Arial,
+    sans-serif;
+  color: var(--muted);
+  max-width: 72ch;
+}
+.rm-home .collection-country {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 700;
+}
+.rm-home .collection-country select {
+  background: transparent;
+  padding: 8px 12px;
+  border: 1px solid #9a9182;
+  border-radius: 3px;
+}
+.rm-home .collection-pager {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  align-items: center;
+  gap: 12px;
+  margin-top: 40px;
+}
+.rm-home .collection-pager > :nth-child(2) {
+  text-align: center;
+}
+.rm-home .collection-pager > :last-child {
+  text-align: right;
+}
+
+@media (max-width: 940px) {
+  .rm-home .shelf-track,
+  .rm-home .shelf-track:has(> :nth-child(5)) {
+    --rail-card: calc((100% - 2 * var(--card-gap-x)) / 2.23);
+  }
+  .rm-home .shelf-track:not(:has(> :nth-child(3))) {
+    --rail-card: calc((100% - var(--card-gap-x)) / 2);
+  }
+  .rm-home .weekly-feature {
+    grid-template-columns: 128px minmax(0, 1fr);
+    gap: 18px;
+  }
+  .rm-home .weekly-picks {
+    gap: 16px;
+  }
+  .rm-home .weekly-pick .film-name {
+    font-size: 17px;
+  }
+}
+@media (max-width: 680px) {
+  .rm-home .shelf-actions {
+    gap: 8px;
+  }
+  .rm-home .shelf-arrows {
+    gap: 4px;
+  }
+  .rm-home .shelf-arrows button {
+    width: 36px;
+    height: 36px;
+  }
+  .rm-home .shelf-track,
+  .rm-home .shelf-track:has(> :nth-child(5)),
+  .rm-home .shelf-track:not(:has(> :nth-child(3))) {
+    --rail-card: calc((100% - var(--card-gap-x)) / 1.66);
+  }
+  .rm-home .shelf-track:not(:has(> :nth-child(2))) {
+    --rail-card: 100%;
+  }
+  .rm-home .weekly-feature {
+    display: block;
+  }
+  .rm-home .weekly-profile {
+    display: flex;
+    flex-direction: row;
+    justify-content: flex-start;
+    text-align: left;
+    padding: 0 0 14px;
+    gap: 12px;
+  }
+  .rm-home .weekly-profile :is(img, span)[class*="rounded"] {
+    max-width: 66px;
+    max-height: 66px;
+  }
+  .rm-home .weekly-picks {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 18px;
+  }
+  .rm-home .weekly-pick {
+    display: grid;
+    grid-template-columns: minmax(120px, 0.92fr) minmax(0, 1.08fr);
+    align-items: start;
+    gap: 12px;
+  }
+  .rm-home .weekly-pick blockquote {
+    font-size: 14px;
+  }
+  .rm-home .collection-page {
+    padding-top: 25px;
+  }
+  .rm-home .shelf-heading {
+    gap: 10px;
+  }
+}
+@media (max-width: 390px) {
+  .rm-home .shelf-heading {
+    flex-wrap: wrap;
+  }
+  .rm-home .shelf-actions {
+    margin-left: auto;
+  }
+}

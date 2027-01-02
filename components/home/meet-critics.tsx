@@ -1,7 +1,7 @@
-import Link from 'next/link';
-import { Avatar } from './avatar';
-import { CRITIC_MINIMUM, type FeaturedCritic } from '@/lib/data/critic-roster';
-import { getScoreTier } from '@/lib/utils/score-tier';
+import Link from "next/link";
+import { Avatar } from "./avatar";
+import { CRITIC_MINIMUM, type FeaturedCritic } from "@/lib/data/critic-roster";
+import { getScoreTier } from "@/lib/utils/score-tier";
 
 export function MeetCritics({ critics }: { critics: FeaturedCritic[] }) {
   if (!critics.length) return null;
@@ -13,10 +13,12 @@ export function MeetCritics({ critics }: { critics: FeaturedCritic[] }) {
     >
       <div className="section-heading">
         <h2 id="meet-critics-title">
-          Meet the <em>critics</em>
+          <Link href="/channels">
+            Meet the <em>critics</em>
+          </Link>
         </h2>
         <Link className="text-link" href="/channels">
-          All critics
+          See all
         </Link>
       </div>
       <p className="roster-note">
@@ -32,7 +34,7 @@ export function MeetCritics({ critics }: { critics: FeaturedCritic[] }) {
                 href={
                   c.handle
                     ? `/channel/${encodeURIComponent(c.handle)}`
-                    : '/channels'
+                    : "/channels"
                 }
               >
                 <div className="roster-portrait">
@@ -40,8 +42,12 @@ export function MeetCritics({ critics }: { critics: FeaturedCritic[] }) {
                 </div>
                 <h3>{c.name}</h3>
               </Link>
-              {c.tag && <div className="roster-tag"><span>{c.tag}</span></div>}
-              <div className={'roster-rate ' + getScoreTier(c.pct)}>
+              {c.tag && (
+                <div className="roster-tag">
+                  <span>{c.tag}</span>
+                </div>
+              )}
+              <div className={"roster-rate " + getScoreTier(c.pct)}>
                 <strong>{c.pct}%</strong> <span>recommend</span>
               </div>
             </article>

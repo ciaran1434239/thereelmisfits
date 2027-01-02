@@ -2,7 +2,11 @@
 import { usePathname, useRouter } from "next/navigation";
 import { useTransition } from "react";
 import type { Route } from "next";
-import { REGIONS } from "@/lib/data/availability-rules";
+import {
+  REGIONS,
+  REGION_COOKIE,
+  isRegion,
+} from "@/lib/data/availability-rules";
 
 export function CountryPicker({ region }: { region: string }) {
   const path = usePathname() ?? "/";
@@ -15,8 +19,17 @@ export function CountryPicker({ region }: { region: string }) {
         defaultValue={region}
         disabled={pending}
         onChange={(e) => {
+          const country = e.target.value;
+          if (!isRegion(country)) return;
+          document.cookie =
+            REGION_COOKIE +
+            "=" +
+            country +
+            "; Path=/; Max-Age=31536000; SameSite=Lax" +
+            (location.protocol === "https:" ? "; Secure" : "");
           const params = new URLSearchParams(window.location.search);
-          params.set("region", e.target.value);
+          params.set("region", country);
+          params.delete("page");
           startTransition(() =>
             router.replace((path + "?" + params.toString()) as Route, {
               scroll: false,

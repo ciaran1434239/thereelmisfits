@@ -5,21 +5,21 @@
 
 /* ── Design tokens ──────────────────────────────────────────────────────────── */
 :root {
-  --bg-base:        #111111;
-  --bg-panel:       #1A1917;
-  --bg-panel-edge:  #2A2825;
-  --ink:            #E8E4DC;
-  --ink-loud:       #FFFFFF;
-  --ink-muted:      #8F8A82;
-  --brand:          #C8201F;
-  --brand-deep:     #8E1414;
-  --score-green:    #2FBF5A;
-  --score-amber:    #E0A22B;
-  --score-red:      #C8201F;
-  --shadow-hard:    3px 3px 0 0 var(--brand);
+  --bg-base: #111111;
+  --bg-panel: #1a1917;
+  --bg-panel-edge: #2a2825;
+  --ink: #e8e4dc;
+  --ink-loud: #ffffff;
+  --ink-muted: #8f8a82;
+  --brand: #c8201f;
+  --brand-deep: #8e1414;
+  --score-green: #2fbf5a;
+  --score-amber: #e0a22b;
+  --score-red: #c8201f;
+  --shadow-hard: 3px 3px 0 0 var(--brand);
   --shadow-hard-lg: 5px 5px 0 0 var(--brand);
   --shadow-inverse: 3px 3px 0 0 var(--ink-loud);
-  --radius:         0px;
+  --radius: 0px;
 }
 
 @layer base {
@@ -34,7 +34,9 @@
     color: var(--ink);
   }
 
-  h1, h2, h3 {
+  h1,
+  h2,
+  h3 {
     color: var(--ink-loud);
   }
 
@@ -45,11 +47,13 @@
 
   :focus-visible {
     outline: none;
-    box-shadow: 0 0 0 2px #111111, 0 0 0 4px var(--brand);
+    box-shadow:
+      0 0 0 2px #111111,
+      0 0 0 4px var(--brand);
   }
 
   ::placeholder {
-    color: #4A4A4A;
+    color: #4a4a4a;
   }
 
   button:disabled {
@@ -59,13 +63,15 @@
 }
 
 @layer components {
-
   /* ── Film card ── */
   .film-card {
     @apply relative overflow-hidden cursor-pointer;
     border-radius: 0;
     border: 1px solid var(--ink-muted);
-    transition: transform 120ms ease-out, box-shadow 120ms ease-out, border-color 120ms ease-out;
+    transition:
+      transform 120ms ease-out,
+      box-shadow 120ms ease-out,
+      border-color 120ms ease-out;
   }
 
   .film-card:hover {
@@ -85,12 +91,18 @@
     font-weight: 800;
   }
 
-  .score-badge-red    { background-color: var(--score-red); }
-  .score-badge-amber  { background-color: var(--score-amber); }
-  .score-badge-green  { background-color: var(--score-green); }
+  .score-badge-red {
+    background-color: var(--score-red);
+  }
+  .score-badge-amber {
+    background-color: var(--score-amber);
+  }
+  .score-badge-green {
+    background-color: var(--score-green);
+  }
   .score-badge-unscored {
-    background-color: rgba(255, 255, 255, 0.10);
-    color: rgba(255,255,255,0.5);
+    background-color: rgba(255, 255, 255, 0.1);
+    color: rgba(255, 255, 255, 0.5);
   }
 
   /* ── Section header system ── */
@@ -129,7 +141,7 @@
   }
 
   .stamp-heading::before {
-    content: '';
+    content: "";
     position: absolute;
     inset: -8px -24px;
     background: var(--ink-loud);
@@ -159,7 +171,7 @@
   }
 
   .grain::after {
-    content: '';
+    content: "";
     position: absolute;
     inset: 0;
     pointer-events: none;
@@ -187,7 +199,10 @@
     text-transform: uppercase;
     letter-spacing: 0.06em;
     border-radius: 0;
-    transition: background-color 120ms ease-out, transform 120ms ease-out, box-shadow 120ms ease-out;
+    transition:
+      background-color 120ms ease-out,
+      transform 120ms ease-out,
+      box-shadow 120ms ease-out;
   }
 
   .btn-primary:hover {
@@ -218,7 +233,9 @@
     text-transform: uppercase;
     letter-spacing: 0.06em;
     border-radius: 0;
-    transition: transform 120ms ease-out, box-shadow 120ms ease-out;
+    transition:
+      transform 120ms ease-out,
+      box-shadow 120ms ease-out;
   }
 
   .btn-secondary:hover {
@@ -233,7 +250,9 @@
     color: #ffffff;
     border: 2px solid rgba(255, 255, 255, 0.35);
     border-radius: 0;
-    transition: background-color 150ms ease, border-color 150ms ease;
+    transition:
+      background-color 150ms ease,
+      border-color 150ms ease;
   }
   .btn-ghost:hover {
     background-color: var(--brand);
@@ -246,7 +265,9 @@
     color: #ffffff;
     border: 2px solid rgba(255, 255, 255, 0.35);
     border-radius: 0;
-    transition: background-color 150ms ease, border-color 150ms ease;
+    transition:
+      background-color 150ms ease,
+      border-color 150ms ease;
   }
   .btn-ghost-dark:hover {
     background-color: var(--brand);
@@ -262,7 +283,7 @@
 
   /* ── Stats strip ── */
   .stats-strip {
-    background-color: #1A1A1A;
+    background-color: #1a1a1a;
     border-bottom: 3px solid var(--brand);
   }
 
@@ -288,9 +309,18 @@
 
 /* ── Float-up animation for Battle of the Critics voting ── */
 @keyframes float-up {
-  0%   { transform: translate(-50%, -50%) scale(1);     opacity: 1; }
-  60%  { transform: translate(-50%, -80px) scale(1.4);  opacity: 0.7; }
-  100% { transform: translate(-50%, -120px) scale(0.8); opacity: 0; }
+  0% {
+    transform: translate(-50%, -50%) scale(1);
+    opacity: 1;
+  }
+  60% {
+    transform: translate(-50%, -80px) scale(1.4);
+    opacity: 0.7;
+  }
+  100% {
+    transform: translate(-50%, -120px) scale(0.8);
+    opacity: 0;
+  }
 }
 
 .animate-float-up {
@@ -308,22 +338,51 @@
   }
 }
 
-
 /* Light shell: recolours the (dark-by-default) header and footer without touching their markup.
    Elements marked data-keep-dark (dropdowns, CTA buttons) are left alone. */
-.shell-light header:not(.header-dark) [class*="text-white"]:not([data-keep-dark], [data-keep-dark] *) { color: #151515 !important; }
-.shell-light header:not(.header-dark) [class*="bg-white"]:not([data-keep-dark], [data-keep-dark] *) { background-color: rgba(21,21,21,0.06) !important; }
-.shell-light header:not(.header-dark) [class*="border-white"]:not([data-keep-dark], [data-keep-dark] *) { border-color: rgba(21,21,21,0.18) !important; }
-.shell-light header:not(.header-dark) input::placeholder { color: rgba(21,21,21,0.55); }
+.shell-light
+  header:not(.header-dark)
+  [class*="text-white"]:not([data-keep-dark], [data-keep-dark] *) {
+  color: #151515 !important;
+}
+.shell-light
+  header:not(.header-dark)
+  [class*="bg-white"]:not([data-keep-dark], [data-keep-dark] *) {
+  background-color: rgba(21, 21, 21, 0.06) !important;
+}
+.shell-light
+  header:not(.header-dark)
+  [class*="border-white"]:not([data-keep-dark], [data-keep-dark] *) {
+  border-color: rgba(21, 21, 21, 0.18) !important;
+}
+.shell-light header:not(.header-dark) input::placeholder {
+  color: rgba(21, 21, 21, 0.55);
+}
 
 /* Printed-paper grain for light pages */
-.paper-grain { position: relative; }
+.paper-grain {
+  position: relative;
+}
 .paper-grain::after {
-  content: '';
+  content: "";
   position: absolute;
   inset: 0;
   pointer-events: none;
   background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-  opacity: 0.10;
+  opacity: 0.1;
   mix-blend-mode: multiply;
+}
+
+/* Saved country preference lives in the footer, not a homepage banner. */
+.footer-country select {
+  color: #fff;
+  background: #222;
+  border: 1px solid #ffffff50;
+  border-radius: 4px;
+  padding: 6px 8px;
+  max-width: 154px;
+}
+.footer-country small {
+  display: block;
+  font-size: 11px;
 }
