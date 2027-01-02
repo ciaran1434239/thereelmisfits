@@ -149,7 +149,7 @@ export function CatalogueSearch({
           }}
           placeholder="Search movies & TV…"
           autoComplete="off"
-          className={`rounded-md pl-9 pr-3 py-2 text-base md:text-sm border border-white/25 bg-white/10 text-white placeholder:text-white/65 focus:outline focus:outline-2 focus:outline-red-400 ${mobile ? "w-full" : "w-44 xl:w-56"}`}
+          className={`rounded-md pl-9 pr-3 py-2.5 text-base border border-white/25 bg-white/10 text-white placeholder:text-white/65 focus:outline focus:outline-2 focus:outline-red-400 ${mobile ? "w-full" : "w-64 xl:w-96"}`}
         />
       </form>
       {expanded && (

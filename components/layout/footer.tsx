@@ -8,11 +8,11 @@ const groups = [
     links: [
       { label: "Movies", href: "/reviews?type=movie" },
       { label: "TV", href: "/tv" },
-      { label: "The critics", href: "/channels" },
+      { label: "Critics", href: "/channels" },
     ],
   },
   {
-    title: "Ranked",
+    title: "Charts",
     links: [
       { label: "Film charts", href: "/ranked" },
       { label: "Box office", href: "/box-office" },

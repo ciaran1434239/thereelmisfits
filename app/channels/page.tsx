@@ -1,58 +1,47 @@
-import { PUBLIC_QUALITY_STATUSES } from '@/lib/data/review-integrity';
-import Link from 'next/link';
-import { supabase } from '@/lib/supabase';
-import { AvatarImg } from '@/components/ui/avatar-img';
+import Link from "next/link";
+import { supabase } from "@/lib/supabase";
+import { Avatar } from "@/components/home/avatar";
+import { getCatalogue } from "@/lib/data/film-catalogue";
+import { distinctScored } from "@/lib/data/critic-score";
+import { summarizeCritics } from "@/lib/data/critic-roster";
+import "../home.css";
+
+export const dynamic = "force-dynamic";
+export const metadata = { title: "The critics", description: "Meet the YouTube film critics behind The Reel Misfits." };
 
 export default async function ChannelsPage() {
-  const { data: creators } = await supabase
-    .from('creators')
-    .select('id, name, handle, avatar_url')
-    .order('name');
-
-  const { data: reviewCounts } = await supabase
-    .from('reviews')
-    .select('creator_id').in('quality_status', PUBLIC_QUALITY_STATUSES).or('show_id.is.null,quality_status.eq.verified');
-
-  const countMap = new Map<string, number>();
-  for (const r of reviewCounts || []) {
-    countMap.set(r.creator_id, (countMap.get(r.creator_id) ?? 0) + 1);
-  }
-
-  const channels = (creators || []).map(c => ({
-    ...c,
-    reviewCount: countMap.get(c.id) ?? 0,
-  }));
-
+  const [{ data: creators, error }, catalogue] = await Promise.all([
+    supabase.from("creators").select("id,name,handle,avatar_url").order("name"),
+    getCatalogue().catch(() => null),
+  ]);
+  if (error) throw error;
+  const votes = distinctScored(
+    (catalogue?.votes ?? []).map(v => ({ ...v, id: v.reviewId })),
+    v => ({ creator: v.creator?.id, target: String(v.movie_id) }),
+  );
+  const stats = new Map(summarizeCritics(votes, Date.now()).map(c => [c.id, c]));
+  const channels = creators ?? [];
   return (
-    <div className="min-h-screen">
-    <div className="max-w-[1140px] mx-auto px-4 sm:px-6 py-10">
-      <div className="border-b-2 border-[#333333] pb-4 mb-8">
-        <h1 className="text-3xl font-black uppercase tracking-tighter text-white">YouTube Critics</h1>
-        <p className="text-sm font-bold text-[#777777] uppercase tracking-widest mt-1">
-          {channels.length} channels tracked on TheySaid
-        </p>
+    <div className="rm-home bg-[#F8F5EE] text-[#191919] min-h-[65vh]">
+      <div className="wrap py-10 sm:py-14">
+        <h1 className="font-[Barlow] text-5xl sm:text-6xl leading-none mb-3">Meet the <em>critics</em></h1>
+        <p className="text-lg mb-8 max-w-2xl">The YouTube voices behind the verdicts. Explore their reviews and decide who you agree with.</p>
+        {!catalogue && <p role="status" className="mb-6">Film review totals are temporarily unavailable.</p>}
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-x-5 gap-y-10">
+          {channels.map(c => {
+            const total = stats.get(String(c.id));
+            return (
+              <Link key={c.id} href={`/channel/${encodeURIComponent(c.handle || String(c.id))}`} className="group min-w-0 flex flex-col items-center text-center gap-2 rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#c8201f]">
+                <Avatar name={c.name} src={c.avatar_url} size={104} />
+                <h2 className="font-[Barlow] text-2xl leading-tight group-hover:text-[#c8201f] break-words max-w-full">{c.name}</h2>
+                {catalogue && <span className="text-sm text-[#595959]">{total?.count ?? 0} scored film reviews</span>}
+                {total && total.count >= 5 && <strong className="text-[#191919] text-sm">{total.pct}% recommend rate</strong>}
+              </Link>
+            );
+          })}
+        </div>
+        {!channels.length && <p>No critic profiles available yet.</p>}
       </div>
-
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-        {channels.map((channel) => (
-          <Link
-            key={channel.id}
-            href={`/channel/${channel.handle || channel.id}`}
-            className="flex items-center gap-4 p-4 bg-[#181818] border border-[#2A2A2A] rounded-xl hover:border-white/30 hover:shadow-sm transition-all group"
-          >
-            <AvatarImg src={channel.avatar_url} name={channel.name} className="w-12 h-12" />
-            <div className="flex-1 min-w-0">
-              <p className="font-black text-white group-hover:text-white transition-colors truncate">
-                {channel.name}
-              </p>
-              <p className="text-[11px] font-bold text-[#777777] uppercase tracking-widest mt-0.5">
-                {channel.reviewCount} {channel.reviewCount === 1 ? 'review' : 'reviews'}
-              </p>
-            </div>
-          </Link>
-        ))}
-      </div>
-    </div>
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { getTvRecommendations } from "@/lib/data/tv-discovery";
 import { weeklyCriticPicks } from "@/lib/data/critic-roster";
 import { displayQuote, displayMovieTitle } from "@/lib/data/review-integrity";
 import { REGIONS, type Region } from "@/lib/data/availability-rules";
@@ -481,9 +482,10 @@ async function DiscoveryContent({
 }) {
   const { films, critics, votes, picks } = data;
   const used = new Set(reserved);
-  const [gems, availability] = await Promise.all([
+  const [gems, availability, tv] = await Promise.all([
     selectHiddenGems(films, used),
     getAvailabilityShelves(films, region),
+    getTvRecommendations(),
   ]);
   gems.forEach((f) => used.add(f.id));
   [
@@ -542,7 +544,7 @@ async function DiscoveryContent({
             id="streaming"
             title="Now"
             emphasis="streaming"
-            note="Included with streaming subscriptions · via JustWatch"
+            note="Included with streaming subscriptions · Streaming data: JustWatch"
             films={availability.streaming}
             region={region}
             streaming
@@ -553,6 +555,27 @@ async function DiscoveryContent({
             </p>
           )}
         </div>
+        {tv.length >= 2 && (
+          <section id="what-to-binge" className="watch-shelf">
+            <div className="section-heading">
+              <h2><Link href="/tv">What to <em>binge</em></Link></h2>
+              <Link className="text-link" href="/tv">See all TV</Link>
+            </div>
+            <p className="shelf-note">Recommended by the critics · Verified season or whole-series reviews only</p>
+            <div className="film-grid">
+              {tv.map(show => (
+                <Link className="watch-card" key={show.id} href={`${show.href}?region=${region}` as any}>
+                  <div className="film-image">
+                    <ReviewArtwork src={filmArtwork(show.backdrop_path) ?? filmArtwork(show.poster_path,"w500")} title={show.title} sizes={SHELF_SIZES}/>
+                  </div>
+                  <h3 className="film-name">{show.title}</h3>
+                  <p className="film-count">{show.label}</p>
+                  <div className="film-meta"><span className={"film-score " + getScoreTier(show.pct)}>{show.pct}% <small>recommend</small></span><span className="film-count">{show.count} scored reviews</span></div>
+                </Link>
+              ))}
+            </div>
+          </section>
+        )}
         {!!watchList.length && (
           <section id="watch" className="watch-shelf">
             <div className="section-heading">

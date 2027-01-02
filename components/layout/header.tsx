@@ -7,12 +7,13 @@ import { usePathname } from 'next/navigation';
 import { useAuth } from '@/lib/context/auth-context';
 
 import { CatalogueSearch } from './catalogue-search';
+import { usesMisfitsShell } from '@/lib/data/public-shell';
 
 // ── Nav structure ─────────────────────────────────────────────────────────────
 
 const HOME_LINKS = [
   { label: 'TV', href: '/tv' },
-  { label: 'The critics', href: '/channels' },
+  { label: 'Critics', href: '/channels' },
 ] as const;
 
 
@@ -40,7 +41,7 @@ const NAV = [
     ],
   },
   {
-    label: 'Ranked',
+    label: 'Charts',
     href: '/ranked',
     groups: [
       {
@@ -187,7 +188,7 @@ export function Header() {
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const path = usePathname() ?? '/';
-  const home = path === '/' || path.startsWith('/movie/') || path === '/tv' || path.startsWith('/show/');
+  const home = usesMisfitsShell(path);
   const { user, loading, signInWithGoogle, signOut } = useAuth();
   const mobileToggle = useRef<HTMLButtonElement>(null);
   const searchToggle = useRef<HTMLButtonElement>(null);
@@ -230,19 +231,17 @@ export function Header() {
       <div className={`mx-auto flex items-center justify-between px-4 sm:px-6 ${home ? 'max-w-[1704px] lg:px-8 gap-3 py-1.5' : 'max-w-[1140px] gap-2 sm:gap-4 py-3 xl:gap-8'}`}>
 
         {/* Homepage identity lives in the illustrated masthead above this navigation. */}
-        {home ? (
-          <Link href="/" aria-current={path === '/' ? 'page' : undefined} className="shrink-0 text-sm font-bold text-white lg:hidden">Home</Link>
-        ) : (
+        {home ? <Link href="/" className="lg:hidden shrink-0 text-sm font-black italic text-white" aria-label="The Reel Misfits home">THE REEL <span className="text-[#D91420]">MISFITS</span></Link> : (
           <Link href="/" className="shrink-0 flex flex-col leading-none" aria-label="The Reel Misfits, home">
             <span className="whitespace-nowrap text-[20px] font-black italic leading-none tracking-tighter text-white sm:text-[23px]">THE REEL <span className="text-[#D91420]">MISFITS</span></span>
           </Link>
         )}
 
         <nav aria-label="Main navigation" className={`hidden items-center lg:flex ${home ? 'gap-5 xl:gap-7' : 'gap-3 xl:gap-6'}`}>
-          {home && <Link href="/" aria-current={path === '/' ? 'page' : undefined} className="whitespace-nowrap aria-[current=page]:border-b-2 border-[#EC252B] py-2 text-sm font-bold text-white">Home</Link>}
           <DesktopNavItem item={NAV[0]} home={home} />
+          <Link href="/tv" className="whitespace-nowrap py-2 text-sm font-bold text-white hover:text-[#ff6464]">TV</Link>
           <DesktopNavItem item={NAV[1]} home={home} />
-          {HOME_LINKS.map(item => (
+          {HOME_LINKS.filter(item => item.href !== '/tv').map(item => (
             <Link key={item.href} href={item.href as any} className="whitespace-nowrap py-2 text-sm font-bold text-white hover:text-[#ff6464]">{item.label}</Link>
           ))}
         </nav>
@@ -330,10 +329,10 @@ export function Header() {
       {/* ── MOBILE MENU ──────────────────────────────────────────── */}
       {mobileOpen && (
         <div id="mobile-menu" data-keep-dark className="lg:hidden absolute top-full left-0 w-full bg-[#111] shadow-xl py-6 px-6 flex flex-col gap-5 z-50 max-h-[80dvh] overflow-y-auto overscroll-contain">
-          {NAV.map(item => (
-            <MobileNavItem key={item.label} item={item} onClose={() => setMobileOpen(false)} />
-          ))}
-          {HOME_LINKS.map(item => <Link key={item.href} href={item.href as any} onClick={() => setMobileOpen(false)} className="text-lg font-bold text-white">{item.label}</Link>)}
+          <MobileNavItem item={NAV[0]} onClose={() => setMobileOpen(false)} />
+          <Link href="/tv" onClick={() => setMobileOpen(false)} className="text-lg font-bold text-white">TV</Link>
+          <MobileNavItem item={NAV[1]} onClose={() => setMobileOpen(false)} />
+          {HOME_LINKS.filter(item => item.href !== '/tv').map(item => <Link key={item.href} href={item.href as any} onClick={() => setMobileOpen(false)} className="text-lg font-bold text-white">{item.label}</Link>)}
 
           <div className="border-t border-white/[0.08] pt-5 mt-1">
             {user ? (
