@@ -109,6 +109,14 @@ export function automationSummary(
             deferred: count("deferred"),
             channelFailures: count("channelFailures"),
             unvisited,
+            ...(typeof d.queuedDiscoverySources === "number"
+              ? {
+                  storedDiscoverySources: count("storedDiscoverySources"),
+                  queueSampleUnvisited: count("queueSampleUnvisited"),
+                  channelsScheduled: count("channelsScheduled"),
+                  rosterChannels: count("rosterChannels"),
+                }
+              : {}),
             channelsIncomplete: incomplete,
             budgetReached: d.budgetReached === true,
           }

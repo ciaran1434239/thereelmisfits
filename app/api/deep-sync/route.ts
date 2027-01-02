@@ -150,22 +150,29 @@ async function runImport(req: NextRequest, historical?: HistoricalTarget) {
       ? AUTOMATION_LOOKBACK_HOURS
       : Math.max(0, Number(url.searchParams.get("since") ?? 0) || 0),
     cutoff = hours ? Date.now() - hours * 3600000 : 0;
-  const { data: all, error } = await db
-    .from("creators")
-    .select("*")
-    .order("id");
-  if (error)
-    return NextResponse.json(
-      { success: false, error: "Could not read review channels" },
-      { status: 500 },
-    );
+  // Page explicitly: the provider's default response cap must not omit new channels.
+  const all = [];
+  for (let offset = 0; ; offset += 500) {
+    const { data, error } = await db
+      .from("creators")
+      .select("*")
+      .order("id")
+      .range(offset, offset + 499);
+    if (error)
+      return NextResponse.json(
+        { success: false, error: "Could not read review channels" },
+        { status: 503 },
+      );
+    all.push(...(data ?? []));
+    if (!data || data.length < 500) break;
+  }
   const creators = (all ?? []).filter(
     (c) =>
       (c.content_types?.includes("review") ||
         (!automation && !historical && c.content_types?.includes("gaming"))) &&
       (!creatorId || String(c.id) === creatorId) &&
       typeof c.youtube_channel_id === "string" &&
-      c.youtube_channel_id.startsWith("UC"),
+      /^UC[A-Za-z0-9_-]{22}$/.test(c.youtube_channel_id),
   );
   if (historical && creators.length !== 1)
     return NextResponse.json(
@@ -189,7 +196,7 @@ async function runImport(req: NextRequest, historical?: HistoricalTarget) {
   };
   // Due jobs must remain discoverable even after the upload date window expires.
   const due = new Map<string, Upload[]>();
-  if (!video && creators.length) {
+  if (!automation && !video && creators.length) {
     const now = new Date().toISOString();
     const base = () =>
       db
@@ -239,25 +246,50 @@ async function runImport(req: NextRequest, historical?: HistoricalTarget) {
   let channelsRead = 0;
   let channelsIncomplete = 0;
   const deadline = started + 85000;
+  let scanCreators = creators;
+  let storedDiscoverySources = 0;
+  let queuedDiscoverySources = 0;
+  const byCreator = new Map(creators.map((c) => [String(c.id), c]));
+  const unavailable = () =>
+    NextResponse.json(
+      {
+        success: false,
+        error:
+          "Private discovery queue unavailable; no paid classification started.",
+      },
+      { status: 503 },
+    );
+  if (automation) {
+    const selected = await db.rpc("reel_select_discovery_channels_v1", {
+      p_limit: 24,
+    });
+    if (selected.error || !Array.isArray(selected.data)) return unavailable();
+    scanCreators = selected.data.flatMap((row: { creator_id: string }) => {
+      const creator = byCreator.get(row.creator_id);
+      return creator ? [creator] : [];
+    });
+  }
+  const playlist = (creator: (typeof creators)[number]) =>
+    creator.youtube_channel_id.replace(/^UC/, "UU");
   const scanned = video
     ? null
     : await discoverChannelPlaylists(
-        creators.map((c) => c.youtube_channel_id.replace(/^UC/, "UU")),
+        scanCreators.map(playlist),
         yt,
         pages,
         cutoff,
         deadline,
       );
-  for (const creator of creators) {
+  const scans = [];
+  const sources = [];
+  for (const creator of scanCreators) {
     const dueUploads = due.get(String(creator.id)) ?? [];
     const dueIds = new Set(dueUploads.map((u) => u.id));
     const uploads = new Map(dueUploads.map((u) => [u.id, u]));
     if (video) {
       uploads.set(video, { id: video, title: "" });
     } else {
-      const result = scanned?.get(
-        creator.youtube_channel_id.replace(/^UC/, "UU"),
-      );
+      const result = scanned?.get(playlist(creator));
       if (!result) channelsIncomplete++;
       else {
         if (!result.complete && Date.now() >= deadline) timedOut = true;
@@ -267,10 +299,31 @@ async function runImport(req: NextRequest, historical?: HistoricalTarget) {
         for (const upload of result.discovered) discoveredIds.add(upload.id);
         for (const id of result.dateUnknown) unknownDateIds.add(id);
         for (const upload of result.candidates) uploads.set(upload.id, upload);
+        if (automation) {
+          scans.push({
+            creator_id: String(creator.id),
+            pages_read: result.pagesRead,
+            complete: result.complete,
+            failed: result.failed,
+          });
+          for (const upload of result.candidates) {
+            if (
+              upload.publishedAt &&
+              Date.parse(upload.publishedAt) <= Date.now()
+            ) {
+              sources.push({
+                creator_id: String(creator.id),
+                video_id: upload.id,
+                title: upload.title,
+                published_at: upload.publishedAt,
+              });
+            }
+          }
+        }
       }
     }
     for (const id of uploads.keys()) candidateIds.add(id);
-    if (uploads.size)
+    if (!automation && uploads.size)
       work.push({
         creator,
         uploads: [...uploads.values()].map((u) => ({
@@ -278,6 +331,38 @@ async function runImport(req: NextRequest, historical?: HistoricalTarget) {
           due: dueIds.has(u.id),
         })),
       });
+  }
+  if (automation) {
+    // Persist before classifying. A timeout or exhausted AI budget cannot lose
+    // newly discovered candidates, and the next run rotates to other channels.
+    const saved = await db.rpc("reel_record_discovery_pass_v1", {
+      p_scans: scans,
+      p_sources: sources,
+    });
+    if (saved.error || typeof saved.data !== "number") return unavailable();
+    storedDiscoverySources = saved.data;
+    const queued = await db.rpc("reel_due_discovery_sources_v1", {
+      p_limit: 180,
+    });
+    if (queued.error || !Array.isArray(queued.data)) return unavailable();
+    const groups = new Map<string, (typeof work)[number]>();
+    for (const row of queued.data as {
+      creator_id: string;
+      video_id: string;
+      title: string;
+      due: boolean;
+    }[]) {
+      const creator = byCreator.get(row.creator_id);
+      if (!creator || !validVideoId(row.video_id)) continue;
+      const group = groups.get(row.creator_id) ?? { creator, uploads: [] };
+      group.uploads.push({ id: row.video_id, title: row.title, due: row.due });
+      groups.set(row.creator_id, group);
+    }
+    work.push(...groups.values());
+    queuedDiscoverySources = work.reduce(
+      (count, group) => count + group.uploads.length,
+      0,
+    );
   }
   outer: for (const { creator, upload } of orderIntakeCandidates(work)) {
     if (Date.now() - started > 205000) {
@@ -422,10 +507,21 @@ async function runImport(req: NextRequest, historical?: HistoricalTarget) {
           dateUnknown: unknownDateIds,
           candidates: candidateIds,
           visited: visitedIds,
-          channels: creators.length,
+          channels: scanCreators.length,
           channelsRead,
           channelsIncomplete,
         }),
+    ...(automation
+      ? {
+          rosterChannels: creators.length,
+          channelsScheduled: scanCreators.length,
+          storedDiscoverySources,
+          queuedDiscoverySources,
+          queueSampleUnvisited: work
+            .flatMap((w) => w.uploads)
+            .filter((u) => !visitedIds.has(u.id)).length,
+        }
+      : {}),
     note: "New matches are unscored. Intake outcomes persist privately; held sources require deliberate retry.",
   });
 }

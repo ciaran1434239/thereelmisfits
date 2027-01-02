@@ -110,7 +110,16 @@ export function AutomationStatus() {
                         <p>
                           {count(s.attempted)} attempted · {count(s.queued)}{" "}
                           queued · {count(s.held)} uncertain / retry ·{" "}
-                          {count(s.unvisited)} unvisited
+                          {typeof s.queueSampleUnvisited === "number"
+                            ? count(s.queueSampleUnvisited) +
+                              " waiting in queue sample · " +
+                              count(s.storedDiscoverySources) +
+                              " newly saved · " +
+                              count(s.channelsScheduled) +
+                              "/" +
+                              count(s.rosterChannels) +
+                              " channels scheduled"
+                            : count(s.unvisited) + " unvisited in scan"}
                           {count(s.channelsIncomplete) > 0
                             ? " · " +
                               count(s.channelsIncomplete) +

@@ -1,7 +1,7 @@
 import { isBlocklisted } from "../sync-helpers.ts";
 import { validVideoId } from "./ingestion-policy.ts";
 
-export type Upload = { id: string; title: string };
+export type Upload = { id: string; title: string; publishedAt?: string };
 type PlaylistItem = {
   contentDetails?: { videoId?: unknown; videoPublishedAt?: unknown };
   snippet?: {
@@ -44,6 +44,9 @@ export function scanPlaylistPage(
     const upload = {
       id,
       title: typeof item?.snippet?.title === "string" ? item.snippet.title : "",
+      ...(Number.isFinite(date)
+        ? { publishedAt: new Date(date).toISOString() }
+        : {}),
     };
     discovered.set(id, upload);
     if (!isBlocklisted(upload.title)) candidates.set(id, upload);

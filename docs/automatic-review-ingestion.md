@@ -43,3 +43,43 @@ Owner confirmed the site is currently localhost-only. A cloud scheduler cannot r
 The worker makes a temporary copy of application files (not .env files, Git metadata or unrelated workspace files), uses the existing node_modules and private caption cache, and binds Next.js only to a randomly chosen local loopback port. A fresh machine token is held only in process environment. The worker shuts down and removes its temporary project after both stages or on failure. No permanent changes to the normal .env.local are required. No cloud scheduler or Mac LaunchAgent was installed remotely. macOS-specific installation has not been run on a Mac; the worker lifecycle was exercised on Linux using a fake database and provider configuration. Once the actual site is deployed, remove this local schedule before activating a hosted scheduler.
 
 The live claim RPC now serializes both stages, rejects direct verification until intake completed in the same UTC window, and returns previous terminal status for consumed slots. A stopped/failed/unknown slot cannot unlock verify via replay; completed replay may safely proceed. Rolled-back live SQL tests confirmed direct verify rejection, overlap prevention, completed/failed/stopped replay behavior and no public claim permission. Live ledger still has no real runs; this is not a live paid ingestion test.
+
+## Scaling the channel roster (2027-01-02)
+
+The owner's local schedule is now confirmed by live run history. The last three
+completed intake windows used all six attempts. Unvisited counts from that
+version described a bounded scan, not an exact backlog of valid reviews.
+
+Install `supabase/add-channel-discovery-queue.sql` before updating the worker.
+This additive migration has been applied to the connected database. Existing
+review records and scores are unchanged.
+
+- The scheduled worker checks up to 24 review channels per window, oldest
+  attempted scan first and never-scanned channels first. It reads at most two
+  pages per selected channel and looks back seven days.
+- New candidates and scan checkpoints are saved atomically before paid
+  classification. Unattempted videos remain eligible for 30 days from upload;
+  due retries have independent eligibility. Older ledger entries are retained
+  for inspection. Partial or failed scans do not overwrite the last successful
+  checkpoint.
+- Each worker pass samples up to 180 eligible candidates; creator ordering
+  favours those with least recent intake activity. Existing round-robin pools
+  reserve slots for unmarked titles and due retries. Candidates are not reviews,
+  and no score is inferred from a title.
+- AI limits remain six intake and three verification attempts per window.
+  This may still be a bottleneck with a larger roster. Review throughput and
+  queue age before increasing those limits or enrolling much larger batches.
+- The Critic channels admin accepts a YouTube channel URL, @handle, legacy
+  /user/ address or canonical channel ID. It confirms the uploads playlist
+  and never overwrites an existing channel, even on duplicate requests.
+  Channel deletion is no longer available at the old administrative endpoint.
+  The roster shows last scan and unattempted candidate count.
+- Film-only scheduled scoring remains in force: TV has separate scope and
+  verification requirements. Manual TV intake is unaffected. Expanding
+  scheduled TV verification requires a separately tested automation change.
+- Apply future worker updates with the usual branch pull. The Mac scheduler
+  reads the current project on each run; no new LaunchAgent is necessary.
+
+Database integration test: `supabase/test-channel-discovery-queue.sql` uses
+rollback-only fixtures. Run the existing production regression suite and
+`npm run typecheck` before changing the schedule.

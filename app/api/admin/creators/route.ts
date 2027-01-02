@@ -1,55 +1,105 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from "next/server";
 import { adminSupabase } from "@/lib/supabase-admin";
+import {
+  ChannelLookupError,
+  resolveYouTubeChannel,
+} from "@/lib/reviews/youtube-channel";
 
 export async function GET() {
-  const { data, error } = await adminSupabase().from('creators')
-    .select('id, name, handle, avatar_url, youtube_channel_id, content_types')
-    .order('name');
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-  return NextResponse.json(data);
+  const db = adminSupabase();
+  const channels = [];
+  for (let offset = 0; ; offset += 500) {
+    const { data, error } = await db
+      .from("creators")
+      .select("id,name,handle,avatar_url,youtube_channel_id,content_types")
+      .order("name")
+      .order("id")
+      .range(offset, offset + 499);
+    if (error)
+      return NextResponse.json(
+        { error: "Could not read critic channels." },
+        { status: 503 },
+      );
+    channels.push(...(data ?? []));
+    if (!data || data.length < 500) break;
+  }
+  const status = await db.rpc("reel_channel_discovery_status_v1");
+  const states = new Map(
+    (status.error ? [] : (status.data ?? [])).map(
+      (s: { creator_id: string }) => [s.creator_id, s],
+    ),
+  );
+  return NextResponse.json(
+    channels.map((c) => ({ ...c, discovery: states.get(c.id) ?? null })),
+  );
 }
 
 export async function POST(req: NextRequest) {
-  const { handle, contentTypes } = await req.json();
-  if (!handle) return NextResponse.json({ error: 'handle required' }, { status: 400 });
-
-  const YT_KEY = process.env.YOUTUBE_API_KEY;
-
-  // Try forHandle first (@ handles), then forUsername (legacy)
-  const cleanHandle = handle.replace(/^@/, '');
-  const urls = [
-    `https://www.googleapis.com/youtube/v3/channels?key=${YT_KEY}&forHandle=${encodeURIComponent(handle.startsWith('@') ? handle : '@' + handle)}&part=snippet`,
-    `https://www.googleapis.com/youtube/v3/channels?key=${YT_KEY}&forUsername=${encodeURIComponent(cleanHandle)}&part=snippet`,
-  ];
-
-  let channel: any = null;
-  for (const url of urls) {
-    const res = await fetch(url);
-    const data = await res.json();
-    if (data.items?.length) { channel = data.items[0]; break; }
+  const body = await req.json().catch(() => null);
+  if (
+    !body ||
+    typeof body.handle !== "string" ||
+    Object.keys(body).some((k) => k !== "handle")
+  )
+    return NextResponse.json(
+      { error: "A YouTube channel address is required." },
+      { status: 400 },
+    );
+  try {
+    const channel = await resolveYouTubeChannel(
+      body.handle,
+      process.env.YOUTUBE_API_KEY ?? "",
+    );
+    const db = adminSupabase();
+    const existing = () =>
+      db
+        .from("creators")
+        .select("id,name")
+        .eq("youtube_channel_id", channel.youtube_channel_id)
+        .maybeSingle();
+    const before = await existing();
+    if (before.error) throw Error();
+    if (before.data)
+      return NextResponse.json({
+        success: true,
+        existing: true,
+        ...before.data,
+      });
+    const inserted = await db
+      .from("creators")
+      .insert({ ...channel, content_types: ["review"] })
+      .select("id,name")
+      .single();
+    if (inserted.error?.code === "23505") {
+      const after = await existing();
+      if (!after.error && after.data)
+        return NextResponse.json({
+          success: true,
+          existing: true,
+          ...after.data,
+        });
+      return NextResponse.json(
+        {
+          error:
+            "That channel conflicts with an existing channel address. No existing settings were changed.",
+        },
+        { status: 409 },
+      );
+    }
+    if (inserted.error || !inserted.data) throw Error();
+    return NextResponse.json({
+      success: true,
+      existing: false,
+      ...inserted.data,
+    });
+  } catch (e) {
+    if (e instanceof ChannelLookupError)
+      return NextResponse.json({ error: e.message }, { status: e.status });
+    return NextResponse.json(
+      { error: "Could not save the channel. No review or rating was changed." },
+      { status: 503 },
+    );
   }
-
-  if (!channel) return NextResponse.json({ error: `Channel not found for: ${handle}` }, { status: 404 });
-
-  const { error } = await adminSupabase().from('creators').upsert({
-    youtube_channel_id: channel.id,
-    name: channel.snippet.title,
-    handle: cleanHandle.toLowerCase(),
-    avatar_url: channel.snippet.thumbnails?.high?.url || channel.snippet.thumbnails?.default?.url || null,
-    content_types: contentTypes ?? ['review'],
-  }, { onConflict: 'youtube_channel_id' });
-
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-  return NextResponse.json({ success: true, name: channel.snippet.title, id: channel.id });
 }
-
-export async function DELETE(req: NextRequest) {
-  const { id } = await req.json();
-  if (!id) return NextResponse.json({ error: 'id required' }, { status: 400 });
-
-  // Also delete their reviews to avoid orphaned data
-  await adminSupabase().from('reviews').delete().eq('creator_id', id);
-  const { error } = await adminSupabase().from('creators').delete().eq('id', id);
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-  return NextResponse.json({ success: true });
-}
+// Deleting channels through this endpoint formerly deleted every associated
+// review. Use the review library's non-destructive controls instead.

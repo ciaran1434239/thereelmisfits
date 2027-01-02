@@ -26,6 +26,7 @@ export type Creator = {
   avatar_url: string | null;
   youtube_channel_id: string;
   content_types: string[] | null;
+  discovery?: { last_attempt_at: string | null; last_complete_at: string | null; failed: boolean; pending: number } | null;
 };
 export type Quality =
   "all" | "pending" | "needs_review" | "legacy" | "verified";
