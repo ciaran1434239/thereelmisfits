@@ -24,3 +24,5 @@ if (import.meta.main) {
   console.log("CHANNEL_VERIFICATION_JSON:" + JSON.stringify(report));
   if (report.error) process.exitCode = 1;
 }
+
+// Explicit one-off remote verification pass; no scheduling.
