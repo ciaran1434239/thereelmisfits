@@ -234,3 +234,40 @@ test("caption streaming response is rejected at the byte limit even without cont
   assert.equal(result.reason, "caption_payload_too_large");
   assert.equal(cancelled, true);
 });
+
+test("scheduled verification switches to native fallback after one transient primary failure", async () => {
+  const {fetchScheduledTranscript} = await import("../lib/reviews/source.ts");
+  const checks=[];
+  const result=await fetchScheduledTranscript(id,"fixture","native-fixture",{
+    fetch:async url=>{
+      checks.push(new URL(url).hostname);
+      if(checks.length===1) throw Object.assign(new Error("timeout"),{name:"TimeoutError"});
+      return Response.json({lang:"en",content:[{lang:"en",text:"I recommend this example film because it is a compelling, well acted story.",offset:0,duration:1000}]});
+    },
+    pause:async()=>{throw Error("no scheduled repeat pause")},
+  });
+  assert.equal(result.ok,true);
+  assert.equal(result.attempts,2);
+  assert.deepEqual(result.captionChecks.map(x=>[x.provider,x.outcome,x.attempts]),[
+    ["rapidapi","caption_timeout",1],["supadata","ok",1],
+  ]);
+  assert.equal(checks.length,2);
+});
+test("scheduled primary retries are retained without a fallback key, hard blocks never switch providers",async()=>{
+  const {fetchScheduledTranscript}=await import("../lib/reviews/source.ts");
+  let calls=0;
+  const result=await fetchScheduledTranscript(id,"fixture",undefined,{
+    fetch:async()=>++calls===1?new Response("",{status:503}):new Response(vtt),
+    pause:async()=>{},
+  });
+  assert.equal(result.ok,true);
+  assert.equal(calls,2);
+  for(const status of [403,429]){
+    calls=0;
+    const blocked=await fetchScheduledTranscript(id,"fixture","fallback",{
+      fetch:async()=>{calls++;return new Response("",{status})},pause:async()=>{},
+    });
+    assert.equal(blocked.ok,false);
+    assert.equal(calls,1);
+  }
+});

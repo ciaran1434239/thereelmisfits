@@ -226,6 +226,7 @@ export async function fetchTranscriptDetailed(
   ops: CaptionOps = defaultCaptionOps(),
   // Only preview callers opt into the longer second attempt.
   timeouts: readonly [number, number] = [20_000, 20_000],
+  maxAttempts: 1 | 2 = 2,
 ): Promise<TranscriptFetch> {
   if (!key || !/^[\w-]{11}$/.test(videoId))
     return { ok: false, reason: "caption_invalid_request", attempts: 0 };
@@ -236,13 +237,14 @@ export async function fetchTranscriptDetailed(
     reason: "caption_network_error",
     attempts: 0,
   };
-  for (let attempts = 1; attempts <= 2; attempts++) {
+  for (let attempts = 1; attempts <= maxAttempts; attempts++) {
     try {
       const response = await ops.fetch(
         `https://${host}/download-webvtt/${videoId}?language=en&response_mode=default`,
         {
           headers: { "x-rapidapi-host": host, "x-rapidapi-key": key },
           cache: "no-store",
+          redirect: "error",
           signal: AbortSignal.timeout(timeouts[attempts - 1]!),
         },
       );
@@ -269,7 +271,7 @@ export async function fetchTranscriptDetailed(
         reason: captionException(e),
       };
     }
-    if (attempts === 1) await ops.pause(500);
+    if (attempts < maxAttempts) await ops.pause(500);
   }
   return failure;
 }
@@ -394,12 +396,16 @@ export async function fetchRecoveryTranscript(
   rapidKey: string,
   fallbackKey?: string,
   ops: CaptionOps = defaultCaptionOps(),
+  strategy: "recovery" | "scheduled" = "recovery",
 ): Promise<RecoveryCaption> {
   const primary = await fetchTranscriptDetailed(
     videoId,
     rapidKey,
     ops,
     [20_000, 35_000],
+    // A scheduled worker should not spend another 35 seconds waiting on
+    // the same timed-out provider when a native fallback is configured.
+    strategy === "scheduled" && fallbackKey?.trim() ? 1 : 2,
   );
   const captionChecks = [describeCaption("rapidapi", primary)];
   // Don't mask credential/quota problems or retry an invalid/oversized source.
@@ -420,4 +426,15 @@ export async function fetchRecoveryTranscript(
     captionChecks,
     attempts: primary.attempts + fallback.attempts,
   };
+}
+
+// Keep the manual recovery behaviour intact. The scheduled path is limited
+// to one primary and one native fallback request when both are configured.
+export function fetchScheduledTranscript(
+  videoId: string,
+  rapidKey: string,
+  fallbackKey?: string,
+  ops: CaptionOps = defaultCaptionOps(),
+) {
+  return fetchRecoveryTranscript(videoId, rapidKey, fallbackKey, ops, "scheduled");
 }

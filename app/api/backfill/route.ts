@@ -10,12 +10,14 @@ import {
 import {
   fetchTranscriptDetailed,
   fetchRecoveryTranscript,
+  fetchScheduledTranscript,
   fetchVideoSource,
 } from "@/lib/reviews/source";
 import {
   fetchCachedRecoveryTranscript,
   type CaptionCacheInfo,
 } from "@/lib/reviews/caption-cache";
+import { emptyCaptionMetrics, recordCaptionMetrics } from "@/lib/reviews/caption-metrics";
 import { type Medium } from "@/lib/reviews/policy";
 import { type CatalogMatch } from "@/lib/reviews/resolve";
 import { qualityFields } from "@/lib/reviews/quality";
@@ -159,6 +161,7 @@ export async function GET(req: NextRequest) {
         noContent: 0,
         failed: 0,
         deferred: 0,
+        captionMetrics: emptyCaptionMetrics(!!process.env.SUPADATA_API_KEY?.trim()),
       });
     query = query
       .filter("id", "in", "(" + ids.join(",") + ")")
@@ -187,6 +190,7 @@ export async function GET(req: NextRequest) {
     stoppedReason: string | null = null,
     last: string | null = null;
   const reports: Record<string, unknown>[] = [];
+  const captionMetrics = emptyCaptionMetrics(!!process.env.SUPADATA_API_KEY?.trim());
   for (const row of reviews ?? []) {
     if (Date.now() - started > 165000) {
       stoppedReason = "time_budget";
@@ -394,7 +398,12 @@ export async function GET(req: NextRequest) {
           process.env.SUPADATA_API_KEY,
         )
       : null;
+    const scheduledCaption = automation
+      ? await fetchScheduledTranscript(row.youtube_video_id, rapid, process.env.SUPADATA_API_KEY)
+      : null;
+    if (scheduledCaption) recordCaptionMetrics(captionMetrics, scheduledCaption);
     const caption =
+      scheduledCaption ??
       cachedCaption ??
       (audit
         ? await fetchTranscriptDetailed(row.youtube_video_id, rapid)
@@ -521,6 +530,7 @@ export async function GET(req: NextRequest) {
     failed,
     deferred,
     stoppedReason,
+    ...(automation ? { captionMetrics } : {}),
     removed: 0,
     reports,
     nextCursor: more ? last : null,

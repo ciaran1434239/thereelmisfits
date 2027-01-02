@@ -1,4 +1,5 @@
 import { createHash, timingSafeEqual } from "node:crypto";
+import { sanitizedCaptionMetrics } from "./caption-metrics.ts";
 export type AutomationStage = "intake" | "verify";
 export const AUTOMATION_INTAKE_LIMIT = 6;
 export const AUTOMATION_VERIFY_LIMIT = 3;
@@ -136,6 +137,7 @@ export function automationSummary(
             missing: count("noContent"),
             failed: count("failed"),
             deferred: count("deferred"),
+            ...(sanitizedCaptionMetrics(d.captionMetrics) ? { captionMetrics: sanitizedCaptionMetrics(d.captionMetrics) } : {}),
           },
   };
 }

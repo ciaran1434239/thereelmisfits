@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { sanitizedCaptionMetrics } from "@/lib/reviews/caption-metrics";
 type Run = {
   stage: "intake" | "verify";
   status: string;
@@ -91,6 +92,7 @@ export function AutomationStatus() {
               <div className="rd-reports">
                 {state.runs.map((r) => {
                   const s = r.summary ?? {};
+                  const captions = sanitizedCaptionMetrics(s.captionMetrics);
                   const stale =
                     r.status === "running" &&
                     Date.now() - Date.parse(r.started_at) > 600000;
@@ -143,6 +145,16 @@ export function AutomationStatus() {
                             {count((s.selectedPriorities as Record<string, unknown>).background)} lower priority
                           </p>
                         )}
+                      {r.stage === "verify" && captions && (
+                        <p className="rd-muted">
+                          Captions: {captions.primarySuccesses} primary successes ·{" "}
+                          {captions.primaryTimeouts} primary timeouts ·{" "}
+                          {captions.fallbackConfigured
+                            ? captions.fallbackSuccesses + "/" + captions.fallbackRequests + " fallback successes"
+                            : "fallback not configured"} ·{" "}
+                          {captions.failedSources} unavailable
+                        </p>
+                      )}
                       {!!s.budgetReached && (
                         <p>
                           Intake budget reached; outstanding uploads can be

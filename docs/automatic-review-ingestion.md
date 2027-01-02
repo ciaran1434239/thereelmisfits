@@ -129,3 +129,34 @@ can compare actual queue yield without recording titles or captions.
 The new ordering takes effect after the local worker receives the code update.
 Do not infer improved publication accuracy or volume from title-based
 scheduling tests. Check subsequent run summaries before raising API budgets.
+
+
+### Scheduled caption-provider fallback and diagnostics
+
+Only the automated verification path uses an earlier native-caption fallback.
+With a configured Supadata key, it attempts RapidAPI once (20-second timeout)
+then at most one native-caption fallback (25-second timeout) for an eligible
+failure. It does not fall back on primary auth/quota errors, invalid requests
+or overlong captions. Without that key, the existing bounded primary retry
+remains. Manual recovery keeps the previous 20/35-second primary retry and
+optional fallback. All transcript format, language, length and speaker
+evidence checks remain unchanged. This reduces worst-case waiting on repeated
+primary failures; it does not guarantee that a native caption exists.
+
+The private automation ledger now stores bounded numeric caption counts
+(primary requests, primary successes/timeouts, fallback requests/successes,
+failed sources) plus a boolean indicating fallback configuration. The admin
+run history displays these without credentials, review titles, transcripts or
+provider response bodies. No new API calls are made for these metrics.
+
+Live read-only probe (2027-01-02): the two Dune: Part Two sources with stored
+caption timeouts returned native WebVTT on recheck (one after two primary
+requests); a third Dune source previously held for identity evidence also
+returned WebVTT after two requests. All three still failed the existing
+publication safeguards: one missing overall verdict evidence and two
+unverified identity excerpts. The remote GitHub probe reported no configured
+fallback key; this says nothing about the Mac's local configuration. No
+review was published or reopened, and this small operational probe is not
+an independent benchmark. Earlier captured diagnostics for Jumanji and
+Mr. Irrelevant also did not establish a safe publishable result. A separate
+grounded-evidence extraction test is appropriate before changing scoring.
