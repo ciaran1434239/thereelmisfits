@@ -2,16 +2,21 @@
 import { evaluateReview, type Evaluation, type StoredReview } from "./evaluate.ts";
 import { extractReview, verifyReview, retryVerdictEvidence } from "./model.ts";
 import { resolveTarget } from "./resolve.ts";
-import { containsExactWords, identityIssue, televisionCue, words, type Extraction, type Source } from "./policy.ts";
+import { candidateMultiReview, containsExactWords, identityIssue, televisionCue, words, type Extraction, type Source } from "./policy.ts";
 
 export function repairMovieIdentity(p: Extraction, source: Source, transcript: string): Extraction | null {
   // Only restore literal evidence; never change the extracted identity.
+  // Require the title in both the upload title and spoken caption text. An
+  // upload label alone cannot establish what a critic actually reviewed.
   if (identityIssue(p.identity, source, transcript) !== "unverified_identity_evidence" ||
       p.identity.medium !== "movie" || p.identity.scope !== "whole" ||
       !p.identity.title || p.identity.season !== null || p.identity.episode != null ||
+      typeof p.recommend !== "boolean" || p.basis === "none" ||
+      candidateMultiReview(source) ||
       !/\breview\b/i.test(source.title) || source.title.length > 240 ||
       televisionCue(p.identity.evidence ?? "") ||
       !containsExactWords(source.title, p.identity.title) ||
+      !containsExactWords(transcript, p.identity.title) ||
       /(?:\.{3}|…)/.test(source.title)) return null;
   const repaired = { ...p, identity: { ...p.identity, evidence: source.title } };
   return identityIssue(repaired.identity, source, transcript) === null ? repaired : null;
