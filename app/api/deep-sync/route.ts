@@ -3,6 +3,7 @@ import { adminSupabase } from "@/lib/supabase-admin";
 import { classifyMetadata } from "@/lib/reviews/model";
 import { fetchVideoSource } from "@/lib/reviews/source";
 import { resolveTarget } from "@/lib/reviews/resolve";
+import { matchesHistoricalTarget } from "@/lib/reviews/historical-search";
 import { storePending } from "@/lib/reviews/persist";
 import {
   discoverChannelPlaylists,
@@ -28,7 +29,30 @@ import {
 } from "@/lib/reviews/automation";
 export const maxDuration = 300;
 export const dynamic = "force-dynamic";
+type HistoricalTarget = { movieId: number; creatorId: string; videoId: string };
 export async function GET(req: NextRequest) {
+  return runImport(req);
+}
+export async function POST(req: NextRequest) {
+  // Explicit one-source historical intake. Never let a query parameter turn an
+  // ordinary import into a targeted recovery, and never permit auto retries.
+  const body = await req.json().catch(() => null);
+  if (
+    !body ||
+    Object.keys(body).sort().join(",") !== "creatorId,movieId,videoId" ||
+    !Number.isSafeInteger(body.movieId) ||
+    body.movieId <= 0 ||
+    !validUuid(body.creatorId) ||
+    !validVideoId(body.videoId) ||
+    req.nextUrl.search
+  )
+    return NextResponse.json(
+      { success: false, error: "Invalid historical intake request." },
+      { status: 400 },
+    );
+  return runImport(req, body as HistoricalTarget);
+}
+async function runImport(req: NextRequest, historical?: HistoricalTarget) {
   const key = process.env.OPENAI_API_KEY,
     yt = process.env.YOUTUBE_API_KEY,
     tmdb = process.env.TMDB_API_KEY;
@@ -39,13 +63,14 @@ export async function GET(req: NextRequest) {
     );
   const started = Date.now(),
     url = req.nextUrl,
-    creatorId = url.searchParams.get("creator"),
-    video = url.searchParams.get("video");
+    creatorId = historical?.creatorId ?? url.searchParams.get("creator"),
+    video = historical?.videoId ?? url.searchParams.get("video");
   const manual = url.searchParams.get("retry") === "1";
   const automation = url.searchParams.get("automation") === "1";
   if (
     (creatorId && !validUuid(creatorId)) ||
-    (video && (!validVideoId(video) || !creatorId || !manual)) ||
+    (video &&
+      (!validVideoId(video) || !creatorId || (!manual && !historical))) ||
     (manual && !video) ||
     (automation && (manual || creatorId || video))
   )
@@ -68,7 +93,37 @@ export async function GET(req: NextRequest) {
       },
       { status: 503 },
     );
-  if (video) {
+  if (historical) {
+    const [movie, previous] = await Promise.all([
+      db.from("movies").select("id").eq("id", historical.movieId).maybeSingle(),
+      db
+        .from("reviews")
+        .select("id")
+        .eq("movie_id", historical.movieId)
+        .eq("creator_id", historical.creatorId)
+        .limit(1),
+    ]);
+    if (movie.error || previous.error)
+      return NextResponse.json(
+        { success: false, error: "Historical target lookup failed." },
+        { status: 503 },
+      );
+    if (!movie.data)
+      return NextResponse.json(
+        { success: false, error: "Movie not found in catalogue." },
+        { status: 404 },
+      );
+    if (previous.data?.length)
+      return NextResponse.json(
+        {
+          success: false,
+          error:
+            "A review from this critic already exists for the selected movie. Inspect or recover it rather than creating another.",
+        },
+        { status: 409 },
+      );
+  }
+  if (video && !historical) {
     const job = await db
       .from("review_ingestion_jobs")
       .select("video_id")
@@ -107,11 +162,16 @@ export async function GET(req: NextRequest) {
   const creators = (all ?? []).filter(
     (c) =>
       (c.content_types?.includes("review") ||
-        (!automation && c.content_types?.includes("gaming"))) &&
+        (!automation && !historical && c.content_types?.includes("gaming"))) &&
       (!creatorId || String(c.id) === creatorId) &&
       typeof c.youtube_channel_id === "string" &&
       c.youtube_channel_id.startsWith("UC"),
   );
+  if (historical && creators.length !== 1)
+    return NextResponse.json(
+      { success: false, error: "Choose an existing review channel." },
+      { status: 404 },
+    );
   let added = 0,
     skipped = 0,
     existing = 0,
@@ -297,7 +357,15 @@ export async function GET(req: NextRequest) {
               const target = await resolveTarget(identity, source, tmdb);
               if (!target)
                 outcome = terminalOutcome("held", "ambiguous_catalogue_match");
-              else {
+              else if (
+                historical &&
+                !matchesHistoricalTarget(historical.movieId, target)
+              ) {
+                outcome = terminalOutcome("held", "historical_target_mismatch");
+                await finishJob(claim, outcome, title, target);
+                issue(upload.id, outcome.reason);
+                continue;
+              } else {
                 const result = await storePending(source, target, claim);
                 if (result.status === "queued") {
                   added++;
