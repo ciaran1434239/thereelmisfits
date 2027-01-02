@@ -17,9 +17,10 @@ export const requiredCredentials = [
 export function localPreflight(env = process.env) {
   return requiredCredentials.filter(key => !env[key]?.trim());
 }
-export function localWorkerEnv(env, token) {
+export function localWorkerEnv(env, token, project = root) {
   return { ...env, REEL_INGESTION_ENABLED: "true", REEL_INGESTION_TOKEN: token,
-    NEXT_DIST_DIR: ".next-ingestion-runner", NEXT_TELEMETRY_DISABLED: "1" };
+    NEXT_DIST_DIR: ".next-ingestion-runner", NEXT_TELEMETRY_DISABLED: "1",
+    REEL_CAPTION_CACHE_DIR: resolve(project, ".review-cache-private") };
 }
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 async function loopbackPort() {
@@ -48,7 +49,8 @@ export function isolatedProject(project = root) {
     symlinkSync(resolve(project, "node_modules"), resolve(temp, "node_modules"), "dir");
     const cache = resolve(project, ".review-cache-private");
     mkdirSync(cache, { recursive: true, mode: 0o700 });
-    symlinkSync(cache, resolve(temp, ".review-cache-private"), "dir");
+    // Pass the real project cache directory in localWorkerEnv instead of a
+    // symlink, which the private-cache reader deliberately rejects.
     return temp;
   } catch (e) { rmSync(temp, { recursive: true, force: true }); throw e; }
 }

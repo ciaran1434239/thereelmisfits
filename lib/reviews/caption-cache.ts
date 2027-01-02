@@ -1,9 +1,9 @@
-// Server-side, local preview only. Never import from a client component at runtime.
+// Server-side private caption cache for local preview and scheduled verification. Never import from a client component at runtime.
 // Store only validated source captions, not model conclusions, API keys or DB rows.
 import { createHash, randomUUID } from "node:crypto";
 import { constants } from "node:fs";
-import { lstat, mkdir, open, rename, unlink } from "node:fs/promises";
-import { join } from "node:path";
+import { lstat, mkdir, open, readdir, rename, unlink } from "node:fs/promises";
+import { basename, isAbsolute, join } from "node:path";
 import { MAX_TRANSCRIPT_CHARS } from "./policy.ts";
 import {
   fetchRecoveryTranscript,
@@ -12,6 +12,7 @@ import {
 } from "./source.ts";
 
 export const CAPTION_CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+export const CAPTION_CACHE_MAX_ENTRIES = 256;
 const VERSION = 1;
 const MAX_FILE_BYTES = 800_000;
 const formats = ["webvtt", "json_webvtt", "supadata_segments"] as const;
@@ -38,6 +39,11 @@ type Options = {
   now?: () => number;
   retrieve?: typeof fetchRecoveryTranscript;
 };
+// Only the server's isolated worker supplies this path, never request data.
+export function scheduledCaptionDirectory(configured: string | undefined) {
+  return configured && isAbsolute(configured) && basename(configured) === ".review-cache-private"
+    ? configured : undefined;
+}
 const hash = (value: string) =>
   createHash("sha256").update(value, "utf8").digest("hex");
 const validTranscript = (value: unknown): value is string =>
@@ -125,6 +131,23 @@ async function writeEntry(path: string, item: CachedSource) {
   }
 }
 
+// Best-effort cleanup on cache writes. Do not delete unrelated files, follow
+// symlinks, or evict the file just saved. Expired entries are never served.
+async function pruneCache(directory: string, keep: string) {
+  const files = (await readdir(directory, { withFileTypes: true }))
+    .filter(d => d.isFile() && /^[\w-]{11}\.json$/.test(d.name));
+  const entries = (await Promise.all(files.map(async d => {
+    const path = join(directory, d.name);
+    const stat = await lstat(path).catch(() => null);
+    return stat?.isFile() ? { path, modified: stat.mtimeMs } : null;
+  }))).filter(e => e !== null).sort((a,b) => b.modified - a.modified);
+  const now = Date.now();
+  const others = entries.filter(e => e.path !== keep);
+  await Promise.all(others.filter((e,i) =>
+    now - e.modified >= CAPTION_CACHE_TTL_MS || i >= CAPTION_CACHE_MAX_ENTRIES - 1
+  ).map(e => unlink(e.path).catch(() => {})));
+}
+
 // Call only after fresh video metadata has confirmed the exact stored channel.
 // A cache hit skips caption-provider calls, not identity or AI verification.
 export async function fetchCachedRecoveryTranscript(
@@ -189,6 +212,7 @@ export async function fetchCachedRecoveryTranscript(
       format: result.format,
       transcript: result.transcript,
     }).catch(() => false));
+  if (saved && path) await pruneCache(directory, path).catch(() => {});
   return {
     ...result,
     captionCache: {

@@ -148,7 +148,7 @@ export function AutomationStatus() {
                       {r.stage === "verify" && captions && (
                         <p className="rd-muted">
                           Captions: {captions.primarySuccesses} primary successes ·{" "}
-                          {captions.primaryTimeouts} primary timeouts ·{" "}
+                          {captions.primaryTimeouts} primary timeouts · {captions.cacheHits} cached ·{" "}
                           {captions.fallbackConfigured
                             ? captions.fallbackSuccesses + "/" + captions.fallbackRequests + " fallback successes"
                             : "fallback not configured"} ·{" "}

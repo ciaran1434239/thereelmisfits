@@ -2,7 +2,7 @@ import type { RecoveryCaption } from "./source.ts";
 
 export const captionMetricKeys = [
   "sources", "primaryRequests", "primarySuccesses", "primaryTimeouts",
-  "fallbackRequests", "fallbackSuccesses", "failedSources",
+  "fallbackRequests", "fallbackSuccesses", "failedSources", "cacheHits",
 ] as const;
 export type CaptionMetrics = Record<(typeof captionMetricKeys)[number], number> & {
   fallbackConfigured: boolean;
@@ -11,12 +11,13 @@ export type CaptionMetrics = Record<(typeof captionMetricKeys)[number], number> 
 export function emptyCaptionMetrics(fallbackConfigured: boolean): CaptionMetrics {
   return {
     sources: 0, primaryRequests: 0, primarySuccesses: 0, primaryTimeouts: 0,
-    fallbackRequests: 0, fallbackSuccesses: 0, failedSources: 0,
+    fallbackRequests: 0, fallbackSuccesses: 0, failedSources: 0, cacheHits: 0,
     fallbackConfigured,
   };
 }
-export function recordCaptionMetrics(metrics: CaptionMetrics, result: RecoveryCaption) {
+export function recordCaptionMetrics(metrics: CaptionMetrics, result: RecoveryCaption & { captionCache?: { status: string } }) {
   metrics.sources++;
+  if (result.ok && result.captionCache?.status === "hit") metrics.cacheHits++;
   if (!result.ok) metrics.failedSources++;
   for (const check of result.captionChecks) {
     if (check.provider === "rapidapi") {
@@ -35,7 +36,8 @@ export function sanitizedCaptionMetrics(value: unknown): CaptionMetrics | undefi
   if (typeof raw.fallbackConfigured !== "boolean") return undefined;
   const result = emptyCaptionMetrics(raw.fallbackConfigured);
   for (const name of captionMetricKeys) {
-    const n = raw[name];
+    // Existing run logs predate the cache metric.
+    const n = name === "cacheHits" && raw[name] === undefined ? 0 : raw[name];
     // Three sources, at most three provider requests per source by design.
     if (typeof n !== "number" || !Number.isSafeInteger(n) || n < 0 || n > 9)
       return undefined;

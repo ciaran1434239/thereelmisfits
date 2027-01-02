@@ -1,9 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, mkdir, readFile, writeFile, readdir, stat, symlink, chmod, rm } from "node:fs/promises";
+import { mkdtemp, mkdir, readFile, writeFile, readdir, stat, symlink, chmod, rm, utimes } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { fetchCachedRecoveryTranscript, CAPTION_CACHE_TTL_MS } from "../lib/reviews/caption-cache.ts";
+import { fetchCachedRecoveryTranscript, CAPTION_CACHE_TTL_MS, CAPTION_CACHE_MAX_ENTRIES } from "../lib/reviews/caption-cache.ts";
 
 const video = "abcdefghijk";
 const channel = "UC-example";
@@ -124,4 +124,22 @@ test("approval cache read is provider-free, fails closed for missing, expired or
   f.advance(CAPTION_CACHE_TTL_MS);
   assert.equal(await readCachedCaption(video,channel,f.options),null);
   assert.equal(f.calls(),1);
+});
+
+test("cache cleanup removes expired entries, bounds new writes and preserves unrelated files",async t=>{
+ const f=await setup(t);
+ await f.run();
+ const stale=join(f.directory,"stale000001.json");
+ await writeFile(stale,"old",{mode:0o600});
+ const old=new Date(Date.now()-CAPTION_CACHE_TTL_MS-1000);
+ await utimes(stale,old,old);
+ await writeFile(join(f.directory,"keep.txt"),"unrelated");
+ for(let i=0;i<CAPTION_CACHE_MAX_ENTRIES;i++) await writeFile(join(f.directory,"test"+String(i).padStart(7,"0")+".json"),"old",{mode:0o600});
+ const result=await f.run("new00000001");
+ assert.equal(result.captionCache.status,"saved");
+ const files=await readdir(f.directory);
+ assert.ok(!files.includes("stale000001.json"));
+ assert.ok(files.includes("new00000001.json"));
+ assert.ok(files.includes("keep.txt"));
+ assert.equal(files.filter(x=>/^[\w-]{11}\.json$/.test(x)).length,CAPTION_CACHE_MAX_ENTRIES);
 });

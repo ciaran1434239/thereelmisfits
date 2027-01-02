@@ -100,6 +100,10 @@ function sourceParts(
     });
   return parts;
 }
+export type ModelFailure =
+  | "access_denied" | "rate_limited" | "provider_error" | "request_rejected"
+  | "timeout" | "network_error" | "invalid_response" | "refused" | "incomplete";
+type FailureReporter = (failure: ModelFailure) => void;
 async function request<T>(
   apiKey: string,
   name: string,
@@ -108,8 +112,13 @@ async function request<T>(
   parts: Part[],
   validate: (x: unknown) => x is T,
   model = DEFAULT_MODEL,
+  onFailure?: FailureReporter,
 ): Promise<T | null> {
-  if (!apiKey) return null;
+  const fail = (reason: ModelFailure) => {
+    onFailure?.(reason);
+    return null;
+  };
+  if (!apiKey) return fail("access_denied");
   try {
     const baseline = model === DEFAULT_MODEL;
     const body = baseline
@@ -162,34 +171,44 @@ async function request<T>(
         signal: AbortSignal.timeout(baseline ? 35_000 : 90_000),
       },
     );
-    if (!response.ok) return null;
-    const data = await response.json();
+    if (!response.ok) {
+      const code = response.status;
+      return fail(code === 401 || code === 403 ? "access_denied"
+        : code === 402 || code === 429 ? "rate_limited"
+        : code >= 500 ? "provider_error" : "request_rejected");
+    }
+    const data = await response.json().catch(error => {
+      if (error instanceof SyntaxError) return null;
+      throw error;
+    });
+    if (!data || typeof data !== "object") return fail("invalid_response");
     let raw: string | undefined;
     if (baseline) {
       const result = data.choices?.[0];
-      if (
-        result?.finish_reason !== "stop" ||
-        result?.message?.refusal ||
-        typeof result?.message?.content !== "string"
-      )
-        return null;
+      if (result?.message?.refusal || result?.finish_reason === "content_filter") return fail("refused");
+      if (result?.finish_reason === "length") return fail("incomplete");
+      if (result?.finish_reason !== "stop" || typeof result?.message?.content !== "string") return fail("invalid_response");
       raw = result.message.content;
     } else {
-      if (data.status !== "completed") return null;
+      if (data.status !== "completed") return fail(data.status === "incomplete" ? "incomplete" : "invalid_response");
       const parts = data.output?.flatMap((o: any) => o.content ?? []) ?? [];
-      if (parts.some((p: any) => p.type === "refusal")) return null;
+      if (parts.some((p: any) => p.type === "refusal")) return fail("refused");
       raw = parts.find((p: any) => p.type === "output_text")?.text;
     }
-    if (typeof raw !== "string") return null;
-    const parsed: unknown = JSON.parse(raw);
-    return validate(parsed) ? parsed : null;
-  } catch {
-    return null;
+    if (typeof raw !== "string") return fail("invalid_response");
+    try {
+      const parsed: unknown = JSON.parse(raw);
+      return validate(parsed) ? parsed : fail("invalid_response");
+    } catch { return fail("invalid_response"); }
+  } catch (error) {
+    return fail(error instanceof Error && ["TimeoutError", "AbortError"].includes(error.name)
+      ? "timeout" : "network_error");
   }
 }
 export function classifyMetadata(
   source: Source,
   key: string,
+  onFailure?: FailureReporter,
 ): Promise<Identity | null> {
   return request(
     key,
@@ -198,6 +217,8 @@ export function classifyMetadata(
     IDENTITY_SCHEMA,
     sourceParts(source),
     isIdentity,
+    DEFAULT_MODEL,
+    onFailure,
   );
 }
 export function extractReview(
@@ -205,6 +226,7 @@ export function extractReview(
   transcript: string,
   key: string,
   model = DEFAULT_MODEL,
+  onFailure?: FailureReporter,
 ): Promise<Extraction | null> {
   return request(
     key,
@@ -214,6 +236,7 @@ export function extractReview(
     sourceParts(source, transcript),
     isExtraction,
     model,
+    onFailure,
   );
 }
 export function verifyReview(
@@ -223,6 +246,7 @@ export function verifyReview(
   proposal: Extraction,
   key: string,
   model = DEFAULT_MODEL,
+  onFailure?: FailureReporter,
 ): Promise<Verification | null> {
   return request(
     key,
@@ -232,6 +256,7 @@ export function verifyReview(
     sourceParts(source, transcript, { target, proposal }),
     isVerification,
     model,
+    onFailure,
   );
 }
 

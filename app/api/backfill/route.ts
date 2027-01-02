@@ -15,6 +15,7 @@ import {
 } from "@/lib/reviews/source";
 import {
   fetchCachedRecoveryTranscript,
+  scheduledCaptionDirectory,
   type CaptionCacheInfo,
 } from "@/lib/reviews/caption-cache";
 import { emptyCaptionMetrics, recordCaptionMetrics } from "@/lib/reviews/caption-metrics";
@@ -389,7 +390,7 @@ export async function GET(req: NextRequest) {
       await retry("thumbnail_unavailable");
       continue;
     }
-    // Only the existing local, audit-only inspection may reuse private captions.
+    // Fresh metadata above confirms the creator before either private cache path.
     const cachedCaption = inspect
       ? await fetchCachedRecoveryTranscript(
           row.youtube_video_id,
@@ -399,7 +400,10 @@ export async function GET(req: NextRequest) {
         )
       : null;
     const scheduledCaption = automation
-      ? await fetchScheduledTranscript(row.youtube_video_id, rapid, process.env.SUPADATA_API_KEY)
+      ? await fetchCachedRecoveryTranscript(
+          row.youtube_video_id, source.channelId, rapid, process.env.SUPADATA_API_KEY,
+          { retrieve: fetchScheduledTranscript, directory: scheduledCaptionDirectory(process.env.REEL_CAPTION_CACHE_DIR) },
+        )
       : null;
     if (scheduledCaption) recordCaptionMetrics(captionMetrics, scheduledCaption);
     const caption =
@@ -412,7 +416,7 @@ export async function GET(req: NextRequest) {
             rapid,
             process.env.SUPADATA_API_KEY,
           ));
-    captionCache = cachedCaption?.captionCache;
+    captionCache = (scheduledCaption ?? cachedCaption)?.captionCache;
     if (!caption.ok) {
       noContent++;
       report(caption.reason, {

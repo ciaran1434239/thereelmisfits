@@ -1,6 +1,6 @@
 // One read-only evaluator for production backfill, audit and the benchmark.
 // Database writes belong to the caller, never this module.
-import { extractReview, verifyReview } from "./model.ts";
+import { extractReview, verifyReview, type ModelFailure } from "./model.ts";
 import {
   adjudicate,
   explicitFirstSeasonScope,
@@ -108,20 +108,29 @@ export async function evaluateReview(
 }
 
 // New unscored records only. Benchmark and audit baseline stay unchanged.
-export const evaluateIncomingReview = (
+export const evaluateIncomingReview = async (
   source: Source,
   transcript: string,
   stored: StoredReview,
   keys: { ai: string; tmdb: string },
 ) =>
-  evaluateReview(
-    source,
-    transcript,
-    stored,
-    keys,
-    undefined,
-    undefined,
-    false,
-    false,
-    true,
-  );
+  {
+    // Only production incoming jobs need operational failure detail. The
+    // historical audit and benchmark retain their existing result contract.
+    let failure: ModelFailure | undefined;
+    const result = await evaluateReview(
+      source, transcript, stored, keys, undefined,
+      {
+        extractReview: (s, t, k, m) => extractReview(s, t, k, m, f => { failure = f; }),
+        resolveTarget,
+        verifyReview: (s, t, target, p, k, m) => verifyReview(s, t, target, p, k, m, f => { failure = f; }),
+      },
+      false, false, true,
+    );
+    if (result.kind === "error" && failure) {
+      const stage = result.reason === "extraction_unavailable" ? "extraction"
+        : result.reason === "verification_unavailable" ? "verification" : null;
+      if (stage) return { ...result, reason: stage + "_" + failure };
+    }
+    return result;
+  };

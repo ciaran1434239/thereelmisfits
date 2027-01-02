@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { adminSupabase } from "@/lib/supabase-admin";
-import { classifyMetadata } from "@/lib/reviews/model";
+import { classifyMetadata, type ModelFailure } from "@/lib/reviews/model";
 import { fetchVideoSource } from "@/lib/reviews/source";
 import { resolveTarget } from "@/lib/reviews/resolve";
 import { matchesHistoricalTarget } from "@/lib/reviews/historical-search";
@@ -432,10 +432,11 @@ async function runImport(req: NextRequest, historical?: HistoricalTarget) {
         if (candidateMultiReview(source))
           outcome = terminalOutcome("held", "multi_review_or_commentary");
         else {
-          const identity = await classifyMetadata(source, key);
+          let modelFailure: ModelFailure | undefined;
+          const identity = await classifyMetadata(source, key, f => { modelFailure = f; });
           if (!identity)
             outcome = retryOutcome(
-              "classification_unavailable",
+              modelFailure ? "classification_" + modelFailure : "classification_unavailable",
               claim.attempts,
             );
           else if (identity.status === "not_review")

@@ -23,7 +23,8 @@ export const providerBlocked = (reason: string) =>
     "classification_unavailable",
     "extraction_unavailable",
     "verification_unavailable",
-  ].includes(reason);
+  ].includes(reason) ||
+  /^(classification|extraction|verification)_(access_denied|rate_limited|provider_error|request_rejected|timeout|network_error)$/.test(reason);
 export function retryOutcome(
   reason: string,
   attempts: number,
