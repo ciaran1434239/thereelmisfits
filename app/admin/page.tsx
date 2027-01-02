@@ -3,6 +3,8 @@ import { useEffect, useState } from 'react';
 import { ArrowUpRight, CircleHelp, ListChecks, LibraryBig, Users, Wrench } from 'lucide-react';
 import { ListsEditor } from '@/components/admin/ListsEditor';
 import { BulkChannelAdd } from '@/components/admin/bulk-channel-add';
+import { ChannelCoverageSummary, useChannelCoverage } from '@/components/admin/channel-coverage';
+import { matchesCoverage, type CoverageFilter } from '@/lib/reviews/channel-coverage';
 import { api, jsonBody, ReviewDesk, type Creator, type Quality, type ReviewSummary } from '@/components/admin/review-desk';
 import { ReviewLibrary } from '@/components/admin/review-library';
 import './admin.css';
@@ -602,15 +604,27 @@ type Tab = 'desk'|'library'|'channels'|'tools'|'add';
 
 function Channels({creators,onReload,onReview}:{creators:Creator[];onReload:()=>void;onReview:()=>void}) {
   const [search,setSearch]=useState('');
+  const [coverageFilter,setCoverageFilter]=useState<CoverageFilter>("all");
+  const [refresh,setRefresh]=useState(0);
+  const coverage=useChannelCoverage(refresh);
+  const byCoverage=new Map(coverage.report?.channels.map(c=>[c.id,c])??[]);
+  const reload=()=>{onReload();setRefresh(n=>n+1);};
+  const visible=creators.filter(c=>(c.name+" "+c.handle).toLowerCase().includes(search.trim().toLowerCase()) &&
+    matchesCoverage(byCoverage.get(c.id),coverage.report?coverageFilter:"all"));
   return <div className="rd-stack">
     <div className="rd-section-head"><div><h2>Critic channels</h2><p>Manage the YouTube sources used by The Reel Misfits.</p></div><button className="rd-button quiet" onClick={onReview}>Import or verify reviews</button></div>
-    <BulkChannelAdd onReload={onReload} registeredChannelIds={creators.map(c=>c.youtube_channel_id)}/>
-    <div className="rd-list-header"><strong>{creators.filter(c=>c.content_types?.includes("review")).length} review channels · {creators.length} total</strong><button className="rd-button quiet" onClick={onReload}>Refresh status</button></div>
-    <p className="rd-muted">Uninspected uploads discovered in the last 30 days: {creators.reduce((n,c)=>n+(c.discovery?.pending??0),0)}. These are candidates, not confirmed reviews.</p>
-    <div className="rd-search"><input aria-label="Find a critic channel" placeholder="Find a critic…" value={search} onChange={e=>setSearch(e.target.value)}/></div>
-    <div className="rd-channels">{creators.filter(c=>(c.name+" "+c.handle).toLowerCase().includes(search.trim().toLowerCase())).map(c=><div key={c.id} className="rd-channel">
+    <BulkChannelAdd onReload={reload} registeredChannelIds={creators.map(c=>c.youtube_channel_id)}/>
+    <div className="rd-list-header"><strong>{creators.filter(c=>c.content_types?.includes("review")).length} review channels · {creators.length} total</strong><button className="rd-button quiet" onClick={reload}>Refresh status</button></div>
+    {coverage.loading?<p className="rd-muted" role="status">Checking review coverage…</p>:coverage.error?<p className="rd-error" role="alert">{coverage.error}</p>:coverage.report?<ChannelCoverageSummary report={coverage.report}/>:null}
+    <div className="rd-search"><input aria-label="Find a critic channel" placeholder="Find a critic…" value={search} onChange={e=>setSearch(e.target.value)}/>
+      <select aria-label="Filter critic coverage" disabled={!coverage.report} value={coverageFilter} onChange={e=>setCoverageFilter(e.target.value as CoverageFilter)}>
+        <option value="all">All channels</option><option value="no-films">No film verdicts</option><option value="legacy-only">Legacy film verdicts only</option><option value="verified">Verified film verdicts</option><option value="not-scanned">Awaiting first scan</option>
+      </select></div>
+    {!visible.length&&<p className="rd-muted">No channels match these filters.</p>}
+    <div className="rd-channels">{visible.map(c=><div key={c.id} className="rd-channel">
       {c.avatar_url?<img src={c.avatar_url} alt="" loading="lazy"/>:<span className="rd-avatar">{c.name.slice(0,1)}</span>}
-      <div><strong>{c.name}</strong><p>{c.handle===c.youtube_channel_id?c.handle:"@"+c.handle}</p><p>{!c.content_types?.includes("review")?"Not a review channel":!c.discovery?"Scan status unavailable":c.discovery.failed?"Last scan incomplete — will retry":c.discovery.last_attempt_at?"Scanned "+new Date(c.discovery.last_attempt_at).toLocaleString():"Waiting for first scheduled scan"}{c.discovery&&c.discovery.pending>0?" · "+c.discovery.pending+" candidates waiting":""}</p></div><a className="rd-link" href={'https://www.youtube.com/channel/'+encodeURIComponent(c.youtube_channel_id)} target="_blank" rel="noreferrer">YouTube <ArrowUpRight size={14}/></a>
+      <div><strong>{c.name}</strong><p>{c.handle===c.youtube_channel_id?c.handle:"@"+c.handle}</p><p>{!c.content_types?.includes("review")?"Not a review channel":!c.discovery?"Scan status unavailable":c.discovery.failed?"Last scan incomplete — will retry":c.discovery.last_attempt_at?"Scanned "+new Date(c.discovery.last_attempt_at).toLocaleString():"Waiting for first scheduled scan"}{c.discovery&&c.discovery.pending>0?" · "+c.discovery.pending+" candidates waiting":""}</p>
+      {byCoverage.has(c.id)&&<p className="rd-coverage-line">{byCoverage.get(c.id)!.films} film verdicts · {byCoverage.get(c.id)!.verifiedFilms} verified · {byCoverage.get(c.id)!.recentFilms} recent{byCoverage.get(c.id)!.pendingFilms>0?" · "+byCoverage.get(c.id)!.pendingFilms+" awaiting checks":""}</p>}</div><a className="rd-link" href={'https://www.youtube.com/channel/'+encodeURIComponent(c.youtube_channel_id)} target="_blank" rel="noreferrer">YouTube <ArrowUpRight size={14}/></a>
     </div>)}</div>
     <p className="rd-muted">Channel-wide deletion controls have been removed from the daily admin. Individual inaccurate reviews can be withheld without deleting their history.</p>
   </div>

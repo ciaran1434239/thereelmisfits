@@ -125,3 +125,5 @@
 .rd-batch-list li:last-child{border-bottom:0}
 .rd-batch-list li>div{min-width:0;overflow-wrap:anywhere}
 .rd-batch-list li>span{font-size:13px;text-align:right;flex:none;max-width:40%}
+
+.rd-coverage-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:16px 0}.rd-coverage-stats>div{display:flex;flex-direction:column;gap:5px;padding:12px;background:var(--rd-panel);border-radius:6px}.rd-coverage-stats span,.rd-coverage-stats small{font-size:13px;color:var(--rd-muted)}.rd-coverage-stats strong{font-size:27px;line-height:1.2;letter-spacing:-.03em}.rd-coverage-line{margin-top:4px;color:var(--rd-text)!important;font-weight:600}.rd-audit .rd-muted+.rd-muted{margin-top:5px}@media(max-width:850px){.rd-coverage-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
