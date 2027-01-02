@@ -1,0 +1,29 @@
+name: Verify public critic channel identities
+on:
+  push:
+    branches: [remote-channel-verification-20270102]
+    paths:
+      - '.github/workflows/verify-channel-shortlist.yml'
+      - 'scripts/channel-verification/**'
+permissions:
+  contents: read
+concurrency:
+  group: verify-channel-shortlist
+  cancel-in-progress: false
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 9
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - name: Test local safeguards
+        run: node --test tests/youtube-channel.test.mjs tests/channel-suggestions.test.mjs scripts/channel-verification/verify.test.mjs
+      - name: Verify public channels using the existing resolver
+        env:
+          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
+        run: node scripts/channel-verification/verify.mjs
