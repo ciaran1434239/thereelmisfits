@@ -271,3 +271,36 @@ test("scheduled primary retries are retained without a fallback key, hard blocks
     assert.equal(calls,1);
   }
 });
+
+test("a documented fallback video restriction never becomes a provider-wide block", async () => {
+  const { fetchScheduledTranscript } = await import("../lib/reviews/source.ts");
+  const { retryOutcome, providerBlocked } = await import("../lib/reviews/ingestion-policy.ts");
+  for (const [status, body, reason, blocked] of [
+    [403, { error: "forbidden" }, "caption_source_restricted", false],
+    [403, { error: "unauthorized" }, "caption_access_denied", true],
+    [403, "not json", "caption_access_denied", true],
+    [401, { error: "forbidden" }, "caption_access_denied", true],
+    [429, { error: "forbidden" }, "caption_rate_limited", true],
+    [206, { error: "transcript-unavailable" }, "caption_no_native_track", false],
+    [206, {}, "caption_not_found", false],
+  ]) {
+    let requests = 0;
+    const r = await fetchScheduledTranscript(id, "primary", "fallback", {
+      fetch: async () => ++requests === 1
+        ? new Response("", { status: 404 })
+        : typeof body === "string" ? new Response(body, { status }) : Response.json(body, { status }),
+      pause: async () => { throw Error("no retries"); },
+    });
+    assert.equal(r.ok, false);
+    assert.equal(r.reason, reason);
+    assert.equal(requests, 2);
+    assert.equal(providerBlocked(r.reason), blocked);
+    assert.equal(r.captionChecks.at(-1).outcome, reason);
+    assert.ok(!("transcript" in r));
+  }
+  const now = Date.UTC(2027, 0, 2);
+  assert.equal(retryOutcome("caption_source_restricted", 1, now).status, "attention");
+  assert.equal(retryOutcome("caption_no_native_track", 1, now).nextAttemptAt, new Date(now + 24*3600000).toISOString());
+  assert.equal(retryOutcome("caption_no_native_track", 2, now).nextAttemptAt, new Date(now + 72*3600000).toISOString());
+  assert.equal(retryOutcome("caption_no_native_track", 3, now).status, "attention");
+});

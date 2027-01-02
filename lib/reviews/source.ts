@@ -104,6 +104,8 @@ export type TranscriptFailure =
   | "caption_access_denied"
   | "caption_rate_limited"
   | "caption_not_found"
+  | "caption_source_restricted"
+  | "caption_no_native_track"
   | "caption_provider_error"
   | "caption_http_error"
   | "caption_network_error"
@@ -352,17 +354,32 @@ async function fetchNativeFallback(
         signal: AbortSignal.timeout(25_000),
       },
     );
-    // Native captions unavailable returns 206; 202 is not a native transcript.
-    if (response.status !== 200)
-      return {
-        ok: false,
-        attempts: 1,
-        httpStatus: response.status,
-        reason:
-          response.status === 206
-            ? "caption_not_found"
-            : captionHttpFailure(response.status),
-      };
+    // Supadata uses 403 for a restricted resource, unlike an invalid key (401).
+    // Require its documented structured error code before treating it as source-
+    // specific. An opaque 403 still stops the worker as a possible auth failure.
+    // 206 can confirm that no native caption track exists; do not generate audio.
+    // https://docs.supadata.ai/errors/forbidden
+    // https://docs.supadata.ai/errors/transcript-unavailable
+    if (response.status !== 200) {
+      let reason = response.status === 206
+        ? "caption_not_found" as TranscriptFailure
+        : captionHttpFailure(response.status);
+      if (response.status === 403 || response.status === 206) {
+        try {
+          const raw = await boundedBody(response);
+          const error = raw === null ? null : JSON.parse(raw);
+          if (response.status === 403 && error?.error === "forbidden")
+            reason = "caption_source_restricted";
+          if (response.status === 206 && error?.error === "transcript-unavailable")
+            reason = "caption_no_native_track";
+        } catch {
+          // A malformed error body is not evidence of a source restriction.
+        }
+      } else {
+        await response.body?.cancel().catch(() => {});
+      }
+      return { ok: false, attempts: 1, httpStatus: response.status, reason };
+    }
     const raw = await boundedBody(response);
     return raw === null
       ? { ok: false, reason: "caption_payload_too_large", attempts: 1 }

@@ -112,6 +112,10 @@ export function humanReason(reason?: string) {
       "Caption provider denied access; check the API key and subscription",
     caption_rate_limited:
       "Caption provider rate or quota limit reached; try later or review the subscription",
+    caption_source_restricted:
+      "This video is restricted for the caption provider; other reviews can continue",
+    caption_no_native_track:
+      "The fallback provider confirmed no native captions; retry is spaced out",
     caption_not_found:
       "Caption provider could not find this video or its captions",
     caption_provider_error: "Caption provider failed after a bounded retry",

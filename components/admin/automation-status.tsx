@@ -12,6 +12,7 @@ type Status = {
   success: boolean;
   enabled: boolean;
   configured: boolean;
+  captionFallbackConfigured?: boolean;
   runs?: Run[];
   error?: string;
 };
@@ -86,6 +87,13 @@ export function AutomationStatus() {
                   ? "Required server credentials are not ready."
                   : "Last recorded run below; scheduling is configured separately."}
             </p>
+            {typeof state.captionFallbackConfigured === "boolean" && (
+              <p className="rd-muted">
+                {state.captionFallbackConfigured
+                  ? "Caption fallback key configured. Native captions only; no generated transcripts."
+                  : "Caption fallback not configured. Missing or unreachable captions use the primary provider only."}
+              </p>
+            )}
             {!state.runs?.length ? (
               <p className="rd-muted">No automatic runs recorded.</p>
             ) : (

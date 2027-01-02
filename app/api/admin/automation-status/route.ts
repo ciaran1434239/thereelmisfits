@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { adminSupabase } from "@/lib/supabase-admin";
 export const dynamic = "force-dynamic";
 export async function GET() {
+  const captionFallbackConfigured = !!process.env.SUPADATA_API_KEY?.trim();
   const enabled = process.env.REEL_INGESTION_ENABLED === "true";
   const configured =
     !!process.env.REEL_INGESTION_TOKEN &&
@@ -20,7 +21,7 @@ export async function GET() {
       .limit(8);
     if (error) throw Error();
     return NextResponse.json(
-      { success: true, enabled, configured, runs: data ?? [] },
+      { success: true, enabled, configured, captionFallbackConfigured, runs: data ?? [] },
       { headers: { "Cache-Control": "no-store" } },
     );
   } catch {
@@ -29,6 +30,7 @@ export async function GET() {
         success: false,
         enabled,
         configured,
+        captionFallbackConfigured,
         error: "Run history unavailable.",
       },
       { status: 503 },

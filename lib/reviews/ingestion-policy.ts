@@ -42,12 +42,18 @@ export function retryOutcome(
       "caption_too_long",
       "caption_payload_too_large",
       "caption_language_unavailable",
+      "caption_source_restricted",
       "caption_invalid_request",
     ].includes(reason) ||
     attempts >= MAX_AUTOMATIC_ATTEMPTS
   )
     return { status: "attention", reason, nextAttemptAt: null };
-  const delay = attempts <= 1 ? 6 : 24;
+  // A confirmed missing native track is unlikely to appear within hours.
+  // Keep it recoverable (especially for newly uploaded videos), but spend
+  // the next worker slots on other reviews before trying the same source.
+  const delay = reason === "caption_no_native_track"
+    ? (attempts <= 1 ? 24 : 72)
+    : (attempts <= 1 ? 6 : 24);
   return {
     status: "retry",
     reason,
