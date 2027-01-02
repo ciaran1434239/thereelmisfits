@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { ArrowUpRight, CircleHelp, ListChecks, LibraryBig, Users, Wrench } from 'lucide-react';
 import { ListsEditor } from '@/components/admin/ListsEditor';
+import { BulkChannelAdd } from '@/components/admin/bulk-channel-add';
 import { api, jsonBody, ReviewDesk, type Creator, type Quality, type ReviewSummary } from '@/components/admin/review-desk';
 import { ReviewLibrary } from '@/components/admin/review-library';
 import './admin.css';
@@ -600,21 +601,10 @@ function ListsTab() {
 type Tab = 'desk'|'library'|'channels'|'tools'|'add';
 
 function Channels({creators,onReload,onReview}:{creators:Creator[];onReload:()=>void;onReview:()=>void}) {
-  const [handle,setHandle]=useState('');
   const [search,setSearch]=useState('');
-  const [busy,setBusy]=useState(false);
-  const [notice,setNotice]=useState('');
-  const [error,setError]=useState('');
-  async function add(e:React.FormEvent){
-    e.preventDefault();if(!handle.trim())return;setBusy(true);setError('');setNotice('');
-    try{const r=await api('/api/admin/creators',jsonBody({handle:handle.trim()}));setNotice(r.existing ? r.name+' is already on your roster. Nothing was changed.' : 'Added '+r.name+'. Eligible for the next scheduled import, or use Review desk to import now.');setHandle('');onReload()}catch(e){setError(e instanceof Error?e.message:'Could not add channel')}finally{setBusy(false)}
-  }
   return <div className="rd-stack">
     <div className="rd-section-head"><div><h2>Critic channels</h2><p>Manage the YouTube sources used by The Reel Misfits.</p></div><button className="rd-button quiet" onClick={onReview}>Import or verify reviews</button></div>
-    <section className="rd-audit"><h3>Add a channel</h3><p>Paste a channel URL, @handle or channel ID. Adding a channel does not publish or score anything. Scheduled imports will rotate through review channels.</p>
-      <form className="rd-search" onSubmit={add}><input aria-label="YouTube channel URL or handle" value={handle} onChange={e=>setHandle(e.target.value)} placeholder="youtube.com/@creator"/><button className="rd-button primary" disabled={busy||!handle.trim()}>{busy?'Adding…':'Add channel'}</button></form>
-      {notice&&<p className="rd-positive" role="status">{notice}</p>}{error&&<p className="rd-error" role="alert">{error}</p>}
-    </section>
+    <BulkChannelAdd onReload={onReload}/>
     <div className="rd-list-header"><strong>{creators.filter(c=>c.content_types?.includes("review")).length} review channels · {creators.length} total</strong><button className="rd-button quiet" onClick={onReload}>Refresh status</button></div>
     <p className="rd-muted">Uninspected uploads discovered in the last 30 days: {creators.reduce((n,c)=>n+(c.discovery?.pending??0),0)}. These are candidates, not confirmed reviews.</p>
     <div className="rd-search"><input aria-label="Find a critic channel" placeholder="Find a critic…" value={search} onChange={e=>setSearch(e.target.value)}/></div>
@@ -678,7 +668,7 @@ export default function AdminPage() {
         <div hidden={tab!=='desk'}><ReviewDesk creators={creators} summary={summary} summaryError={summaryError} onRefresh={reloadCounts} openLibrary={openLibrary}/></div>
         {tab==='library'&&<ReviewLibrary key={library.key} creators={creators} initialQuality={library.quality} initialId={library.id} onChanged={reloadCounts} onAdd={()=>setTab('add')}/>}
         {tab==='add'&&<div className="rd-stack"><div className="rd-section-head"><div><button className="rd-link" onClick={()=>openLibrary('all')}>← Review library</button><h2>Add a missing review</h2></div></div><section className="rd-legacy"><ManualAddTab creators={creators}/></section></div>}
-        {tab==='channels'&&<Channels creators={creators} onReload={reloadCreators} onReview={()=>setTab('desk')}/>}
+        <div hidden={tab!=='channels'}><Channels creators={creators} onReload={reloadCreators} onReview={()=>setTab('desk')}/></div>
         {tab==='tools'&&<ToolsPanel onReload={reloadCreators}/>}
       </div>
       <footer className="rd-footer"><CircleHelp size={17}/><span>Review desk is your daily workflow. Audit old reviews before changing models or running a large re-score.</span></footer>

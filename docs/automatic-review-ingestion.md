@@ -83,3 +83,26 @@ review records and scores are unchanged.
 Database integration test: `supabase/test-channel-discovery-queue.sql` uses
 rollback-only fixtures. Run the existing production regression suite and
 `npm run typecheck` before changing the schedule.
+
+### Bulk channel onboarding
+
+In Admin → Critic channels, paste up to 100 channel addresses (one per line;
+comma-separated addresses also work). The same form handles single channels.
+One click processes the list sequentially using the existing authenticated
+channel-add endpoint; there are no new database permissions or AI calls.
+Invalid addresses and repeated identifiers are skipped locally. Different
+addresses for the same channel are deduplicated by the server's canonical
+YouTube channel ID; existing channel settings are never overwritten.
+
+Results show each added, already-present, invalid or rejected row. The importer
+pauses on a provider failure, authentication problem, rate limit or uncertain
+network response; resume retries only unresolved rows. Stop finishes the
+current request before pausing. Switching admin sections preserves the
+batch; closing or refreshing the page resets the displayed batch, but re-pasting
+the list is safe. Scheduled discovery picks up newly enrolled channels without
+changing the automated review-processing budget.
+
+The optional starter list contains eight researched reviewer channels not
+present in the roster when checked on 2027-01-02. It only appends addresses to
+the form; it never enrolls them automatically. Individual videos still undergo
+normal review, creator and title verification.
