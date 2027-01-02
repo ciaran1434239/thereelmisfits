@@ -604,7 +604,7 @@ function Channels({creators,onReload,onReview}:{creators:Creator[];onReload:()=>
   const [search,setSearch]=useState('');
   return <div className="rd-stack">
     <div className="rd-section-head"><div><h2>Critic channels</h2><p>Manage the YouTube sources used by The Reel Misfits.</p></div><button className="rd-button quiet" onClick={onReview}>Import or verify reviews</button></div>
-    <BulkChannelAdd onReload={onReload}/>
+    <BulkChannelAdd onReload={onReload} registeredChannelIds={creators.map(c=>c.youtube_channel_id)}/>
     <div className="rd-list-header"><strong>{creators.filter(c=>c.content_types?.includes("review")).length} review channels · {creators.length} total</strong><button className="rd-button quiet" onClick={onReload}>Refresh status</button></div>
     <p className="rd-muted">Uninspected uploads discovered in the last 30 days: {creators.reduce((n,c)=>n+(c.discovery?.pending??0),0)}. These are candidates, not confirmed reviews.</p>
     <div className="rd-search"><input aria-label="Find a critic channel" placeholder="Find a critic…" value={search} onChange={e=>setSearch(e.target.value)}/></div>

@@ -8,18 +8,12 @@ import {
   runChannelBatch,
 } from "@/lib/reviews/channel-batch";
 
-// Editorial suggestions only. Adding any channel still requires the YouTube
-// API to confirm its identity. The engine independently verifies every review.
-const starter = [
-  ["The Movie Couple", "UCaMqwFfNvaTUAZs0ElFuiPg"],
-  ["spookyastronauts", "UCc98I_anDmaYOQzU6tcfklw"],
-  ["PossessedbyHorror", "UC-exz3M1efabysAyd90ekNQ"],
-  ["The Oscar Expert", "UC5Y1oyhPTlUq-DV82ElYzCw"],
-  ["Zach Pope", "UCijvgktEbDs79vIrUEOqm7A"],
-  ["FilmSpeak", "UCAlhR6RxXQux2LWok1cIL6w"],
-  ["YMS", "UCSc16oMxxlcJSb9SXkjwMjA"],
-  ["The Horror Geek", "UCZjRXDXJBoELQ2LRjaFLkxg"],
-] as const;
+import {
+  appendChannelSuggestions,
+  availableChannelSuggestions,
+  channelSuggestionUrl,
+} from "@/lib/reviews/channel-suggestions";
+
 const labels: Record<ChannelRow["status"], string> = {
   pending: "Waiting",
   added: "Added",
@@ -30,7 +24,13 @@ const labels: Record<ChannelRow["status"], string> = {
   retry: "Paused — retry",
 };
 
-export function BulkChannelAdd({ onReload }: { onReload: () => void }) {
+export function BulkChannelAdd({
+  onReload,
+  registeredChannelIds,
+}: {
+  onReload: () => void;
+  registeredChannelIds: readonly string[];
+}) {
   const [text, setText] = useState("");
   const [rows, setRows] = useState<ChannelRow[]>([]);
   const [busy, setBusy] = useState(false);
@@ -58,6 +58,16 @@ export function BulkChannelAdd({ onReload }: { onReload: () => void }) {
     setRows([]);
     setError("");
     setPaused(false);
+  }
+  const groups = availableChannelSuggestions(registeredChannelIds);
+  const suggestions = groups.flatMap((group) => group.channels);
+  function append(ids: readonly string[]) {
+    try {
+      const updated = appendChannelSuggestions(text, ids);
+      if (updated !== text) edit(updated);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not append suggestions");
+    }
   }
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -178,43 +188,54 @@ export function BulkChannelAdd({ onReload }: { onReload: () => void }) {
         )}
       </form>
       <details className="rd-channel-suggestions">
-        <summary>Suggested channels ({starter.length})</summary>
+        <summary>Suggested channels ({suggestions.length} new)</summary>
         <p className="rd-muted">
-          A starter mix of film, horror and awards-season channels. Existing
-          channels are skipped.
+          Curated suggestions, excluding channels already on your roster.
+          YouTube verifies each channel before it is added. Only reviews that
+          pass the review engine count toward scores.
         </p>
-        <div className="rd-suggestion-links">
-          {starter.map(([name, id]) => (
-            <a
-              key={id}
-              href={"https://www.youtube.com/channel/" + id}
-              target="_blank"
-              rel="noreferrer"
-              className="rd-link"
+        {suggestions.length > 0 ? (
+          <>
+            <button
+              type="button"
+              className="rd-button quiet"
+              disabled={busy || paused}
+              onClick={() => append(suggestions.map(([, id]) => id))}
             >
-              {name}
-            </a>
-          ))}
-        </div>
-        <button
-          type="button"
-          className="rd-button quiet"
-          disabled={busy}
-          onClick={() =>
-            edit(
-              [
-                text.trim(),
-                ...starter.map(
-                  ([, id]) => "https://www.youtube.com/channel/" + id,
-                ),
-              ]
-                .filter(Boolean)
-                .join("\n"),
-            )
-          }
-        >
-          Append suggested channels
-        </button>
+              Append all {suggestions.length} suggested channels
+            </button>
+            {groups.filter((group) => group.channels.length > 0).map((group) => (
+              <details key={group.title} className="rd-channel-suggestions">
+                <summary>{group.title} ({group.channels.length})</summary>
+                <p className="rd-muted">{group.description}</p>
+                <div className="rd-suggestion-links">
+                  {group.channels.map(([name, id, focus]) => (
+                    <a
+                      key={id}
+                      href={channelSuggestionUrl(id)}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="rd-link"
+                      title={focus}
+                    >
+                      {name}
+                    </a>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  className="rd-button quiet"
+                  disabled={busy || paused}
+                  onClick={() => append(group.channels.map(([, id]) => id))}
+                >
+                  Append {group.channels.length} channels
+                </button>
+              </details>
+            ))}
+          </>
+        ) : (
+          <p>All suggested channels are already on your roster.</p>
+        )}
       </details>
       {error && (
         <p className="rd-error" role="alert">
